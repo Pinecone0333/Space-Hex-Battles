@@ -3714,20 +3714,24 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     const tp=T_.px,tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);
     let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=w.type==='B'?3:2;
     let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(w.order==='escort'){const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
-    const ACCw=W.acc*accTL(w.car);   /* Nov 28 (David): no top speed in space; TL1–2 craft accelerate 3 times per 2 impulses (¾ of TL3+) */
+    const ACCw=W.acc*accTL(w.car);
+    /* Nov 28 (David): bombers make attack runs — loaded bombers going for a ship don't brake to a stand-off; they steer like a missile (lead the target, build closing speed)
+       so their small missiles leave with a big head start, and release once a salvo is predicted to connect within a turn (smsWin) */
+    if(w.type==='B'&&w.order==='attack'&&w.ms>0&&T_.n==null){const lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1,h=Math.atan2(tv.y+ly/ld*R.msClose*HS-w.vy,tv.x+lx/ld*R.msClose*HS-w.vx);
+      w.vx+=Math.cos(h)*ACCw*HS;w.vy+=Math.sin(h)*ACCw*HS;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(w.vy,w.vx);w.run=true;continue}w.run=false;   /* Nov 28 (David): no top speed in space; TL1–2 craft accelerate 3 times per 2 impulses (¾ of TL3+) */
     const gl=Math.hypot(gx,gy),want=Math.min(WMAXV*HS,Math.sqrt(2*ACCw*IMP*gl/HS)*HS);   /* Nov 27 (David): craft accelerate like missiles (16 hexes/turn per turn, no fixed top speed) and close as fast as they can still brake to match the target */const dvx=tv.x+(gl?gx/gl*want:0)-w.vx,dvy=tv.y+(gl?gy/gl*want:0)-w.vy,dl=Math.hypot(dvx,dvy),cap=ACCw*HS;
     const k=dl>cap?cap/dl:1;w.vx+=dvx*k;w.vy+=dvy*k;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(tp.y-w.px.y,tp.x-w.px.x);
     if(w.order==='return'&&w.free){setWingOrder(w,'escort',w.car)}
     else if(w.order==='return'&&!w.car.dead&&wDist(w,w.car)<=1){w.state='rearm';w.ready=T+WREARM;w.ppx=null;log(`${wgLabel(w)} landed — rearming (ready ${turnOf(T+WREARM)}·${impOf(T+WREARM)})`,'dim')}}
   /* Nov 28 (David): small missiles move like normal missiles (launch kick of 1 hex/turn, homing, same acceleration — ¾ at TL1–2 — and a 3-turn burn).
      Craft fire only when a salvo is predicted to hit within 3 turns (target holding its current velocity). Still can't be intercepted. */
-  const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car);
+  const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car),smsWin=w=>w.type==='B'?IMP:SMS_WIN;   // bombers hold their salvo until it should land within a turn
   for(const w of wings){if(!wingFlying(w)||w.ms<=0)continue;let t=w.cur,e=(!t||tgtDead(t)||t.team===w.team)?Infinity:ETA(w,t);
-    if(!(e<=SMS_WIN)&&w.order!=='return'&&w.order!=='disable'){let b=null,be=SMS_WIN+.01;
+    if(!(e<=smsWin(w))&&w.order!=='return'&&w.order!=='disable'){let b=null,be=smsWin(w)+.01;
       if(w.type==='B'||w.order==='attack')for(const s_ of ships){if(s_.dead||s_.team===w.team)continue;const ee=ETA(w,s_);if(ee<be){be=ee;b=s_}}
       if(w.type==='F'&&w.order!=='attack'||!b&&w.type==='F')for(const o of wings){if(!wingFlying(o)||o.team===w.team)continue;const ee=ETA(w,o);if(ee<be){be=ee;b=o}}
       if(b){t=b;e=be;w.cur=b;if(w.order==='attack'||w.type==='B')w.tgt=b}}
-    if(!t||tgtDead(t)||t.team===w.team||!(e<=SMS_WIN))continue;
+    if(!t||tgtDead(t)||t.team===w.team||!(e<=smsWin(w)))continue;
     const isW=t.n!=null;if(w.type==='B'&&isW)continue;if(!isW&&w.order==='disable')continue;   // disabling: PD only, missiles kept for craft
     const shots=w.type==='B'?w.n*w.ms:(isW?w.n:w.n*w.ms);if(!shots)continue;
     const col=w.car.d.torp||'#ffe9a8';const nv=Math.min(shots,24),J=[];for(let i=0;i<nv;i++)J.push([rnd(-1,1),rnd(-1,1),rnd(.6,1.2)]);
