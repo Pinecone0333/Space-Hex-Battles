@@ -293,16 +293,16 @@ for(const k in WT)if(WT[k].dmgR){const o=WT[k].dmgR;WT[k].dmgR=Array.from({lengt
 const lanceDmg=(W,d)=>Math.round(W.dmgR[Math.min(Math.round(d),W.dmgR.length-1)]*(W.dmgMul||1));
 // tech level 2 weapons: the shorter-ranged targeting computer (damage reduction removed Nov 22)
 /* Nov 22 (David): NO damage reduction at lower tech levels — TL4 is the baseline; TL1/TL2 weapons differ only in their shorter targeting computers */
-for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name+' (TL2)',acc:b.acc+'2',tl2:true}}
+for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
 // TL1 weapons (Nov 19, David): the TL1 targeting computer (2/3 damage removed Nov 22); the railgun turret is a TL1 design (3 dmg / 2 energy)
-WT.SC1={...WT.SC,name:'Small Coilgun (TL1)',acc:'coil1',tl1:true};
+WT.SC1={...WT.SC,name:'Small Coilgun',acc:'coil1',tl1:true};
 WT.RG={name:'Small Railgun Turret',ab:'RG(s)',grp:'rails',kind:'slug',acc:'rail1',dmg:3,cost:2,fx:'rail',tl1:true};
 WT.MRG={name:'Medium Railgun Turret',ab:'RG(m)',grp:'rails',kind:'slug',acc:'rail1',dmg:6,cost:4,fx:'rail',tl1:true};   // Nov 19 (David): same 1.5 dmg per energy as the small turret (3/2)
-WT.SL1={...WT.SL,name:'Small Laser (TL1)',acc:'laser1',tl1:true};
-WT.MC1={...WT.MC,name:'Medium Coilgun (TL1)',acc:'coil1',tl1:true};
+WT.SL1={...WT.SL,name:'Small Laser',acc:'laser1',tl1:true};
+WT.MC1={...WT.MC,name:'Medium Coilgun',acc:'coil1',tl1:true};
 /* Nov 22 (David): every existing weapon is also available at TL4 — railgun turrets with the TL4 computer (coilgun table +5) */
 WT.SCT={...WT.SC,name:'Small Coilgun Turret',ab:'CG(s)T',acc:'rail'};   // Nov 25 (David): Baangzon 360° turret on top — turret accuracy (coilgun +5)
-WT.RG4={...WT.RG,name:'Small Railgun Turret (TL4)',acc:'rail',tl1:false};WT.MRG4={...WT.MRG,name:'Medium Railgun Turret (TL4)',acc:'rail',tl1:false};
+WT.RG4={...WT.RG,name:'Small Railgun Turret',acc:'rail',tl1:false};WT.MRG4={...WT.MRG,name:'Medium Railgun Turret',acc:'rail',tl1:false};
 const GROUPS=[{id:'lasers',label:'Laser Cannons'},{id:'coils',label:'Coilguns'},{id:'rails',label:'Railgun Turrets'},{id:'torps',label:'Energy Torpedoes'},{id:'lances',label:'Plasma Lances'},{id:'aplances',label:'Antiproton Lances'},{id:'missiles',label:'Missiles'}];
 const rep=(n,x)=>Array.from({length:n},()=>x);
 const FACTIONS={Dogahr:{color:'#39e75f',full:'Dogahr Empire',lore:'Upstart Alpha Quadrant empire, recently risen to become the "Third Power" after the Chemantar and Golthan. Subject races are forcibly incorporated into the empire but given the chance to advance through the ranks.',blurb:'Missile-heavy fleets, heavy coilguns, long-range pressure'},Martian:{color:'#ff3b3b',full:'United States of Mars',lore:'Constitutional federal republic based on the planet Mars, founded by those who fled the creeping authoritarianism on Earth to build a new future. Fiercely patriotic and ready to defend what they have built.',blurb:'Energy torpedoes and laser batteries, power-hungry brawlers'}};
@@ -550,10 +550,10 @@ const FRS=[[-24,-10],[18,-10],[24,-6],[24,6],[18,10],[-24,10]];
 SHIPS.freighter1={faction:'Earthling',cls:'Freighter',weight:20,name:'Earthling Freighter',short:'Freighter',color:'#8fb8ff',laser:'#ff3b3b',torp:'#ff4d4d',hull:50,shield:0,noShield:true,big:true,dcTeams:1,reaBoxes:10,tl:1,accPen:0,reactor:8,genCost:0,doctrine:'flee',freighter:true,pdKind:'chain',
     shape:FRS,lines:[[-14,-10,-14,10],[-4,-10,-4,10],[6,-10,6,10]],dots:[[20,0]],
     weapons:[['RG','ALL']],pd:['FX','ALL']};
-SHIPS.freighter2={...SHIPS.freighter1,name:'Earthling Freighter (TL2)',short:'Freighter II',tl:2,weight:20.5,pdKind:undefined,weapons:[['SL2','ALL']]};   /* Nov 22 (David): laser PD from TL2 up; chain guns are TL1 only */
+SHIPS.freighter2={...SHIPS.freighter1,name:'Earthling Freighter',short:'Freighter II',tl:2,weight:20.5,pdKind:undefined,weapons:[['SL2','ALL']]};   /* Nov 22 (David): laser PD from TL2 up; chain guns are TL1 only */
 /* Nov 22 (David): freighters up to TL4 (Claude's extrapolation). TL3: full-strength small laser, laser PD, reactor 10. TL4: adds shields 10 (after halving) with a 5-energy generator, reactor 15 (= TL3 + generator). (All reactors −2 later.) */
-SHIPS.freighter3={...SHIPS.freighter1,name:'Earthling Freighter (TL3)',short:'Freighter III',tl:3,weight:21,reactor:10,pdKind:undefined,weapons:[['SL','ALL']]};
-SHIPS.freighter4={...SHIPS.freighter3,name:'Earthling Freighter (TL4)',short:'Freighter IV',tl:4,weight:21.5,reactor:15,shield:20,noShield:false,genCost:5,genRegen:2};   /* shield 20 before the global halving = 10 */
+SHIPS.freighter3={...SHIPS.freighter1,name:'Earthling Freighter',short:'Freighter III',tl:3,weight:21,reactor:10,pdKind:undefined,weapons:[['SL','ALL']]};
+SHIPS.freighter4={...SHIPS.freighter3,name:'Earthling Freighter',short:'Freighter IV',tl:4,weight:21.5,reactor:15,shield:20,noShield:false,genCost:5,genRegen:2};   /* shield 20 before the global halving = 10 */
 /* Martian freighters: Earthling freighter stats, but two 360° mounts and two missile racks (2 missiles each, never reloaded) */
 for(const n of [1,2,3,4]){const E=SHIPS['freighter'+n];SHIPS['mfreighter'+n]={...E,faction:'Martian',name:'Martian Freighter'+(n<4?` (TL${n})`:''),short:'M. Freighter'+(n>1?' '+['','','II','III','IV'][n]:''),color:'#ff9a8a',laser:'#46ff6e',torp:'#5dff7a',weight:E.weight+.2,
   weapons:[E.weapons[0],E.weapons[0],['MR','ALL'],['MR','ALL']]}}
@@ -568,7 +568,7 @@ SHIPS.corvette2i={...SHIPS.corvette,cls:'Corvette',weight:32,name:'Martian Impro
 SHIPS.ecorv1={faction:'Earthling',cls:'Corvette',weight:31,name:'Earthling Corvette',short:'Earthling Corvette',color:'#5a9cff',laser:'#ff3b3b',torp:'#ff4d4d',hull:30,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:8.5,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',
   shape:SHIPS.earlyeff.shape.map(p=>p&&p.map(v=>Math.round(v*.75*10)/10)),lines:(SHIPS.earlyeff.lines||[]).map(p=>p.map(v=>Math.round(v*.75*10)/10)),dots:(SHIPS.earlyeff.dots||[]).map(p=>p.map(v=>Math.round(v*.75*10)/10)),
   weapons:[['RG','LX'],['RG','RX'],['MS','ALL'],['MS','ALL']],pd:['FX','FX','FX']};
-SHIPS.ecorv2={...SHIPS.ecorv1,name:'Earthling Corvette (TL2)',short:'Earthling Corvette II',tl:2,weight:31.5,pdKind:undefined,weapons:[['SL2','LX'],['SL2','RX'],['MS','ALL'],['MS','ALL']]};   // Nov 27 (David): TL2 — laser PD and Small Laser Cannons instead of railguns   // Nov 22 (David): 6.5 after −2 = corvette class on the TL1 ladder
+SHIPS.ecorv2={...SHIPS.ecorv1,name:'Earthling Corvette',short:'Earthling Corvette II',tl:2,weight:31.5,pdKind:undefined,weapons:[['SL2','LX'],['SL2','RX'],['MS','ALL'],['MS','ALL']]};   // Nov 27 (David): TL2 — laser PD and Small Laser Cannons instead of railguns   // Nov 22 (David): 6.5 after −2 = corvette class on the TL1 ladder
 // ---- Blokai (Nov 18, David): tech level 5. Placeholder outline until David's sprite: oval aft hull, smaller cup-shaped bow ----
 FACTIONS.Blokai={color:'#a9b2bf',full:'Blokai Commonwealth',lore:'Technologically advanced arboreal aliens governed by direct democracy. Xenophobic and isolationist. Those who upset the social order are exiled.',blurb:'Heavy shields, plasma lances, long-range targeting'};
 // Nov 24 (David): original egg; the fork (25% smaller) sits straight on it, no neck — two side prongs and a thin centre prong, equal length: side prongs curved on the outside edge to a point and straight on the inside, a straight-sided centre prong with a flat end, straight parallel-sided slots between them
@@ -678,7 +678,7 @@ FACTIONS.Smiley={color:'#ffd23f',full:'Smiley Federation',lore:'A big yellow smi
   weapons:[['ML','ALL'],['ML','ALL'],['ML','ALL'],['ML','ALL'],['ML','ALL'],['ML','ALL'],['ML','FX'],['ML','FX'],['ML','LS'],['ML','RS']],
   pd:['FX','FX','FX','FX','ALL','ALL'],pdSplit:true,
   shape:ring(24,36),fill:'#ffd23f',ink:'#3a2a00',lines:sl,dots:[[7,-8],[7,8]],eyes:3.2};
- SHIPS.smiley3={...SHIPS.smiley,tl:3,name:'Smiley Face (TL3)',short:'Smiley III',shield:0,noShield:true,reactor:30,weight:99.9}}
+ SHIPS.smiley3={...SHIPS.smiley,tl:3,name:'Smiley Face',short:'Smiley III',shield:0,noShield:true,reactor:30,weight:99.9}}
 /* Nov 26 (David): the joke ships only show up on April Fools' Day (April 1, the player's local date). Add ?aprilfools to the page address to force them on. */
 const APRIL_FOOLS=(()=>{const d=new Date();return d.getMonth()===3&&d.getDate()===1||/aprilfools/i.test(typeof location!=='undefined'?location.search:'')})();
 if(!APRIL_FOOLS){for(const k of ['smiley','smiley3','golthan3x'])delete SHIPS[k];delete FACTIONS.Smiley}
@@ -1222,7 +1222,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;const base=ANIM/1000+.12,
         for(const m of missiles){if(m.dead||m.intercept||claimed.has(m)||!m.ppx)continue;if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
           const c=segD(m,s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(m,s.px),mh={...pixToHex(ep.x,ep.y),px:ep};if(!inArc(s,p.arc,mh))continue;   /* Nov 25: a PD gun covers a missile coming in through its arc — judged at the exact point where the missile's path enters PD range, not at the (rounded) point of closest approach, which lies off to the side of a missile flying straight at the ship */
           const k=(m.dorm?200:m.target===s?0:100)+c.d;if(k<bk){bk=k;best=m;bp=c;bep=ep}}
-        if(!best)break;claimed.add(best);p.shots--;s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.15:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4));msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:p.arc,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
+        if(!best)break;claimed.add(best);p.shots--;s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.2:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4));   /* Nov 28 (David): chain-gun PD 60% vs same-level missiles */msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:p.arc,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
         fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
         if(hit){MST.pd++;if(!best.dorm&&best.target!==s)MST.ally++;best.dead=true;ghost(best,bp.x,bp.y,FXD);burst({x:bp.x,y:bp.y},14,'#c7a6ff');ring({x:bp.x,y:bp.y},18,'#c7a6ff');sfxAt('mslPop',.6);if(s.isPlayer&&(best.dorm||best.target!==s))log(best.dorm?`${s.name} PD destroyed a dark missile`:`${s.name} PD shot down a missile aimed at ${best.target.name}`,'good')}FXD=0}}}}
   for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,pl=msPdLeft(mt,P0);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,P0),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
@@ -1248,7 +1248,7 @@ function pcrExcl(s,k){pcrPairs(s).forEach((p,i)=>{const mine=['pcr'+i,'pcrh'+i],
 const pcrTCR=s=>TCR_TL[s.d.tl||4]||18;
 function pcrBurstP(s,d){const e=d-pcrTCR(s);return e<=0?1:Math.max(0,.5-.1*Math.floor((e-1)/3))}   // Nov 22: falloff bands ×1.5 with the computers (3 hexes per step)
 function pcrHexOK(s,i,h){const p=pcrPairs(s)[i];if(!p||!h)return false;const d=hexDist(s,h);return d>=1&&pcrBurstP(s,d)>0&&inArc(s,s.weapons[p.l].arc,h)}
-function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return false;if(t.n!=null&&!key.startsWith('pd'))return false;   // Nov 27 (David): only PD can shoot craft
+function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return false;if(t.n!=null&&!key.startsWith('pd'))return false;if(t.n==null&&key.startsWith('pd')&&s.d.pdKind==='chain')return false;   // Nov 28 (David): chain-gun PD can't hurt ships   // Nov 27 (David): only PD can shoot craft
   if(key.startsWith('pcrh')){const i=+key.slice(4);return pcrReady(s,i)&&!!(s.pcrHex&&pcrHexOK(s,i,s.pcrHex[i]))}
   if(key.startsWith('pcr')){const i=+key.slice(3),p=pcrPairs(s)[i];return pcrReady(s,i)&&inArc(s,s.weapons[p.l].arc,t)&&hitP0(s,'w'+p.c,t)>0}
   if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];return p.alive&&p.shots>0&&inArc(s,p.arc,t)}
@@ -1256,7 +1256,7 @@ function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return fa
   if(K==='missile')return s.msMode==='off'&&!defLaunchers(s).includes(w)&&w.state==='ready'&&w.ammo>0;
   if(K==='torp')return torpStored(w)>0&&!(w.cdT>T)&&inArc(s,w.arc,t);   /* Nov 25 (David): a torpedo can't fire again until a full turn after it last fired, however much it holds */
   return w.state==='ready'&&inArc(s,w.arc,t)}
-const accK=(s,k)=>s.d.tl===5&&ACC[k+'5']?k+'5':k;   // TL5 ships read the stretched 14-hex tables
+const accK=(s,k)=>{const b=k.replace(/[0-9]$/,''),t=s.d.tl||4,x=t===5?'5':t===2?'2':t===1?'1':'';return ACC[b+x]?b+x:ACC[k]?k:b};   /* Nov 28 (David): every weapon fires at its ship's tech level — TL1/TL2 tables, TL3–4 the standard ones, TL5 the stretched 21-hex ones — whatever variant it was built as */
 const DARK_MUL=.7;   /* Nov 22 (David): Run Dark cuts hit chance by 30% (was halved) */
 /* Nov 23 (David): every shot is logged in the battle record with all of its modifiers and the actual roll */
 function shotRoll(s,key,t){const p=hitP(s,key,t),r=Math.random();return{hit:r<p,roll:+r.toFixed(3),p:+p.toFixed(3),p0:+hitP0(s,key,t).toFixed(3),rng:hexDist(s,t),key,
