@@ -544,6 +544,13 @@ SHIPS.earlyeff={faction:'Earthling',cls:'Early Frigate',weight:40,name:'Earthlin
 SHIPS.earlyeca={faction:'Earthling',cls:'Early Cruiser',weight:80,name:'Earthling Early Cruiser',short:'Earthling Early CL',color:'#3d8bff',laser:'#ff3b3b',torp:'#ff4d4d',hull:70,shield:0,noShield:true,big:true,tl:1,accPen:0,reactor:18,genCost:0,doctrine:'alpha',pdKind:'chain',
     shape:sc(E.shape,.85),lines:sc(E.lines,.85),dots:sc(E.dots,.85),   /* reactor 18 = its full gun reload per turn (2×4 + 2×5), like the Martian Early CA; hull 70 (Claude's pick, below the Martian Early CA's 100) */
     weapons:[...rep(2,['MC1','S']),['MRG','LX'],['MRG','LX'],['MRG','RX'],['MRG','RX'],...rep(4,['MS','ALL'])],pd:['FX','FX','ALL']};   // Nov 28 (David): 4 missile launchers (was 6)
+/* Nov 28 (David): early (TL1) carriers. Built like the later ones: the Early Heavy Cruiser / Early Cruiser outline widened for the bays.
+   150% of the base ship's hull, no shields, chain-gun PD, medium railgun turrets; Martians carry more PD (a cut above the Earthlings at TL1). */
+mkCarriers('mcarrier1','earlyca','earlyca','Martian','M Early','wide',{gun:'MRG',nm:'Martian Early'});
+mkCarriers('ecarrier1','earlyeca','earlyeca','Earthling','E Early','wide',{gun:'MRG',nm:'Earthling Early'});
+for(const [k,h,pd,w] of [['mcarrier1',150,['FX','FX','ALL','ALL'],[['MRG','FX'],['MRG','LS'],['MRG','RS']]],['mcarrier1l',105,['FX','ALL','ALL'],[['MRG','FX'],['MRG','FX']]],
+  ['ecarrier1',150,['FX','FX','ALL'],[['MRG','FX'],['MRG','LX'],['MRG','RX']]],['ecarrier1l',105,['FX','ALL'],[['MRG','LX'],['MRG','RX']]]]){const d=SHIPS[k],big=!k.endsWith('l');
+  Object.assign(d,{tl:1,noShield:true,shield:0,genCost:0,accPen:0,pdKind:'chain',hull:h,pd,weapons:[...w,...rep(big?4:2,['MS','ALL'])],short:d.short.replace('Carrier','CV').replace('Lt CV','Lt Carrier').replace(' CV',' Carrier')})}
 /* Nov 22 (David): Earthling freighters for the "Bloody Nose" scenario. TL1: small railgun turret 360°; TL2: small laser cannon (TL2) 360°. Both: chain-gun (coilgun) PD 1 FX + 1 360°.
    Claude's picks: hull 50, reactor 8 (6 after the global −2), no shields, cruiser-class (clumsy) maneuvering, 1 damage-control team, 10 reactor boxes, AI flees from the nearest enemy. */
 const FRS=[[-24,-10],[18,-10],[24,-6],[24,6],[18,10],[-24,10]];
@@ -691,7 +698,7 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
 {const h=x=>Math.round(x*2)/2;
  for(const k in SHIPS)if(SHIPS[k].tl===2&&k.endsWith('2')&&SHIPS[k.slice(0,-1)+'3'])SHIPS[k].reactor=h(SHIPS[k.slice(0,-1)+'3'].reactor*.85);
  for(const f of ['freighter','mfreighter']){const r3=SHIPS[f+'3'].reactor;SHIPS[f+'2'].reactor=h(r3*.85);SHIPS[f+'1'].reactor=h(r3*.7)}
- const T1={earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
+ const T1={mcarrier1:'mcarrier3',mcarrier1l:'mcarrierl3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
  for(const k in T1)SHIPS[k].reactor=h(SHIPS[T1[k]].reactor*.7);
  SHIPS.corvette2i.reactor=h(SHIPS.dcorvette3.reactor*.7);SHIPS.ecorv1.reactor=SHIPS.corvette2i.reactor;SHIPS.ecorv2.reactor=h(SHIPS.dcorvette3.reactor*.85);SHIPS.corvette.reactor=h(SHIPS.corvette2i.reactor*2/3)}   // corvette class on the TL1 ladder; light corvette = 2/3 of a corvette
 /* Nov 22 (David): outline touch-ups — Chemantar Attack Frigate side engines; longer Chemantar Artillery Cruisers (single and Double) and Golthan stern; small wings on Hunibler, Hunifer and the Chemantar cruisers. Applied to every tech-level variant. */
@@ -1197,7 +1204,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;const base=ANIM/1000+.12,
     if(tg.dead){if(m.intercept){m.dead=true;continue}else{m.dead=true;MST.td=(MST.td||0)+1;msEv({e:'TD',id:m.mid});continue}}   // Nov 20 (David): an interceptor whose missile is already gone self-destructs; it never picks a new target
     const tp=m.target.px,tv=tgtVel(m.target);const lx=tp.x-m.px.x,ly=tp.y-m.px.y,ld=Math.hypot(lx,ly)||1;
     m.h=Math.atan2(tv.y+ly/ld*R.msClose*HS-m.vy,tv.x+lx/ld*R.msClose*HS-m.vx);
-    m.vx+=Math.cos(m.h)*R.msAcc*HS*dt;m.vy+=Math.sin(m.h)*R.msAcc*HS*dt;
+    {const A=R.msAcc*accTL(m.owner);m.vx+=Math.cos(m.h)*A*HS*dt;m.vy+=Math.sin(m.h)*A*HS*dt}   // Nov 28 (David): TL1–2 missiles accelerate 3 times per 2 impulses
     m.ppx={...m.px};m.px={x:m.px.x+m.vx*dt,y:m.px.y+m.vy*dt};m.age++;
     const tpp=m.target.ppx||tp;const a0x=m.ppx.x-tpp.x,a0y=m.ppx.y-tpp.y,a1x=m.px.x-tp.x,a1y=m.px.y-tp.y,ddx=a1x-a0x,ddy=a1y-a0y;
     const tt=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);m.closest=Math.hypot(a0x+ddx*tt,a0y+ddy*tt);if(!m.intercept&&m.closest>HX&&m.closest<3*HS&&tt>0&&tt<1)MST.fly=(MST.fly||0)+1;
@@ -1256,6 +1263,7 @@ function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return fa
   if(K==='missile')return s.msMode==='off'&&!defLaunchers(s).includes(w)&&w.state==='ready'&&w.ammo>0;
   if(K==='torp')return torpStored(w)>0&&!(w.cdT>T)&&inArc(s,w.arc,t);   /* Nov 25 (David): a torpedo can't fire again until a full turn after it last fired, however much it holds */
   return w.state==='ready'&&inArc(s,w.arc,t)}
+const accTL=s=>s&&s.d&&(s.d.tl||4)<=2?.75:1;   // Nov 28 (David): TL1–2 missiles and craft gain 1.5 hexes/turn per impulse (3 per 2 impulses), TL3+ 2
 const accK=(s,k)=>{const b=k.replace(/[0-9]$/,''),t=s.d.tl||4,x=t===5?'5':t===2?'2':t===1?'1':'';return ACC[b+x]?b+x:ACC[k]?k:b};   /* Nov 28 (David): every weapon fires at its ship's tech level — TL1/TL2 tables, TL3–4 the standard ones, TL5 the stretched 21-hex ones — whatever variant it was built as */
 const DARK_MUL=.7;   /* Nov 22 (David): Run Dark cuts hit chance by 30% (was halved) */
 /* Nov 23 (David): every shot is logged in the battle record with all of its modifiers and the actual roll */
@@ -3559,7 +3567,7 @@ const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdE
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:4,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
-const WMAXV=30,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
+const WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
 /* Nov 27 (David): hangars — light cruisers and cruisers carry 2 craft, heavy cruisers and the Chemantar Double 4 (one group, superiority fighters by default; bombers optional);
    the Dreadnought carries 2 full squadrons. "No fighters" (skirmish setup) grounds all of them and keeps carriers out. */
 const isCarrierCls=d=>!!(d&&d.bays&&/Carrier/.test(d.cls));
@@ -3639,7 +3647,7 @@ function wingAIOrders(){const BAL={};const bal=t=>BAL[t]||(BAL[t]=airBal(t));
     else{if(nearFoe(8))setWingOrder(w,'intercept');else setWingOrder(w,'escort',home)}}}
 /* Nov 27 (David's record: AI bombers chased a Condor flying away at 13 hexes/turn — faster than they can fly — and only struck at T6): AI wings attack the enemy ship
    they can reach soonest (distance over closing speed, where the target running away at its own speed eats into the craft's), not just the carrier's target */
-function catchT(w,t){if(!t||t.dead)return 1e9;const dx=t.px.x-w.px.x,dy=t.px.y-w.px.y,L=Math.hypot(dx,dy)||1,V=hp(t.vq,t.vr),away=(V.x*dx+V.y*dy)/L/HS,cl=Math.min(WMAXV,Math.sqrt(2*R.msAcc*L/HS))-Math.max(0,away);return cl<=1?1e9:Math.max(0,L/HS-4)/cl}
+function catchT(w,t){if(!t||t.dead)return 1e9;const dx=t.px.x-w.px.x,dy=t.px.y-w.px.y,L=Math.hypot(dx,dy)||1,V=hp(t.vq,t.vr),away=(V.x*dx+V.y*dy)/L/HS,cl=Math.min(WMAXV,Math.sqrt(2*R.msAcc*accTL(w.car)*L/HS))-Math.max(0,away);return cl<=1?1e9:Math.max(0,L/HS-4)/cl}
 function catchable(w){let b=null,bt=1e9;for(const s of ships){if(s.dead||s.team===w.team)continue;const t=catchT(w,s)-(s===w.car.target?.15:0);if(t<bt){bt=t;b=s}}return b}
 
 /* ---- launch, movement, combat: once per impulse, after missiles move ---- */
@@ -3669,7 +3677,8 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     const tp=T_.px,tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);
     let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=w.type==='B'?3:2;
     let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(w.order==='escort'){const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
-    const gl=Math.hypot(gx,gy),want=Math.min(WMAXV*HS,Math.sqrt(2*W.acc*IMP*gl/HS)*HS);   /* Nov 27 (David): craft accelerate like missiles (16 hexes/turn per turn, no fixed top speed) and close as fast as they can still brake to match the target */const dvx=tv.x+(gl?gx/gl*want:0)-w.vx,dvy=tv.y+(gl?gy/gl*want:0)-w.vy,dl=Math.hypot(dvx,dvy),cap=W.acc*HS;
+    const ACCw=W.acc*accTL(w.car);   /* Nov 28 (David): no top speed in space; TL1–2 craft accelerate 3 times per 2 impulses (¾ of TL3+) */
+    const gl=Math.hypot(gx,gy),want=Math.min(WMAXV*HS,Math.sqrt(2*ACCw*IMP*gl/HS)*HS);   /* Nov 27 (David): craft accelerate like missiles (16 hexes/turn per turn, no fixed top speed) and close as fast as they can still brake to match the target */const dvx=tv.x+(gl?gx/gl*want:0)-w.vx,dvy=tv.y+(gl?gy/gl*want:0)-w.vy,dl=Math.hypot(dvx,dvy),cap=ACCw*HS;
     const k=dl>cap?cap/dl:1;w.vx+=dvx*k;w.vy+=dvy*k;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(tp.y-w.px.y,tp.x-w.px.x);
     if(w.order==='return'&&w.free){setWingOrder(w,'escort',w.car)}
     else if(w.order==='return'&&!w.car.dead&&wDist(w,w.car)<=1){w.state='rearm';w.ready=T+WREARM;w.ppx=null;log(`${wgLabel(w)} landed — rearming (ready ${turnOf(T+WREARM)}·${impOf(T+WREARM)})`,'dim')}}
