@@ -759,7 +759,7 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
   /* Nov 28 (David): no Martian light carrier in the TL1 era (the Martians relied on their skiffs); the Earthling Early Light Carrier is smaller still (×0.75) and carries one fighter squadron */
   delete SHIPS.mcarrier1l;
   {const d=SHIPS.mskiff1,k=.6,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Skiff is corvette-sized (×0.6: about 31 long, stern ±20)
-  {const d=SHIPS.ebattle1,k=1.55,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Early Battleship looks three times the size of the Early Heavy Cruiser (3× its footprint: about 155 long, 79 wide)
+  {const d=SHIPS.ebattle1,k=1.55*1.5,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Early Battleship looks three times the size of the Early Heavy Cruiser (then +50%, David: about 233 long, 119 wide)
   {const d=SHIPS.ecarrier1l,k=.75,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=(d.lines||[]).map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=(d.dots||[]).map(sc);d.bays=1;d.sqDef='F';d.big=false}}
 /* Nov 21 (David): reactor boxes by size — small ships 10, medium (cruisers) 15, heavy cruisers 20, Dreadnought 30; each hit takes 1/n of output */
 const reaBoxes=d=>d.reaBoxes||(/Dreadnought/.test(d.name)?30:/Heavy Cruiser|Double/.test(d.name)?20:d.big?15:10);
