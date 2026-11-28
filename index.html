@@ -3603,7 +3603,7 @@ const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdE
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:4,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
-const SMS_WIN=IMP,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
+const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
 /* Nov 27 (David): hangars — light cruisers and cruisers carry 2 craft, heavy cruisers and the Chemantar Double 4 (one group, superiority fighters by default; bombers optional);
    the Dreadnought carries 2 full squadrons. "No fighters" (skirmish setup) grounds all of them and keeps carriers out. */
 const isCarrierCls=d=>!!(d&&d.bays&&/Carrier/.test(d.cls));
@@ -3618,7 +3618,7 @@ const wingAlive=w=>w&&w.n>0&&w.state!=='dead';
 const wingFlying=w=>wingAlive(w)&&w.state==='fly';
 const wHex=w=>{const h=pixToHex(w.px.x,w.px.y);return{q:h.q,r:h.r,px:w.px}};
 const tvOf=t=>t.n!=null?{x:t.vx,y:t.vy}:tgtVel(t);
-/* predicted impulses until a small-missile salvo launched now from p (launcher velocity v) reaches t, assuming t keeps its velocity; Infinity if not within its 1-turn burn */
+/* predicted impulses until a small-missile salvo launched now from p (launcher velocity v) reaches t, assuming t keeps its velocity; Infinity if not within its 4-impulse burn */
 function smsETA(p,v,t,car){const tv=tvOf(t);let tp={...t.px};const a=Math.atan2(tp.y-p.y,tp.x-p.x);let x=p.x,y=p.y,vx=v.x+Math.cos(a)*HS,vy=v.y+Math.sin(a)*HS;const A=R.msAcc*accTL(car)*HS/IMP;
   for(let i=1;i<=SMS_WIN;i++){const lx=tp.x-x,ly=tp.y-y,ld=Math.hypot(lx,ly)||1,h=Math.atan2(tv.y+ly/ld*R.msClose*HS-vy,tv.x+lx/ld*R.msClose*HS-vx);vx+=Math.cos(h)*A;vy+=Math.sin(h)*A;
     const nx=x+vx/IMP,ny=y+vy/IMP,np={x:tp.x+tv.x/IMP,y:tp.y+tv.y/IMP},a0x=x-tp.x,a0y=y-tp.y,ddx=(nx-np.x)-a0x,ddy=(ny-np.y)-a0y,u=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);
@@ -3726,9 +3726,9 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     const k=dl>cap?cap/dl:1;w.vx+=dvx*k;w.vy+=dvy*k;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(tp.y-w.px.y,tp.x-w.px.x);
     if(w.order==='return'&&w.free){setWingOrder(w,'escort',w.car)}
     else if(w.order==='return'&&!w.car.dead&&wDist(w,w.car)<=1){w.state='rearm';w.ready=T+WREARM;w.ppx=null;log(`${wgLabel(w)} landed — rearming (ready ${turnOf(T+WREARM)}·${impOf(T+WREARM)})`,'dim')}}
-  /* Nov 28 (David): small missiles move like normal missiles (launch kick of 1 hex/turn, homing, same acceleration — ¾ at TL1–2 — burning for 1 turn only).
+  /* Nov 28 (David): small missiles move like normal missiles (launch kick of 1 hex/turn, homing, same acceleration — ¾ at TL1–2 — burning for 4 impulses only).
      Craft fire only when a salvo is predicted to hit within that turn (target holding its current velocity). Ship PD can shoot them (low priority, -10%). */
-  const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car),smsWin=w=>SMS_WIN;   // Nov 28 (David): craft small missiles burn for only one turn, so craft fire only when the salvo should land within that turn
+  const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car),smsWin=w=>SMS_WIN;   // Nov 28 (David): craft small missiles burn for only 4 impulses (half a turn), so craft fire only when the salvo should land within that
   for(const w of wings){if(!wingFlying(w)||w.ms<=0)continue;let t=w.cur,e=(!t||tgtDead(t)||t.team===w.team)?Infinity:ETA(w,t);
     if(!(e<=smsWin(w))&&w.order!=='return'&&w.order!=='disable'){let b=null,be=smsWin(w)+.01;
       if(w.type==='B'||w.order==='attack')for(const s_ of ships){if(s_.dead||s_.team===w.team)continue;const ee=ETA(w,s_);if(ee<be){be=ee;b=s_}}
