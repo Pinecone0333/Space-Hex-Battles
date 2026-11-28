@@ -555,7 +555,7 @@ for(const [k,h,pd,w] of [['mcarrier1',150,['FX','FX','ALL','ALL'],[['MRG','FX'],
 /* Nov 28 (David): Martian Starfighter Skiff (TL1 for now) — long, small, flat: a trapezoid, small at the bow, long and widening to the stern. Carries 4 starfighters.
    PD (mounts, each two guns under the PD rules): 2 FX + 1 360° = 6 guns. One 360° Small (light) Railgun Turret. */
 SHIPS.mskiff1={faction:'Martian',cls:'Starfighter Skiff',ptsCls:'Frigate',weight:37,name:'Martian Starfighter Skiff',short:'Skiff',color:'#ff5a46',laser:'#46ff6e',torp:'#5dff7a',hull:35,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:8,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',hangar:4,
-  shape:[[26,-4],[26,4],[-26,11],[-26,-11]],lines:[[-24,0,24,0],[-24,-7,-12,-5.4],[-24,7,-12,5.4]],dots:[[16,-3.5],[16,3.5],[-4,0]],
+  shape:[[26,-4],[26,4],[-26,33],[-26,-33]],lines:[[-24,0,24,0],[-24,-20,-8,-12],[-24,20,-8,12]],dots:[[16,-3.5],[16,3.5],[-4,0]],   // Nov 28 (David): stern three times as wide
   weapons:[['RG','ALL']],pd:['FX','FX','ALL']};
 /* Nov 28 (David): Earthling Early Battleship (TL1) — long and big: an Earthling Light Cruiser with an Earthling Heavy Cruiser attached behind it, the CA's nose
    (its first two sides) sunk into the CL's stern. One starfighter squadron. 2 Titan Coilguns (spinal), 4 Heavy Railgun Turrets each side, 10 missile launchers.
@@ -711,7 +711,7 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
 {const h=x=>Math.round(x*2)/2;
  for(const k in SHIPS)if(SHIPS[k].tl===2&&k.endsWith('2')&&SHIPS[k.slice(0,-1)+'3'])SHIPS[k].reactor=h(SHIPS[k.slice(0,-1)+'3'].reactor*.85);
  for(const f of ['freighter','mfreighter']){const r3=SHIPS[f+'3'].reactor;SHIPS[f+'2'].reactor=h(r3*.85);SHIPS[f+'1'].reactor=h(r3*.7)}
- const T1={ebattle1:'dread3',mcarrier1:'mcarrier3',mcarrier1l:'mcarrierl3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
+ const T1={ebattle1:'dread3',mcarrier1:'mcarrier3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
  for(const k in T1)SHIPS[k].reactor=h(SHIPS[T1[k]].reactor*.7);
  SHIPS.corvette2i.reactor=h(SHIPS.dcorvette3.reactor*.7);SHIPS.ecorv1.reactor=SHIPS.corvette2i.reactor;SHIPS.ecorv2.reactor=h(SHIPS.dcorvette3.reactor*.85);SHIPS.corvette.reactor=h(SHIPS.corvette2i.reactor*2/3)}   // corvette class on the TL1 ladder; light corvette = 2/3 of a corvette
 /* Nov 22 (David): outline touch-ups — Chemantar Attack Frigate side engines; longer Chemantar Artillery Cruisers (single and Double) and Golthan stern; small wings on Hunibler, Hunifer and the Chemantar cruisers. Applied to every tech-level variant. */
@@ -755,7 +755,10 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
   {const CV=[['ecarrier','earthling','earthling','wide'],['gcarrier','golthan','golthanart','fill'],['hbcarrier','hunheavy','hunold','fill'],['hfcarrier','huniferca','hunifer','fill'],
      ['chcarrier','chemcru','chematk','wide'],['bkcarrier','blokai','blokaicl','wide'],['mcarrier1','earlyca','earlyca','wide'],['ecarrier1','earthling','earthling','wide']];
    for(const [k,b,l,st] of CV)for(const [v,bb,big] of [[k,b,true],[k+'3',b+'3',true],[k+'l',l,false],[k+'l3',l+'3',false]]){const d=SHIPS[v],B=SHIPS[bb]||SHIPS[bb.replace(/3$/,'')];if(!d||!B)continue;
-     const g=bayPods(B,st,big);d.shape=orient(g.shape);d.lines=g.lines;d.dots=g.dots}}}
+     const g=bayPods(B,st,big);d.shape=orient(g.shape);d.lines=g.lines;d.dots=g.dots}}
+  /* Nov 28 (David): no Martian light carrier in the TL1 era (the Martians relied on their skiffs); the Earthling Early Light Carrier is smaller still (×0.75) and carries one fighter squadron */
+  delete SHIPS.mcarrier1l;
+  {const d=SHIPS.ecarrier1l,k=.75,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=(d.lines||[]).map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=(d.dots||[]).map(sc);d.bays=1;d.sqDef='F';d.big=false}}
 /* Nov 21 (David): reactor boxes by size — small ships 10, medium (cruisers) 15, heavy cruisers 20, Dreadnought 30; each hit takes 1/n of output */
 const reaBoxes=d=>d.reaBoxes||(/Dreadnought/.test(d.name)?30:/Heavy Cruiser|Double/.test(d.name)?20:d.big?15:10);
 const REA_N=s=>s.reaN0||reaBoxes(s.d);
@@ -1217,7 +1220,10 @@ function newMissile(s,t,o){if(!(o&&o.intercept))MST.l++;const ld0=t&&t.q!=null?h
   return M}
 function tgtVel(tg){if(tg.vx!=null&&tg.px&&tg.age!=null)return{x:tg.vx,y:tg.vy};return hp(tg.vq||0,tg.vr||0)}
 const splitKids=[];
-function moveMissiles(){const dt=1/IMP;let ev=0,last=0;const base=ANIM/1000+.12,at=k=>{if(reducedAnim){const v=base+(k==='imp'?.55:0);ev++;last=Math.max(last,v);return v}return last=base+(ev++)*.3};   // Nov 22 (David): reduced animations — every PD/interceptor event at once, then every impact at once   // missile events play one after another once the move animation ends
+function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
+  /* Nov 28 (David): craft go first — they move, dogfight, strike and take ship PD before the missile phase (and before ship-vs-ship fire); missile events play after theirs */
+  const wl0=typeof moveWings==='function'?moveWings(0):0;if(wl0){last=wl0;ev++}
+  const base=Math.max(ANIM/1000+.12,wl0?wl0+.25:0),at=k=>{if(reducedAnim){const v=base+(k==='imp'?.55:0);ev++;last=Math.max(last,v);return v}return last=base+(ev++)*.3};   // Nov 22 (David): reduced animations — every PD/interceptor event at once, then every impact at once   // missile events play one after another once the move animation ends
   for(const m of missiles){if(m.dead)continue;const tg=m.target;
     if(m.dorm){if(m.owner.dead){m.dead=true;continue}m.ppx={...m.px};m.px={x:m.px.x+m.vx*dt,y:m.px.y+m.vy*dt};continue}   /* deployed: coasting, engine off, no countdown */
     if(tg.dead){if(m.intercept){m.dead=true;continue}else{m.dead=true;MST.td=(MST.td||0)+1;msEv({e:'TD',id:m.mid});continue}}   // Nov 20 (David): an interceptor whose missile is already gone self-destructs; it never picks a new target
@@ -1252,7 +1258,6 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;const base=ANIM/1000+.12,
         fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
         if(hit){MST.pd++;if(!best.dorm&&best.target!==s)MST.ally++;best.dead=true;ghost(best,bp.x,bp.y,FXD);burst({x:bp.x,y:bp.y},14,'#c7a6ff');ring({x:bp.x,y:bp.y},18,'#c7a6ff');sfxAt('mslPop',.6);if(s.isPlayer&&(best.dorm||best.target!==s))log(best.dorm?`${s.name} PD destroyed a dark missile`:`${s.name} PD shot down a missile aimed at ${best.target.name}`,'good')}FXD=0}}}}
   for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,pl=msPdLeft(mt,P0);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,P0),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
-  {const wl=typeof moveWings==='function'?moveWings(ev?last+.2:0):0;if(wl){last=Math.max(last,wl);ev++}}   // carriers.js: craft launch, fly, fire; ship PD leftovers engage craft
   missiles=missiles.filter(m=>!m.dead);msHold=ev?Math.max(0,last+.45-ANIM/1000):0;
   if(deathQ.length){const d=Math.max(ev?last+.35:0,ANIM/1000+.1);flushDeaths(d);msHold=Math.max(msHold,d+.9-ANIM/1000)}
 }
@@ -1487,7 +1492,7 @@ function aiDecideOld(s){if(T>0&&impOf(T)===1&&!s.isPlayer)s.target=nearestEnemy(
     if(pp>=.35)fire.push(key)});
   const q=s.queue;s.queue=[];return{queue:q,fire}}
 
-function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const r=aiDecide0(s);s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
+function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const r=aiDecide0(s);if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
 /* Nov 26 (David): don't massively overkill. The AI adds up the damage it can expect — missiles already flying at the target (after its point defense and
    interceptors), what allied AI ships committed this impulse, then its own shots in order (cheap guns first, missiles, lances, torpedoes last) — and stops once the
    expected damage reaches the target's shields + reinforcement + hull with a small margin (×1.2 + 4) — and, when one hit is enough to kill, once the chance
@@ -3735,20 +3740,22 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     const sys=!t&&w.order==='disable'&&w.cur&&w.cur.n==null&&!w.cur.dead&&w.cur.team!==w.team&&wDist(w,w.cur)<=WDOG;if(sys)t=w.cur;
     if(!t)continue;w.pdT=T;const d=Math.round(wDist(w,t)),base_=accAt(accK(w.car,'laser'),d),D=at();let hits=0,n=0;
     for(let i=0;i<w.n;i++)for(const [m] of W.pd){n++;const p=Math.max(0,base_+m-(t.n!=null?WING[t.type].evade:(t.d.evade||0)));if(Math.random()<p)hits++}
-    {const lc=w.car.d.laser||'#9fe4ff',tp=wTp(t),m=Math.min(n,10);for(let i=0;i<m;i++){const hit=i<Math.round(m*hits/Math.max(1,n));fx.push({type:'beam',x1:w.px.x+rnd(-8,8),y1:w.px.y+rnd(-8,8),x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.22,max:.22,color:i%2?'#ffffff':lc,w:1.6,d:D+i*.045})}if(hits){FXD=D+.1;burst(tp,Math.min(10,2+hits),lc);FXD=0}}sfxAt('pd',.4);   // Nov 28 (David): dogfight PD shows as a flurry of laser flares, sparks on hits
+    {const old=(w.car.d.tl||4)<=2,lc=old?'#ffd27a':(w.car.d.laser||'#9fe4ff'),tp=wTp(t),m=Math.min(n,10);for(let i=0;i<m;i++){const hit=i<Math.round(m*hits/Math.max(1,n));fx.push({type:old?'chain':'beam',   /* Nov 28 (David): TL1–2 craft carry chain guns — gold tracer bursts, not lasers */x1:w.px.x+rnd(-8,8),y1:w.px.y+rnd(-8,8),x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.22,max:.22,color:i%2?'#ffffff':lc,w:1.6,d:D+i*.045})}if(hits){FXD=D+.1;burst(tp,Math.min(10,2+hits),lc);FXD=0}}sfxAt('pd',.4);   // Nov 28 (David): dogfight PD shows as a flurry of laser flares, sparks on hits
     if(t.n!=null){FXD=D;wingHit(t,hits,wgLabel(w));FXD=0}else if(hits){FXD=D;applyDamage(t,hits,w.car,w.px,true);FXD=0}
     if((fr(w.car)||(t.n!=null?fr(t.car):fr(t)))&&hits)log(`${wgLabel(w)} PD → ${t.n!=null?wgLabel(t):t.name}${sys?' (systems)':''}: ${hits}/${n} hits`,'dim')}
   /* ship PD vs craft (guns still loaded after missile defense):
      1) ordered fire — the captain picked a craft group (click it on the map, or the ✈ PD vs craft row) and armed n PD shots: any range, normal accuracy, guns in arc;
      2) automatic — craft within PDAUTO hexes (close enough to strike), bombers first. */
   const pdShot=(s,p,e)=>{p.shots--;s.darkFiredT=T;   /* Nov 27 (David): any PD fire breaks running dark */const d=Math.round(Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS),pr=Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-WING[e.type].evade),hit=Math.random()<pr,D=at();
-      fx.push({type:'beam',x1:s.px.x,y1:s.px.y,x2:e.px.x+(hit?0:rnd(-10,10)),y2:e.px.y+(hit?0:rnd(-10,10)),t:.35,max:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
+      fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:e.px.x+(hit?0:rnd(-10,10)),y2:e.px.y+(hit?0:rnd(-10,10)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
       if(hit){FXD=D;wingHit(e,1,s.name);burst(e.px,6,'#c7a6ff');FXD=0}return hit};
   for(const s of ships){if(s.dead)continue;
     if(s.pdWingN>0){const e=wings.find(x=>x.id===s.pdWing);let n=0,h=0;if(e&&wingFlying(e)&&e.team!==s.team)for(const [pi,p] of s.pd.entries()){if(!p.alive||s.pdWingK&&!s.pdWingK.includes(pi))continue;while(p.shots>0&&n<s.pdWingN&&wingFlying(e)&&inArc(s,p.arc,wHex(e))){n++;if(pdShot(s,p,e))h++}}
       if(n&&fr(s))log(`${s.name} PD → ${wgLabel(e)}: ${h}/${n} hits`,'dim');s.pdWingN=0;s.pdWingK=null}
+    /* Nov 28: craft now resolve before missiles — automatic PD vs craft keeps back one shot per enemy missile closing on this ship (within 8 hexes) */
+    let keep=missiles.filter(m=>!m.dead&&!m.dorm&&m.target===s&&m.owner&&m.owner.team!==s.team&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=8).length;
     for(const p of s.pd){if(!p.alive)continue;
-      while(p.shots>0){let best=null,bk=1e9;for(const e of wings){if(!wingFlying(e)||e.team===s.team)continue;const d=Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS;if(d>PDAUTO)continue;if(!inArc(s,p.arc,wHex(e)))continue;const k=d-(e.type==='B'?3:0);if(k<bk){bk=k;best=e}}
+      while(p.shots>0){if(keep>0&&s.pd.reduce((a,q)=>a+(q.alive?q.shots:0),0)<=keep)break;let best=null,bk=1e9;for(const e of wings){if(!wingFlying(e)||e.team===s.team)continue;const d=Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS;if(d>PDAUTO)continue;if(!inArc(s,p.arc,wHex(e)))continue;const k=d-(e.type==='B'?3:0);if(k<bk){bk=k;best=e}}
         if(!best)break;pdShot(s,p,best)}}}
   wings=wings.filter(w=>w.state!=='dead'||w.n>0);
   return ev?last:0}
