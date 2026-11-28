@@ -297,6 +297,7 @@ for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','ST','MT','HT','XT
 // TL1 weapons (Nov 19, David): the TL1 targeting computer (2/3 damage removed Nov 22); the railgun turret is a TL1 design (3 dmg / 2 energy)
 WT.SC1={...WT.SC,name:'Small Coilgun',acc:'coil1',tl1:true};
 WT.RG={name:'Small Railgun Turret',ab:'RG(s)',grp:'rails',kind:'slug',acc:'rail1',dmg:3,cost:2,fx:'rail',tl1:true};
+WT.HRG={name:'Heavy Railgun Turret',ab:'RG(h)',grp:'rails',kind:'slug',acc:'rail1',dmg:9,cost:6,fx:'rail',tl1:true};   // Nov 28 (David): for the Early Battleship — same 1.5 dmg per energy
 WT.MRG={name:'Medium Railgun Turret',ab:'RG(m)',grp:'rails',kind:'slug',acc:'rail1',dmg:6,cost:4,fx:'rail',tl1:true};   // Nov 19 (David): same 1.5 dmg per energy as the small turret (3/2)
 WT.SL1={...WT.SL,name:'Small Laser',acc:'laser1',tl1:true};
 WT.MC1={...WT.MC,name:'Medium Coilgun',acc:'coil1',tl1:true};
@@ -551,6 +552,18 @@ mkCarriers('ecarrier1','earlyeca','earlyeca','Earthling','E Early','wide',{gun:'
 for(const [k,h,pd,w] of [['mcarrier1',150,['FX','FX','ALL','ALL'],[['MRG','FX'],['MRG','LS'],['MRG','RS']]],['mcarrier1l',105,['FX','ALL','ALL'],[['MRG','FX'],['MRG','FX']]],
   ['ecarrier1',150,['FX','FX','ALL'],[['MRG','FX'],['MRG','LX'],['MRG','RX']]],['ecarrier1l',105,['FX','ALL'],[['MRG','LX'],['MRG','RX']]]]){const d=SHIPS[k],big=!k.endsWith('l');
   Object.assign(d,{tl:1,noShield:true,shield:0,genCost:0,accPen:0,pdKind:'chain',hull:h,pd,weapons:[...w,...rep(big?4:2,['MS','ALL'])],short:d.short.replace('Carrier','CV').replace('Lt CV','Lt Carrier').replace(' CV',' Carrier')})}
+/* Nov 28 (David): Martian Starfighter Skiff (TL1 for now) — long, small, flat: a trapezoid, small at the bow, long and widening to the stern. Carries 4 starfighters.
+   PD (mounts, each two guns under the PD rules): 2 FX + 1 360° = 6 guns. One 360° Small (light) Railgun Turret. */
+SHIPS.mskiff1={faction:'Martian',cls:'Starfighter Skiff',ptsCls:'Frigate',weight:37,name:'Martian Starfighter Skiff',short:'Skiff',color:'#ff5a46',laser:'#46ff6e',torp:'#5dff7a',hull:35,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:8,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',hangar:4,
+  shape:[[26,-4],[26,4],[-26,11],[-26,-11]],lines:[[-24,0,24,0],[-24,-7,-12,-5.4],[-24,7,-12,5.4]],dots:[[16,-3.5],[16,3.5],[-4,0]],
+  weapons:[['RG','ALL']],pd:['FX','FX','ALL']};
+/* Nov 28 (David): Earthling Early Battleship (TL1) — long and big: an Earthling Light Cruiser with an Earthling Heavy Cruiser attached behind it, the CA's nose
+   (its first two sides) sunk into the CL's stern. One starfighter squadron. 2 Titan Coilguns (spinal), 4 Heavy Railgun Turrets each side, 10 missile launchers.
+   PD mounts 2 FX + 3 LS + 3 RS (= 16 guns). Hull 200 (a TL1 dreadnought: two thirds of 300), reactor on the TL1 ladder (70% of the TL3 Dreadnought). */
+SHIPS.ebattle1={faction:'Earthling',cls:'Early Battleship',ptsCls:'Dreadnought',weight:110,name:'Earthling Early Battleship',short:'E Early Battleship',color:'#3d8bff',laser:'#ff3b3b',torp:'#ff4d4d',hull:200,shield:0,noShield:true,big:true,tl:1,accPen:0,reactor:42,genCost:0,doctrine:'alpha',pdKind:'chain',bays:1,sqDef:'F',
+  shape:[[-35.7,-15.3],[-44.2,-25.5],[-50.1,-25.5],[-45,-10.2],[-45,10.2],[-50.1,25.5],[-44.2,25.5],[-35.7,15.3],[-5.8,10.3],[-10.2,22.1],[-4.2,22.1],[4.2,11.9],[50.1,0],[4.2,-11.9],[-4.2,-22.1],[-10.2,-22.1],[-5.8,-10.3]],
+  lines:[[-45,0,45,0],[-37.4,-5.1,-11.9,-2.6],[-37.4,5.1,-11.9,2.6],[2.6,-5.1,28,-2.6],[2.6,5.1,28,2.6]],dots:[[31.5,-4.3],[31.5,4.3],[7.7,-7.7],[7.7,7.7],[-8.5,-4.3],[-8.5,4.3],[-32.3,-7.7],[-32.3,7.7]],
+  weapons:[['TC','S'],['TC','S'],...rep(4,['HRG','LS']),...rep(4,['HRG','RS']),...rep(10,['MS','ALL'])],pd:['FX','FX','LS','LS','LS','RS','RS','RS']};
 /* Nov 22 (David): Earthling freighters for the "Bloody Nose" scenario. TL1: small railgun turret 360°; TL2: small laser cannon (TL2) 360°. Both: chain-gun (coilgun) PD 1 FX + 1 360°.
    Claude's picks: hull 50, reactor 8 (6 after the global −2), no shields, cruiser-class (clumsy) maneuvering, 1 damage-control team, 10 reactor boxes, AI flees from the nearest enemy. */
 const FRS=[[-24,-10],[18,-10],[24,-6],[24,6],[18,10],[-24,10]];
@@ -698,7 +711,7 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
 {const h=x=>Math.round(x*2)/2;
  for(const k in SHIPS)if(SHIPS[k].tl===2&&k.endsWith('2')&&SHIPS[k.slice(0,-1)+'3'])SHIPS[k].reactor=h(SHIPS[k.slice(0,-1)+'3'].reactor*.85);
  for(const f of ['freighter','mfreighter']){const r3=SHIPS[f+'3'].reactor;SHIPS[f+'2'].reactor=h(r3*.85);SHIPS[f+'1'].reactor=h(r3*.7)}
- const T1={mcarrier1:'mcarrier3',mcarrier1l:'mcarrierl3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
+ const T1={ebattle1:'dread3',mcarrier1:'mcarrier3',mcarrier1l:'mcarrierl3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
  for(const k in T1)SHIPS[k].reactor=h(SHIPS[T1[k]].reactor*.7);
  SHIPS.corvette2i.reactor=h(SHIPS.dcorvette3.reactor*.7);SHIPS.ecorv1.reactor=SHIPS.corvette2i.reactor;SHIPS.ecorv2.reactor=h(SHIPS.dcorvette3.reactor*.85);SHIPS.corvette.reactor=h(SHIPS.corvette2i.reactor*2/3)}   // corvette class on the TL1 ladder; light corvette = 2/3 of a corvette
 /* Nov 22 (David): outline touch-ups — Chemantar Attack Frigate side engines; longer Chemantar Artillery Cruisers (single and Double) and Golthan stern; small wings on Hunibler, Hunifer and the Chemantar cruisers. Applied to every tech-level variant. */
@@ -2724,10 +2737,10 @@ function ptsClass(k){const d=SHIPS[k],c=d.cls,b=k.replace(/[0-9]+$/,'');if(d.pts
 const shipPts=k=>Math.round(PTS3[ptsClass(k)]*(PTS_TL[SHIPS[k].tl||4]||1)/5)*5;
 const shipValue=shipPts;
 const fleetValue=t=>Math.round(fleet[t].reduce((a,x)=>a+shipValue(x.key),0)+(typeof wingPts==='function'?wingPts(t):0));
-function randomEquivalent(t,ref){const V=fleetValue(ref);if(!V)return false;let best=null;
-  const facs=Object.keys(FACTIONS).filter(f=>facOK(f)&&f!=='Nonaligned');
+function randomEquivalent(t,ref,onlyF){const V=fleetValue(ref);if(!V)return false;let best=null;
+  const facs=onlyF?[onlyF]:Object.keys(FACTIONS).filter(f=>facOK(f)&&f!=='Nonaligned');
   for(let tries=0;tries<400;tries++){const f=facs[Math.floor(Math.random()*facs.length)],tls=facTLs(f),tl=tls[Math.floor(Math.random()*tls.length)];
-    const C=Object.keys(SHIPS).filter(k=>SHIPS[k].faction===f&&SHIPS[k].tl===tl&&shipOK(k)&&!SHIPS[k].freighter&&SHIPS[k].doctrine!=='flee');if(!C.length)continue;
+    const C=Object.keys(SHIPS).filter(k=>SHIPS[k].faction===f&&SHIPS[k].tl===tl&&shipOK(k)&&!SHIPS[k].freighter&&SHIPS[k].doctrine!=='flee'&&!(noFighters&&typeof isCarrierCls==='function'&&isCarrierCls(SHIPS[k])));if(!C.length)continue;   // Nov 28: no carriers while No fighters is on
     const L=[];let sum=0;for(let g=0;g<60&&L.length<MAXSHIPS;g++){const fit=C.filter(k=>sum+shipValue(k)<=V*1.08);if(!fit.length)break;const k=fit[Math.floor(Math.random()*fit.length)];L.push(k);sum+=shipValue(k);if(sum>=V*.95)break}
     if(!L.length)continue;const err=Math.abs(sum-V)/V;if(!best||err<best.err)best={f,tl,L,err,sum};if(err<=.05&&tries>20)break}
   if(!best)return false;fleetFaction[t]=best.f;fleetTL[t]=best.tl;tlManual[t]=true;fleet[t]=best.L.map(k=>({key:k,ai:false}));
@@ -2765,7 +2778,16 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
   {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged()}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
-  $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);for(let i=0;i<MAXSLOTS;i++)if(canEditSlot(i))fleetTL[i]=eraDefault(i);renderBuilder();lobbyChanged()};
+  $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);
+    /* Nov 28 (David): the Third Human Interplanetary War is Mars against Earth — the other side becomes whichever of the two you aren't (random if you're neither);
+       allies take your faction; ships of the wrong faction are dropped, and an empty enemy fleet is filled with a random equivalent one */
+    if(era==='hiw3'&&selSlot>=0&&SLOTS[selSlot]){const me=selSlot,HF=['Martian','Earthling'];let mf=fleetFaction[me];
+      if(!HF.includes(mf)){const opp=HF[Math.floor(Math.random()*2)];mf=HF.find(x=>x!==opp);fleetFaction[me]=mf;fleet[me]=fleet[me].filter(x=>SHIPS[x.key]&&SHIPS[x.key].faction===mf)}
+      const of=HF.find(x=>x!==mf);
+      for(let i=0;i<MAXSLOTS;i++){if(i===me||!SLOTS[i]||!canEditSlot(i))continue;const f=SLOTS[i].team===SLOTS[me].team?mf:of;if(fleetFaction[i]!==f){fleetFaction[i]=f;fleet[i]=(fleet[i]||[]).filter(x=>SHIPS[x.key]&&SHIPS[x.key].faction===f)}}
+      for(let i=0;i<MAXSLOTS;i++)if(canEditSlot(i))fleetTL[i]=eraDefault(i);
+      for(let i=0;i<MAXSLOTS;i++)if(i!==me&&SLOTS[i]&&canEditSlot(i)&&SLOTS[i].team!==SLOTS[me].team&&!(fleet[i]||[]).length)randomEquivalent(i,me,of)}
+    for(let i=0;i<MAXSLOTS;i++)if(canEditSlot(i))fleetTL[i]=eraDefault(i);renderBuilder();lobbyChanged()};
   $('cmode').onchange=e=>{chargeMode=e.target.value;renderBuilder();lobbyChanged()};
   {const cx=$('coopx');if(cx)cx.onclick=()=>{COOP='';renderBuilder();lobbyChanged()}}
   document.querySelectorAll('#builder [data-sspeed],#teamsbar [data-sspeed]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=e=>{startSpeed[+el.dataset.sspeed]=+e.target.value;lobbyChanged()}});
