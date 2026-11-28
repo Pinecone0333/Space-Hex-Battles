@@ -736,7 +736,13 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
       Light Cruiser (David: smaller than a normal light-cruiser hull). The small Chemantar ships keep their shorter proportions but are scaled up to other races' size (David). */
    {const SZ={blokai:1.22,blokaicl:1.2,blokaidd:1.32,blokaiff:1.38,hunold:1.1,hunifer:1.1,sigcl:1.1,earthdd:1.1,earthff:1.12,mdestroyer:.78,peregrine:.8,golthanff:.8,chemdd:1.14,chemff:1.12,chematk:1.15},z=SZ[b];
     if(z){const sp=q=>q&&[q[0]*z,q[1]*z];d.shape=d.shape.map(sp);if(d.lines)d.lines=d.lines.map(l=>l.map(v=>v*z));if(d.dots)d.dots=d.dots.map(sp);if(d.inner)d.inner=d.inner.map(sp)}}
-   d.shape=orient(d.shape);done.set(s0,{shape:d.shape,lines:d.lines,dots:d.dots})}}
+   d.shape=orient(d.shape);done.set(s0,{shape:d.shape,lines:d.lines,dots:d.dots})}
+  /* Nov 28 (David: "none of the Earthling carriers look like the Earthling CA"): the carriers were built before these outline touch-ups, so they copied the old
+     placeholder outlines. Rebuild every carrier from its base ship's FINAL outline. */
+  {const CV=[['ecarrier','earthling','earthling','wide'],['gcarrier','golthan','golthanart','fill'],['hbcarrier','hunheavy','hunold','fill'],['hfcarrier','huniferca','hunifer','fill'],
+     ['chcarrier','chemcru','chematk','wide'],['bkcarrier','blokai','blokaicl','wide'],['mcarrier1','earlyca','earlyca','wide'],['ecarrier1','earthling','earthling','wide']];
+   for(const [k,b,l,st] of CV)for(const [v,bb,big] of [[k,b,true],[k+'3',b+'3',true],[k+'l',l,false],[k+'l3',l+'3',false]]){const d=SHIPS[v],B=SHIPS[bb]||SHIPS[bb.replace(/3$/,'')];if(!d||!B)continue;
+     const g=bayPods(B,st,big);d.shape=orient(g.shape);d.lines=g.lines;d.dots=g.dots}}}
 /* Nov 21 (David): reactor boxes by size — small ships 10, medium (cruisers) 15, heavy cruisers 20, Dreadnought 30; each hit takes 1/n of output */
 const reaBoxes=d=>d.reaBoxes||(/Dreadnought/.test(d.name)?30:/Heavy Cruiser|Double/.test(d.name)?20:d.big?15:10);
 const REA_N=s=>s.reaN0||reaBoxes(s.d);
