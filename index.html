@@ -543,7 +543,7 @@ SHIPS.earlyeff={faction:'Earthling',cls:'Early Frigate',weight:40,name:'Earthlin
     weapons:[['SC1','S'],['RG','LX'],['RG','RX'],['MS','ALL'],['MS','ALL']],pd:['FX','ALL']};
 SHIPS.earlyeca={faction:'Earthling',cls:'Early Cruiser',weight:80,name:'Earthling Early Cruiser',short:'Earthling Early CL',color:'#3d8bff',laser:'#ff3b3b',torp:'#ff4d4d',hull:70,shield:0,noShield:true,big:true,tl:1,accPen:0,reactor:18,genCost:0,doctrine:'alpha',pdKind:'chain',
     shape:sc(E.shape,.85),lines:sc(E.lines,.85),dots:sc(E.dots,.85),   /* reactor 18 = its full gun reload per turn (2×4 + 2×5), like the Martian Early CA; hull 70 (Claude's pick, below the Martian Early CA's 100) */
-    weapons:[...rep(2,['MC1','S']),['MRG','LX'],['MRG','LX'],['MRG','RX'],['MRG','RX'],...rep(6,['MS','ALL'])],pd:['FX','FX','ALL']};
+    weapons:[...rep(2,['MC1','S']),['MRG','LX'],['MRG','LX'],['MRG','RX'],['MRG','RX'],...rep(4,['MS','ALL'])],pd:['FX','FX','ALL']};   // Nov 28 (David): 4 missile launchers (was 6)
 /* Nov 22 (David): Earthling freighters for the "Bloody Nose" scenario. TL1: small railgun turret 360°; TL2: small laser cannon (TL2) 360°. Both: chain-gun (coilgun) PD 1 FX + 1 360°.
    Claude's picks: hull 50, reactor 8 (6 after the global −2), no shields, cruiser-class (clumsy) maneuvering, 1 damage-control team, 10 reactor boxes, AI flees from the nearest enemy. */
 const FRS=[[-24,-10],[18,-10],[24,-6],[24,6],[18,10],[-24,10]];
