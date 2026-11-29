@@ -1152,7 +1152,7 @@ function commit(){
       w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else if(w.T.noReload){w.state='empty';w.readyT=Infinity}else{w.state='reloading';w.readyT=T+IMP*R.magReloadTurns;w.wasReload=true}
       const ic=newMissile(s,th,{intercept:true});s.darkFiredT=T;th.claim=ic;missiles.push(ic);sfx('missile',.5);cov[th.target.name]=(cov[th.target.name]||0)+1}
     if(fr(s))for(const k in cov)log(`${s.name}: ${cov[k]} interceptor${cov[k]>1?'s':''} launched to cover ${k}`,'dim')}
-  let endT=0;shots.forEach((sh,i)=>{const A=sh.s.px,B=sh.hex?hp(sh.hex.q,sh.hex.r):sh.t.px;const off=sh.hit?0:rnd(25,55)*(Math.random()<.5?1:-1);const ang=Math.atan2(B.y-A.y,B.x-A.x)+Math.PI/2;const tx=B.x+Math.cos(ang)*off,ty=B.y+Math.sin(ang)*off;
+  let endT=0;shots.forEach((sh,i)=>{const B0=sh.hex?hp(sh.hex.q,sh.hex.r):sh.t.px,A=shotOrigin(sh.s,B0,sh.key),B=sh.hex?hp(sh.hex.q,sh.hex.r):sh.t.px;const off=sh.hit?0:rnd(25,55)*(Math.random()<.5?1:-1);const ang=Math.atan2(B.y-A.y,B.x-A.x)+Math.PI/2;const tx=B.x+Math.cos(ang)*off,ty=B.y+Math.sin(ang)*off;
     const d=Math.min(i*.14,1.6),vol=fr(sh.s)?1:.65;let f;
     if(sh.kind==='lance'||sh.kind==='ap')f={type:'lance',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.85,max:.85,color:sh.kind==='ap'?'#f2e8ff':sh.s.d.torp,w:4+sh.dmg/8,snd:['rail',vol]};   // plasma lance: a spear of plasma thrust out to the target, not a ball
     else if(sh.fx==='rail')f={type:'rail',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.55,max:.55,color:'#d8ecff',snd:['rail',vol*.7]};   // railgun turret: a hypervelocity streak, sparks on impact
@@ -1183,7 +1183,7 @@ function fireHist(t){const L=t.fireLog||[];const seen=new Set(),out=[];for(let i
 let deathQ=[],reducedAnim=false;
 function flushDeaths(delay){const L=deathQ;deathQ=[];const f0=FXD;for(const t of L){FXD=delay;const p={x:t.px.x,y:t.px.y};
   burst(p,110,'#ffcf6b',true);burst(p,40,'#ffffff');burst(p,50,t.color||'#ff8a5a',true);ring(p,HS*1.4,'#ffb36b',true);ring(p,HS*.8,'#fff3c4',true);sfxAt('boom',1);
-  fx.push({type:'hulk',n:t.name,t:.05,max:.05,d:delay});
+  fx.push({type:'hulk',n:t.name,t:.05,max:.05,d:delay});if(typeof spawnDrift==='function'){const v=hp(t.vq,t.vr);spawnDrift(p.x,p.y,v.x,v.y,26,true,delay)}   // Nov 29 (David): wreckage drifts on for a turn
   /* Nov 26 (David): the camera stays on a target that dies until its explosion has played (plus 2.5 s), instead of jumping to the next target */
   {const C=camShip&&camShip();if(C&&C.target===t)cam.kill={p,n:t.name,hold:2.5}}}FXD=f0}
 const hulkShown=s=>s.dead&&fx.some(f=>f.type==='hulk'&&f.n===s.name&&f.d>0);
@@ -1257,7 +1257,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
           const c=segD(m,s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(m,s.px),mh={...pixToHex(ep.x,ep.y),px:ep};if(!inArc(s,p.arc,mh))continue;   /* Nov 25: a PD gun covers a missile coming in through its arc — judged at the exact point where the missile's path enters PD range, not at the (rounded) point of closest approach, which lies off to the side of a missile flying straight at the ship */
           const k=(m.dorm?200:m.target===s?0:100)+c.d;if(k<bk){bk=k;best=m;bp=c;bep=ep}}
         if(!best)break;claimed.add(best);p.shots--;s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.2:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4));   /* Nov 28 (David): chain-gun PD 60% vs same-level missiles */msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:p.arc,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
-        fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
+        fx.push({type:s.d.pdKind==='chain'?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,bp,'pd')),x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
         if(hit){MST.pd++;if(!best.dorm&&best.target!==s)MST.ally++;best.dead=true;ghost(best,bp.x,bp.y,FXD);burst({x:bp.x,y:bp.y},14,'#c7a6ff');ring({x:bp.x,y:bp.y},18,'#c7a6ff');sfxAt('mslPop',.6);if(s.isPlayer&&(best.dorm||best.target!==s))log(best.dorm?`${s.name} PD destroyed a dark missile`:`${s.name} PD shot down a missile aimed at ${best.target.name}`,'good')}FXD=0}}}}
   if(typeof smsDefense==='function')smsDefense(at,segD,pdEntry);   // Nov 28 (David): leftover PD at craft small-missile salvos, then their impacts
   for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,pl=msPdLeft(mt,P0);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,P0),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
@@ -1294,6 +1294,14 @@ const accTL=s=>s&&s.d&&(s.d.tl||4)<=2?.75:1;   // Nov 28 (David): TL1–2 missil
 const accK=(s,k)=>{const b=k.replace(/[0-9]$/,''),t=s.d.tl||4,x=t===5?'5':t===2?'2':t===1?'1':'';return ACC[b+x]?b+x:ACC[k]?k:b};   /* Nov 28 (David): every weapon fires at its ship's tech level — TL1/TL2 tables, TL3–4 the standard ones, TL5 the stretched 21-hex ones — whatever variant it was built as */
 const DARK_MUL=.7;   /* Nov 22 (David): Run Dark cuts hit chance by 30% (was halved) */
 /* Nov 23 (David): every shot is logged in the battle record with all of its modifiers and the actual roll */
+/* Nov 29 (David): every weapon fires from the ship itself, not its centre — a turret (360° mount or a "Turret" weapon) from the turret ring (sprite dot)
+   nearest the target, anything else from the point of the hull outline facing the target (pulled in slightly). Drawing only. */
+const _hullPts=new Map();
+function shotOrigin(s,B,key){if(!s||!s.d||!s.d.shape)return s.px;const a=s.drawAng??fAng(s.f),K=.75,p=s.px,dx=B.x-p.x,dy=B.y-p.y,L=Math.hypot(dx,dy)||1,lx=(dx*Math.cos(a)+dy*Math.sin(a))/L,ly=(-dx*Math.sin(a)+dy*Math.cos(a))/L;
+  let pts=_hullPts.get(s.d.shape);if(!pts){pts=s.d.shape.filter(Boolean);_hullPts.set(s.d.shape,pts)}
+  let tur=false;if(key&&key[0]==='w'){const w=s.weapons[+key.slice(1)];tur=!!w&&(w.arc==='ALL'||/Turret/.test(w.T.name||''))}
+  let q=null,best=-1e9;const src=tur&&s.d.dots&&s.d.dots.length?s.d.dots:pts;for(const v of src){const pr=v[0]*lx+v[1]*ly;if(pr>best){best=pr;q=v}}if(!q)return p;
+  const f=src===pts?.85:1,X=q[0]*f*K,Y=q[1]*f*K;return{x:p.x+X*Math.cos(a)-Y*Math.sin(a),y:p.y+X*Math.sin(a)+Y*Math.cos(a)}}
 function shotRoll(s,key,t){const p=hitP(s,key,t),r=Math.random();return{hit:r<p,roll:+r.toFixed(3),p:+p.toFixed(3),p0:+hitP0(s,key,t).toFixed(3),rng:hexDist(s,t),key,
   mods:[evading(t)?'target evading ×'+EVADE_MUL:null,evading(s)?'shooter evading ×'+EVADE_MUL:null,darkCovers(t,s)?'target running dark ×'+DARK_MUL:null,(t.d.evade||0)?'sleek hull −'+Math.round(t.d.evade*100):null].filter(Boolean)}}
 function hitP(s,key,t){if(key.startsWith('pcrh')){const h=s.pcrHex&&s.pcrHex[+key.slice(4)];return h?pcrBurstP(s,hexDist(s,h)):1}if(key.startsWith('pcr'))return hitP(s,'w'+pcrPairs(s)[+key.slice(3)].c,t);return (darkCovers(t,s)?DARK_MUL:1)*(evading(s)?EVADE_MUL:1)*(evading(t)?EVADE_MUL:1)*hitP0(s,key,t)}
@@ -2376,6 +2384,7 @@ function render(){const dpr=devicePixelRatio;ctx.fillStyle='#04070c';ctx.fillRec
       ctx.fillStyle='rgba(5,10,16,.85)';ctx.fillRect(x-3*dpr,y-7*dpr,w+6*dpr,14*dpr);ctx.strokeStyle=own(g.o)?'#7fd17f':fr(g.o)?'#6fb6ff':'#ff9a4d';ctx.lineWidth=dpr;ctx.strokeRect(x-3*dpr,y-7*dpr,w+6*dpr,14*dpr);
       ctx.fillStyle=ctx.strokeStyle;ctx.fillText(t,x,y+.5*dpr)}}
   for(const f of fx){if(f.d>0)continue;const a=clamp(f.t/f.max,0,1);
+    if(f.type==='cshot'||f.type==='ckill'){if(typeof drawCraftFx==='function')drawCraftFx(f);continue}
     if(f.type==='lance'){const k=1-f.t/f.max,ext=Math.min(1,k/.22),fade=k<.22?1:Math.max(0,1-(k-.22)/.78);   // thrust out fast, then burn and fade
       const x1=sx(f.x1),y1=sy(f.y1),x2=sx(f.x1+(f.x2-f.x1)*ext),y2=sy(f.y1+(f.y2-f.y1)*ext),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,w=f.w*dpr*(.6+.4*fade);
       ctx.save();ctx.globalAlpha=fade;ctx.shadowColor=f.color;ctx.shadowBlur=18*dpr;ctx.fillStyle=f.color;
@@ -2925,7 +2934,7 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
     if(phase==='moving'){animT+=dt*1000;if(animT>=ANIM&&msHold>0)msHold-=dt;else if(animT>=ANIM&&MP.role!=='guest'){for(const s of ships)s.ppx=null;for(const m of missiles)m.ppx=null;phase='post';afterMove()}}
     if(phase==='resolving'&&MP.role!=='guest'){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
-    for(const f of fx){if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;f.sh.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis)w.nVis=f.n}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
+    for(const f of fx){if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;f.sh.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
     for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2)}
     if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);render();requestAnimationFrame(loop)}
   requestAnimationFrame(loop)}
@@ -3610,7 +3619,7 @@ const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdE
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:8,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
-const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
+const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4,WROT=120*Math.PI/180,WENG=6;   // Nov 29 (David): WROT craft turn rate per impulse (a flip takes 1½ impulses); WENG: fighters break off to engage enemy craft this close   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
 /* Nov 27 (David): hangars — light cruisers and cruisers carry 2 craft, heavy cruisers and the Chemantar Double 4 (one group, superiority fighters by default; bombers optional);
    the Dreadnought carries 2 full squadrons. "No fighters" (skirmish setup) grounds all of them and keeps carriers out. */
 const isCarrierCls=d=>!!(d&&d.bays&&/Carrier/.test(d.cls));
@@ -3703,7 +3712,8 @@ function catchT(w,t){if(!t||t.dead)return 1e9;const dx=t.px.x-w.px.x,dy=t.px.y-w
 function catchable(w){let b=null,bt=1e9;for(const s of ships){if(s.dead||s.team===w.team)continue;const t=catchT(w,s)-(s===w.car.target?.15:0);if(t<bt){bt=t;b=s}}return b}
 
 /* ---- launch, movement, combat: once per impulse, after missiles move ---- */
-function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/IMP;let base=Math.max(ANIM/1000+.12,off||0);let ev=0,last=0;const at=()=>{const v=reducedAnim?base+.2:base+(ev++)*.25;last=Math.max(last,v);return v};
+function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return 0;const dt=1/IMP;let base=Math.max(ANIM/1000+.12,off||0);let ev=0,last=0;const at=()=>{const v=reducedAnim?base+.2:base+(ev++)*.25;last=Math.max(last,v);return v};
+  moveDrift();for(const w of wings){w.eng=wingFlying(w)&&wings.some(e=>wingFlying(e)&&e.team!==w.team&&wDist(w,e)<=2*WDOG)}
   for(const w of wings)w.nVis=null;   // craft drawn as lost only when their SHOT DOWN tag shows (fx 'wvis')
   for(const w of wings)if(w.free&&wingFlying(w)&&w.car.dead){const h=freeHome(w.car.slot)||freeHome(null,w.team);if(h){w.car=h;if(w.order==='escort'||w.order==='return')w.tgt=h}}
   wStrikes=wStrikes.filter(k=>!k.done);
@@ -3720,35 +3730,47 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
   wingAIOrders();
   for(const w of wings)if(wingFlying(w)&&w.type==='B'&&w.ms<=0&&w.order==='attack')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null);   // spent bombers head home even under direct control
   // move
-  for(const w of wings){if(!wingFlying(w))continue;const W=WING[w.type];if(tgtDead(w.tgt))w.tgt=null;const T_=w.tgt||wingDefaultTarget(w);w.cur=T_;
+  for(const w of wings){if(!wingFlying(w))continue;const W=WING[w.type];if(tgtDead(w.tgt))w.tgt=null;let T_=w.tgt||wingDefaultTarget(w);
+    /* Nov 29 (David): fighters (not heading home) turn on enemy craft that come within WENG hexes and fight them with slashing passes */
+    if(w.type==='F'&&w.order!=='return'&&!(T_&&T_.n!=null&&wingFlying(T_))){let bd=WENG+.01,b=null;for(const e of wings){if(!wingFlying(e)||e.team===w.team)continue;const d=wDist(w,e);if(d<bd){bd=d;b=e}}if(b)T_=b}
+    w.cur=T_;
     w.ppx={...w.px};if(!T_){w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};continue}
     const tp=T_.px,tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);
     let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=w.type==='B'?3:2;
     let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(w.order==='escort'){const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
     const ACCw=W.acc*accTL(w.car);
-    /* Nov 28 (David): bombers make attack runs — loaded bombers going for a ship don't brake to a stand-off; they steer like a missile (lead the target, build closing speed)
-       so their small missiles leave with a big head start, and release once a salvo is predicted to connect within a turn (smsWin) */
-    if(w.type==='B'&&w.order==='attack'&&w.ms>0&&T_.n==null){const lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1,h=Math.atan2(tv.y+ly/ld*R.msClose*HS-w.vy,tv.x+lx/ld*R.msClose*HS-w.vx);
-      w.vx+=Math.cos(h)*ACCw*HS;w.vy+=Math.sin(h)*ACCw*HS;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(w.vy,w.vx);w.run=true;continue}w.run=false;   /* Nov 28 (David): no top speed in space; TL1–2 craft accelerate 3 times per 2 impulses (¾ of TL3+) */
+    /* Nov 29 (David): slashing passes — how fighters and bombers fight. A craft thrusts only along its spine and turns at most WROT per impulse.
+       Far out it steers like a missile (leading the target, building closing speed); in close it points its nose — and its spinal guns — at the target,
+       flies through, then flips (coasting while it turns more than 60° away from where it wants to burn) and comes back for another pass.
+       Used by loaded bombers attacking a ship, any craft going after enemy craft, and fighters ordered to disable a ship. */
+    const passing=w.order!=='return'&&w.order!=='escort'&&(T_.n!=null?wingFlying(T_)&&T_.team!==w.team:(w.type==='B'&&w.order==='attack'&&w.ms>0||w.order==='disable'))||w.type==='F'&&T_.n!=null&&wingFlying(T_)&&T_.team!==w.team;
+    if(passing){const lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1,CL=(T_.n==null&&w.type==='B'?R.msClose:T_.n!=null?14:10)*HS;
+      const hd=ld<=(WDOG+1)*HS?Math.atan2(ly,lx):Math.atan2(tv.y+ly/ld*CL-w.vy,tv.x+lx/ld*CL-w.vx);
+      const dh=norm(hd-(w.h??hd));w.h=(w.h??hd)+clamp(dh,-WROT,WROT);const burn=Math.abs(norm(hd-w.h))<Math.PI/3;
+      if(burn){w.vx+=Math.cos(w.h)*ACCw*HS;w.vy+=Math.sin(w.h)*ACCw*HS}w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.run=true;
+      // a pass is complete once the craft is moving away from its target
+      if(!w.passed&&((w.px.x-tp.x)*(w.vx-tv.x)+(w.px.y-tp.y)*(w.vy-tv.y))>0)w.passed=true;continue}w.run=false;w.passed=true;   /* Nov 28 (David): no top speed in space; TL1–2 craft accelerate 3 times per 2 impulses (¾ of TL3+) */
     const gl=Math.hypot(gx,gy),want=Math.min(WMAXV*HS,Math.sqrt(2*ACCw*IMP*gl/HS)*HS);   /* Nov 27 (David): craft accelerate like missiles (16 hexes/turn per turn, no fixed top speed) and close as fast as they can still brake to match the target */const dvx=tv.x+(gl?gx/gl*want:0)-w.vx,dvy=tv.y+(gl?gy/gl*want:0)-w.vy,dl=Math.hypot(dvx,dvy),cap=ACCw*HS;
-    const k=dl>cap?cap/dl:1;w.vx+=dvx*k;w.vy+=dvy*k;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.h=Math.atan2(tp.y-w.px.y,tp.x-w.px.x);
+    const k=dl>cap?cap/dl:1;w.vx+=dvx*k;w.vy+=dvy*k;w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};if(dl>cap*.05){const hh=Math.atan2(dvy,dvx);w.h=(w.h??hh)+clamp(norm(hh-(w.h??hh)),-WROT,WROT)}   // faces the way it burns
     if(w.order==='return'&&w.free){setWingOrder(w,'escort',w.car)}
     else if(w.order==='return'&&!w.car.dead&&wDist(w,w.car)<=1){w.state='rearm';w.ready=T+WREARM;w.ppx=null;log(`${wgLabel(w)} landed — rearming (ready ${turnOf(T+WREARM)}·${impOf(T+WREARM)})`,'dim')}}
   /* Nov 28 (David): small missiles move like normal missiles (launch kick of 1 hex/turn, homing, same acceleration — ¾ at TL1–2 — burning for 4 impulses only).
      Craft fire only when a salvo is predicted to hit within that turn (target holding its current velocity). Ship PD can shoot them (low priority, -10%). */
   const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car),smsWin=w=>SMS_WIN;   // Nov 28 (David): craft small missiles burn for only 4 impulses (half a turn), so craft fire only when the salvo should land within that
-  for(const w of wings){if(!wingFlying(w)||w.ms<=0)continue;let t=w.cur,e=(!t||tgtDead(t)||t.team===w.team)?Infinity:ETA(w,t);
+  for(const w of wings){if(!wingFlying(w)||w.ms<=0||w.passed===false)continue;let t=w.cur,e=(!t||tgtDead(t)||t.team===w.team)?Infinity:ETA(w,t);
     if(!(e<=smsWin(w))&&w.order!=='return'&&w.order!=='disable'){let b=null,be=smsWin(w)+.01;
       if(w.type==='B'||w.order==='attack')for(const s_ of ships){if(s_.dead||s_.team===w.team)continue;const ee=ETA(w,s_);if(ee<be){be=ee;b=s_}}
       if(w.type==='F'&&w.order!=='attack'||!b&&w.type==='F')for(const o of wings){if(!wingFlying(o)||o.team===w.team)continue;const ee=ETA(w,o);if(ee<be){be=ee;b=o}}
       if(b){t=b;e=be;w.cur=b;if(w.order==='attack'||w.type==='B')w.tgt=b}}
     if(!t||tgtDead(t)||t.team===w.team||!(e<=smsWin(w)))continue;
+    if(Math.abs(norm(Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x)-(w.h??0)))>Math.PI/3)continue;   // Nov 29 (David): missiles launch off the nose — after a pass the craft flips before it fires again
     const isW=t.n!=null;if(w.type==='B'&&isW)continue;if(!isW&&w.order==='disable')continue;   // disabling: PD only, missiles kept for craft
-    const shots=w.type==='B'?w.n*w.ms:(isW?w.n:w.n*w.ms);if(!shots)continue;
+    const per=w.type==='B'?Math.min(w.ms,Math.ceil(WING.B.ms/2)):isW?1:w.ms;   // Nov 29 (David): bombers fire half their load, flip, and fire the rest on the next pass
+    const shots=w.n*per;if(!shots)continue;
     const col=w.car.d.torp||'#ffe9a8';const nv=Math.min(shots,24),J=[];for(let i=0;i<nv;i++)J.push([rnd(-1,1),rnd(-1,1),rnd(.6,1.2)]);
     const a=Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x);
     wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e});
-    if(isW){w.ms=Math.max(0,w.ms-1)}else{w.ms=0;w.fired=true;if(w.type==='B')setWingOrder(w,'return')}
+    w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW&&w.ms<=0){w.fired=true;if(w.type==='B')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null)}
     FXD=base;sfxAt('missile',.35);FXD=0;if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
   // fly every salvo one impulse (same homing and acceleration as ship missiles); impacts resolve where the paths meet
   for(const k of wStrikes){if(k.done)continue;const t=k.tgt;if(!t||tgtDead(t)){k.done=true;k.gone=true;continue}
@@ -3767,13 +3789,16 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     let t=w.cur&&w.cur.n!=null&&wingFlying(w.cur)&&w.cur.team!==w.team&&wDist(w,w.cur)<=WDOG?w.cur:null;
     if(!t){let bd=WDOG+.01;for(const e of wings){if(!wingFlying(e)||e.team===w.team)continue;const d=wDist(w,e);if(d<bd){bd=d;t=e}}}
     const sys=!t&&w.order==='disable'&&w.cur&&w.cur.n==null&&!w.cur.dead&&w.cur.team!==w.team&&wDist(w,w.cur)<=WDOG;if(sys)t=w.cur;
-    if(!t)continue;w.pdT=T;const d=Math.round(wDist(w,t)),base_=accAt(accK(w.car,'laser'),d);let hits=0,n=0;
-    for(let i=0;i<w.n;i++)for(const [m] of W.pd){n++;const p=Math.max(0,base_+m-(t.n!=null?WING[t.type].evade:(t.d.evade||0)));if(Math.random()<p)hits++}
-    DF.push({w,t,hits,n,sys})}
+    if(!t)continue;const d=Math.round(wDist(w,t)),base_=accAt(accK(w.car,'laser'),d);let hits=0,n=0;
+    const inS=Math.abs(norm(Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x)-(w.h||0)))<=ARCS.S[1]*D2R+.02;   // Nov 29 (David): craft PD guns are spinal — they bear only along the nose (±15°); bomber turrets fire all round
+    if(!inS&&!W.pd.some(([,a])=>a!=='S'))continue;
+    for(let i=0;i<w.n;i++)for(const [m,arc] of W.pd){if(arc==='S'&&!inS)continue;n++;const p=Math.max(0,base_+m-(t.n!=null?WING[t.type].evade:(t.d.evade||0)));if(Math.random()<p)hits++}
+    if(!n)continue;w.pdT=T;DF.push({w,t,hits,n,sys,inS})}
   if(DF.length){const red=reducedAnim,F0=base+(red?.1:0);let fe=F0;
     DF.forEach((e,k)=>{const {w,t,hits,n}=e,D=red?F0:F0+k*.3;e.D=D;const old=(w.car.d.tl||4)<=2,lc=old?'#ffd27a':(w.car.d.laser||'#9fe4ff'),tp=wTp(t),m=Math.min(n,10);e.lc=lc;
-      for(let i=0;i<m;i++){const hit=i<Math.round(m*hits/Math.max(1,n));fx.push({type:old?'chain':'beam',   /* TL1–2 craft carry chain guns — gold tracer bursts, not lasers */
-        x1:w.px.x+rnd(-8,8),y1:w.px.y+rnd(-8,8),x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.35,max:.35,color:i%2?'#ffffff':lc,w:1.6,d:D+i*.06});if(i%2===0){FXD=D+i*.06;sfxAt('pd',.28);FXD=0}}   // Nov 29 (David): a gun sound with every pair of tracers, in time with them
+      const mts=WING[w.type].pd.filter(([,a])=>a!=='S'||e.inS).map(([,a])=>a==='S'?'S':'T'),nC=Math.min(w.n,CPOS.length);
+      for(let i=0;i<m;i++){const hit=i<Math.round(m*hits/Math.max(1,n));fx.push({type:'cshot',wid:w.id,ci:i%nC,mt:mts[Math.floor(i/nC)%mts.length]||'S',old,hit,   /* TL1–2 craft carry chain guns — gold tracer bursts, not lasers; each tracer leaves its own craft's gun */
+        x1:w.px.x,y1:w.px.y,x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.45,max:.45,color:i%2?'#ffffff':lc,d:D+i*.06});if(i%2===0){FXD=D+i*.06;sfxAt('pd',.28);FXD=0}}   // Nov 29 (David): a gun sound with every pair of tracers, in time with them
       fe=Math.max(fe,D+m*.06+.35)});
     const R0=fe+(red?.25:.35);   // results: after the last tracer has faded
     DF.forEach((e,k)=>{const {w,t,hits,n,sys}=e,D=R0+(red?0:k*.12),tp=wTp(t);
@@ -3785,7 +3810,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
      1) ordered fire — the captain picked a craft group (click it on the map, or the ✈ PD vs craft row) and armed n PD shots: any range, normal accuracy, guns in arc;
      2) automatic — craft within PDAUTO hexes (close enough to strike), bombers first. */
   const pdShot=(s,p,e)=>{p.shots--;s.darkFiredT=T;   /* Nov 27 (David): any PD fire breaks running dark */const d=Math.round(Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS),pr=Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-WING[e.type].evade),hit=Math.random()<pr,D=at();
-      fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:e.px.x+(hit?0:rnd(-10,10)),y2:e.px.y+(hit?0:rnd(-10,10)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
+      fx.push({type:s.d.pdKind==='chain'?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,e.px,'pd')),x2:hit?e.px.x:s.px.x+(e.px.x-s.px.x)*1.6+rnd(-10,10),y2:hit?e.px.y:s.px.y+(e.px.y-s.px.y)*1.6+rnd(-10,10),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
       FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){FXD=D+.3;wingHit(e,1,s.name);burst(e.px,6,'#c7a6ff');FXD=0}last=Math.max(last,D+.6);return hit};
   for(const s of ships){if(s.dead)continue;
@@ -3865,7 +3890,7 @@ function smsDefense(at,segD,pdEntry){const L=wStrikes.filter(k=>!k.done&&k.ppx&&
   for(const s of ships){if(s.dead)continue;let D0=null,nS=0;for(const p of s.pd){if(!p.alive)continue;
     while(p.shots>0){let best=null,bk=1e9,bp=null;for(const k of L){if(k.shots<=0||k.tgt.team!==s.team)continue;const c=segD(k,s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(k,s.px);if(!inArc(s,p.arc,{...pixToHex(ep.x,ep.y),px:ep}))continue;const kk=(k.tgt===s?0:100)+c.d;if(kk<bk){bk=kk;best=k;bp=c}}
       if(!best)break;p.shots--;s.darkFiredT=T;const ch=s.d.pdKind==='chain',hit=Math.random()<R.pdHit-.1-(ch?.2:0)+.05*((s.d.tl||4)-((best.car&&best.car.d.tl)||4));if(D0==null)D0=at();const D=D0+(nS++)*.04;   // one PD flurry per ship, shots a beat apart
-      fx.push({type:ch?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:ch?.45:.35,max:ch?.45:.35,color:ch?'#ffd27a':'#e8f6ff',w:1.2,d:D});FXD=D;sfxAt('pd',.3);FXD=0;
+      fx.push({type:ch?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,bp,'pd')),x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:ch?.45:.35,max:ch?.45:.35,color:ch?'#ffd27a':'#e8f6ff',w:1.2,d:D});FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){best.shots--;best.pdK=(best.pdK||0)+1;if(best.J.length>best.shots)best.J.pop();FXD=D;burst({x:bp.x,y:bp.y},6,'#c7a6ff');FXD=0;if(best.shots<=0){best.done=true;best.gone=true}}}}}
   for(const k of L){if(k.pdK&&(fr(k.car)||(k.isW?fr(k.tgt.car):fr(k.tgt))))log(`PD shot down ${k.pdK} of ${k.lbl}'s small missiles${k.shots<=0?' — salvo destroyed':''}`,(k.isW?fr(k.tgt.car):fr(k.tgt))?'good':'bad');k.pdK=0}
   for(const k of L){if(!k.hit||k.done)continue;k.done=true;const t=k.tgt,tp=t.px,D=at('imp');
@@ -3878,12 +3903,65 @@ function drawStrikes(){if(!wStrikes.length)return;const dpr=devicePixelRatio,k=a
       const g=ctx.createLinearGradient(hx,hy,hx-ux*tl,hy-uy*tl);g.addColorStop(0,S.col);g.addColorStop(1,'rgba(0,0,0,0)');
       ctx.strokeStyle=g;ctx.lineWidth=1.7*dpr;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx-ux*tl,hy-uy*tl);ctx.stroke();ctx.fillStyle='#fff';ctx.shadowColor=S.col;ctx.shadowBlur=5*dpr;ctx.beginPath();ctx.arc(hx,hy,1.6*dpr,0,7);ctx.fill();ctx.shadowBlur=0}}
   ctx.restore()}
-function drawWings(){drawStrikes();const dpr=devicePixelRatio,k=animK();for(const w of wings){const nD=w.nVis!=null?w.nVis:w.n;if(!(nD>0)||w.state!=='fly'&&!(w.nVis>0))continue;const a=w.ppx||w.px,b=w.px,x=a.x+(b.x-a.x)*k,y=a.y+(b.y-a.y)*k,X=sx(x),Y=sy(y);
-    const col=w.car.color||'#fff',rel=w.team===MYTEAM?(own(w.car)?'#7fd17f':'#6fb6ff'):'#ffa24d',s=Math.max(2.2,cam.s/dpr*3)*dpr;
-    ctx.save();ctx.translate(X,Y);ctx.rotate(w.h);const pos=[[0,0],[-1.3,-1.1],[-1.3,1.1],[-2.6,-2.2],[-2.6,2.2],[-2.6,0]];
-    const shp=craftShape(w),sp=w.type==='B'?2.7:w.type==='S'?1.6:2;for(let i=0;i<Math.min(nD,pos.length);i++){const [px_,py_]=pos[i];ctx.save();ctx.translate(px_*s*sp,py_*s*sp);drawCraft(shp,s,col,w.ms>0);ctx.restore()}
-    ctx.restore();if(CINE)continue;if(P&&!P.dead&&P.target===w){ctx.save();ctx.strokeStyle='#ff5a5a';ctx.lineWidth=1.5*dpr;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(X-s*1.6,Y,s*5,0,7);ctx.stroke();ctx.restore()}   // your target
+/* Nov 29 (David): dogfight visuals.
+   (1) Formations break up while craft fight (enemy craft within 2×WDOG): craft spread out and weave around the group's position, snapping back afterwards.
+   (4) Tracers leave each craft's own guns — the nose for spinal guns, the turret ring for bomber turrets — with a muzzle flash.
+   (5) Misses fly on past the target and fade.  (7) Kills vary: fireball, broken in half, or spinning away trailing smoke before it pops.
+   (8) Wreckage — of craft and of capital ships — drifts on along the last velocity for a turn, then fades.  (9) Damaged craft trail smoke.
+   All drawing only: none of it changes a result. */
+const CPOS=[[0,0],[-1.3,-1.1],[-1.3,1.1],[-2.6,-2.2],[-2.6,2.2],[-2.6,0]];
+const cS=()=>{const dpr=devicePixelRatio;return Math.max(2.2,cam.s/dpr*3)*dpr},cSp=w=>w.type==='B'?2.7:w.type==='S'?1.6:2;
+const wxOf=X=>(X-vcx())/cam.s+cam.x,wyOf=Y=>(Y-vcy())/cam.s+cam.y;
+function wingCenter(w){const k=animK(),a=w.ppx||w.px,b=w.px;return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}}
+function craftPose(w,i){const c=wingCenter(w),X=sx(c.x),Y=sy(c.y),s=cS(),sp=cSp(w),now=performance.now()/1000,e=w.engV||0,[px_,py_]=CPOS[i%CPOS.length];
+  const ph=w.id*1.7+i*2.3,wx=px_*(1+1.2*e)+e*1.6*Math.sin(now*2.1+ph),wy=py_*(1+1.2*e)+e*1.6*Math.cos(now*1.6+ph*1.3);
+  const h=w.h||0,lx=wx*s*sp,ly=wy*s*sp;return{X:X+lx*Math.cos(h)-ly*Math.sin(h),Y:Y+lx*Math.sin(h)+ly*Math.cos(h),a:h+e*.5*Math.sin(now*2.7+ph)}}
+// muzzle in craft-local screen units: spinal guns at the nose, a bomber's turret at its ring
+function craftMuzzle(w,mt){const S=craftShape(w),k=S.k*cS();if(mt==='T'){const c=S.p.find(q=>q[0]==='c');if(c)return[c[1]*k,c[2]*k]}let mx=0;for(const q of S.p){if(q[0]==='l')mx=Math.max(mx,q[1],q[3]);else if(q[0]==='r')mx=Math.max(mx,q[2])}return[mx*k,0]}
+function drawWings(){drawStrikes();drawDrift();const dpr=devicePixelRatio,s=cS(),dt_=1/60;
+  for(const w of wings){const nD=w.nVis!=null?w.nVis:w.n;if(!(nD>0)||w.state!=='fly'&&!(w.nVis>0))continue;
+    w.engV=(w.engV||0)+((w.eng?1:0)-(w.engV||0))*.06;   // ease in and out of the break-up
+    const col=w.car.color||'#fff',rel=w.team===MYTEAM?(own(w.car)?'#7fd17f':'#6fb6ff'):'#ffa24d',shp=craftShape(w);
+    for(let i=0;i<Math.min(nD,CPOS.length);i++){const P_=craftPose(w,i);
+      if(i===nD-1&&w.dmg>0){const vx=w.vx||Math.cos(w.h||0),vy=w.vy||Math.sin(w.h||0),L=Math.hypot(vx,vy)||1,ux=-vx/L,uy=-vy/L,now=performance.now()/1000;   // (9) damaged craft trails smoke
+        ctx.save();for(let j=1;j<=7;j++){const d=j*s*1.1,fl=.5+.5*Math.sin(now*9+j);ctx.globalAlpha=Math.max(0,.45-j*.055)*(.7+.3*fl);ctx.fillStyle=j<2?'#ffb060':'#8a8f96';ctx.beginPath();ctx.arc(P_.X+ux*d+Math.sin(now*3+j)*s*.3,P_.Y+uy*d+Math.cos(now*3+j)*s*.3,s*(.35+j*.12),0,7);ctx.fill()}ctx.restore()}
+      ctx.save();ctx.translate(P_.X,P_.Y);ctx.rotate(P_.a);drawCraft(shp,s,col,w.ms>0);ctx.restore()}
+    if(CINE)continue;const c=wingCenter(w),X=sx(c.x),Y=sy(c.y);
+    if(P&&!P.dead&&P.target===w){ctx.save();ctx.strokeStyle='#ff5a5a';ctx.lineWidth=1.5*dpr;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(X-s*1.6,Y,s*5,0,7);ctx.stroke();ctx.restore()}   // your target
     ctx.font=`${10*dpr}px ui-monospace,monospace`;ctx.fillStyle=rel;ctx.textAlign='left';ctx.fillText(`${WING[w.type].ab}${w.id}·${nD}`,X+6*s,Y-4*s+((w.id%3)-1)*9*dpr)}}
+/* craft effects, drawn from the fx list (types cshot / ckill) */
+function drawCraftFx(f){const dpr=devicePixelRatio,k=1-f.t/f.max;ctx.save();
+  if(f.type==='cshot'){const w=wings.find(x=>x.id===f.wid);let X1,Y1;if(w&&f.ci<CPOS.length){const P_=craftPose(w,f.ci),[mx,my]=craftMuzzle(w,f.mt);X1=P_.X+mx*Math.cos(P_.a)-my*Math.sin(P_.a);Y1=P_.Y+mx*Math.sin(P_.a)+my*Math.cos(P_.a);
+        if(f.mt==='S'){f.aim=P_.a}}else{X1=sx(f.x1);Y1=sy(f.y1)}
+    let X2=sx(f.x2),Y2=sy(f.y2);if(!f.hit){X2=X1+(X2-X1)*1.8;Y2=Y1+(Y2-Y1)*1.8}   // (5) a miss flies on past and fades
+    const u=Math.min(1,k*1.5),L=f.hit?1:1.0,hx=X1+(X2-X1)*u*L,hy=Y1+(Y2-Y1)*u*L,fade=f.hit?1:Math.max(0,1-Math.max(0,u-.55)/.45);
+    if(k<.22){ctx.globalAlpha=1-k/.22;ctx.fillStyle='#fff6d8';ctx.shadowColor=f.color;ctx.shadowBlur=10*dpr;ctx.beginPath();ctx.arc(X1,Y1,(1.6+2.4*(1-k/.22))*dpr,0,7);ctx.fill();ctx.shadowBlur=0}   // (4) muzzle flash
+    if(u<1||!f.hit){ctx.globalAlpha=fade;if(f.old){ctx.fillStyle=f.color;ctx.shadowColor=f.color;ctx.shadowBlur=4*dpr;for(let i=0;i<4;i++){const v=u-i*.06;if(v<0)continue;ctx.beginPath();ctx.arc(X1+(X2-X1)*v,Y1+(Y2-Y1)*v,1.3*dpr,0,7);ctx.fill()}}
+      else{const t0=Math.max(0,u-.25);ctx.strokeStyle=f.color;ctx.lineWidth=1.5*dpr;ctx.shadowColor=f.color;ctx.shadowBlur=6*dpr;ctx.beginPath();ctx.moveTo(X1+(X2-X1)*t0,Y1+(Y2-Y1)*t0);ctx.lineTo(hx,hy);ctx.stroke()}}}
+  else if(f.type==='ckill'){const X=sx(f.x+f.vx*k*f.max),Y=sy(f.y+f.vy*k*f.max),s=cS(),shp=CRAFT[f.sk]||CRAFT.MF;
+    if(f.kind==='fire'){const q=Math.min(1,k/.5);ctx.globalAlpha=Math.max(0,1-k);const g=ctx.createRadialGradient(X,Y,0,X,Y,s*(2+5*q));g.addColorStop(0,'#fff6d8');g.addColorStop(.35,'#ffb347');g.addColorStop(1,'rgba(255,90,40,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(X,Y,s*(2+5*q),0,7);ctx.fill()}
+    else if(f.kind==='split'){const d=s*(.4+4*k),r=k*2.4;for(const sg of [-1,1]){ctx.save();ctx.translate(X+Math.cos(f.a+Math.PI/2)*d*sg,Y+Math.sin(f.a+Math.PI/2)*d*sg);ctx.rotate(f.a+r*sg);ctx.beginPath();ctx.rect(-40*s,sg<0?-40*s:0,80*s,40*s);ctx.clip();ctx.globalAlpha=Math.max(0,1-k*k);drawCraft(shp,s,f.col,false);ctx.restore()}
+      if(k<.3){ctx.globalAlpha=1-k/.3;ctx.fillStyle='#ffe0a0';ctx.beginPath();ctx.arc(X,Y,s*1.6,0,7);ctx.fill()}}
+    else{const pop=.72;if(k<pop){const now=k*f.max;for(let j=1;j<=6;j++){const bk=Math.max(0,k-j*.05);const bx=sx(f.x+f.vx*bk*f.max+f.sx*bk*f.max*60),by=sy(f.y+f.vy*bk*f.max+f.sy*bk*f.max*60);ctx.globalAlpha=Math.max(0,.4-j*.06);ctx.fillStyle='#8a8f96';ctx.beginPath();ctx.arc(bx,by,s*(.4+j*.15),0,7);ctx.fill()}
+        const XX=sx(f.x+f.vx*k*f.max+f.sx*k*f.max*60),YY=sy(f.y+f.vy*k*f.max+f.sy*k*f.max*60);ctx.globalAlpha=1;ctx.translate(XX,YY);ctx.rotate(f.a+now*11);drawCraft(shp,s,f.col,false)}
+      else{const q=(k-pop)/(1-pop),XX=sx(f.x+f.vx*k*f.max+f.sx*pop*f.max*60),YY=sy(f.y+f.vy*k*f.max+f.sy*pop*f.max*60);ctx.globalAlpha=1-q;ctx.fillStyle='#ffcf6b';ctx.shadowColor='#ff8a3a';ctx.shadowBlur=12*dpr;ctx.beginPath();ctx.arc(XX,YY,s*(1+3*q),0,7);ctx.fill()}}}
+  ctx.restore()}
+// (7) one effect per craft lost, at that craft's place in the formation, the moment its SHOT DOWN tag shows; (8) then its wreckage drifts on
+function craftKillFx(w,from,to){const shp=craftShape(w),sk=Object.keys(CRAFT).find(k=>CRAFT[k]===shp)||'MF',col=w.car.color||'#fff';
+  for(let i=to;i<from&&i<CPOS.length;i++){const P_=craftPose(w,i),x=wxOf(P_.X),y=wyOf(P_.Y),kind=['fire','split','spin'][Math.floor(Math.random()*3)];
+    const vx=(w.vx||0)/IMP*.6,vy=(w.vy||0)/IMP*.6;   // visual drift while the effect plays
+    fx.push({type:'ckill',kind,sk,col,x,y,vx,vy,sx:rnd(-.4,.4),sy:rnd(-.4,.4),a:P_.a,t:kind==='spin'?1.5:1.1,max:kind==='spin'?1.5:1.1});
+    if(kind==='fire'){burst({x,y},10,'#ffcf6b');sfx('hitHull',.25)}
+    spawnDrift(x,y,w.vx||0,w.vy||0,5,false,0)}}
+/* (8) drifting wreckage: pieces carry the wreck's last velocity (world px per turn) and fade out over one turn of impulses */
+let drift=[];
+function spawnDrift(x,y,vx,vy,n,big,delay){const born=performance.now()+(delay||0)*1000;for(let i=0;i<n;i++){const a=rnd(0,7),sp=rnd(.5,big?7:3)*HS;
+  drift.push({px:{x:x+rnd(-1,1)*(big?HS*.6:4),y:y+rnd(-1,1)*(big?HS*.6:4)},ppx:null,vx:vx+Math.cos(a)*sp,vy:vy+Math.sin(a)*sp,age:0,born,sz:big?rnd(1.6,4.2):rnd(.8,1.6),rot:rnd(0,7),vr:rnd(-4,4),ember:Math.random()<.3,c:['#8b9098','#6d727a','#a3a8b0'][Math.floor(Math.random()*3)]})}}
+function moveDrift(){for(const d of drift){d.ppx={...d.px};d.px={x:d.px.x+d.vx/IMP,y:d.px.y+d.vy/IMP};d.age++}drift=drift.filter(d=>d.age<=IMP)}
+function drawDrift(){if(!drift.length)return;const dpr=devicePixelRatio,k=animK(),now=performance.now(),Z=Math.max(1,cam.s*.9)*dpr;ctx.save();
+  for(const d of drift){if(now<d.born)continue;const a=d.ppx||d.px,b=d.px,X=sx(a.x+(b.x-a.x)*k),Y=sy(a.y+(b.y-a.y)*k),life=Math.max(0,1-(d.age-1+k)/IMP);
+    ctx.globalAlpha=life;ctx.save();ctx.translate(X,Y);ctx.rotate(d.rot+now/1000*d.vr);if(d.ember){ctx.fillStyle='#ffb060';ctx.shadowColor='#ff8a2a';ctx.shadowBlur=5*dpr*life}else ctx.fillStyle=d.c;ctx.fillRect(-d.sz*Z,-d.sz*.6*Z,d.sz*2*Z,d.sz*1.2*Z);ctx.restore()}
+  ctx.restore()}
 
 /* ---- HUD: wing control for a selected carrier ---- */
 /* Nov 28 (David): the ✈ tab lists every craft group you own — this ship's first, then your other ships'. Each group is AI-run (tick) until you take direct control:
