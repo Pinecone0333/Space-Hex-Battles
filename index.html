@@ -2614,7 +2614,7 @@ function cmdLostPrompt(nm){if(!SCEN||phase==='over'&&!SCEN.camp)return;let el=$(
   $('cmdai').onclick=()=>{close();buildHUD()}}
 function startScenario(id,side,camp,ctl){const S=SCENARIOS[id];if(!S)return;if(!ctl)ctl='manual';
   if(!SCEN)skirmBak=JSON.stringify({SLOTS,fleet,fleetFaction,fleetTL,fleetForm,startSpeed,era,startMode,fleetWings});
-  SCEN={id,side,camp:!!camp,ctl};era=S.era;startMode='stations';
+  SCEN={id,side,camp:!!camp,ctl};R.startDist=S.dist||20;era=S.era;startMode='stations';
   SLOTS=[null,null,null,null,null,null,null,null];
   S.fleets.forEach((F,i)=>{const human=F.fac===side;SLOTS[i]=human?{kind:'human',owner:ME,team:F.team,name:'You'}:{kind:'ai',owner:null,team:F.team,name:F.name||''};
     const ci=human&&ctl==='command'&&S.command?F.ships.indexOf(S.command[side]):-1;fleetWings[i]={F:0,B:0};fleet[i]=F.ships.map((k,j)=>({key:k,ai:!human||ci>=0&&j!==ci}));fleetFaction[i]=F.fac;fleetTL[i]=F.tl;fleetForm[i]='line';startSpeed[i]=0});
@@ -2631,7 +2631,7 @@ function scenCmdIdx(S,side){const fi=S.fleets.findIndex(F=>F.fac===side&&!F.ai),
 function scenLobby(id,side,camp){const S=SCENARIOS[id];if(!S)return;
   if(!SCEN)skirmBak=JSON.stringify({SLOTS,fleet,fleetFaction,fleetTL,fleetForm,startSpeed,era,startMode,fleetWings});
   const hum=SLOTS.filter(x=>x&&x.kind==='human').map(x=>({...x}));COOP='';
-  SCEN={id,side,camp:!!camp,ctl:'coop',coop:true,lobby:true};era=S.era;startMode='stations';
+  SCEN={id,side,camp:!!camp,ctl:'coop',coop:true,lobby:true};R.startDist=S.dist||20;era=S.era;startMode='stations';
   SLOTS=[null,null,null,null,null,null,null,null];
   S.fleets.forEach((F,i)=>{SLOTS[i]={kind:'ai',owner:null,team:F.team,name:F.name||F.fac};fleet[i]=F.ships.map(k=>({key:k,ai:true}));fleetFaction[i]=F.fac;fleetTL[i]=F.tl;fleetForm[i]='line';startSpeed[i]=0});
   let k=S.fleets.length;for(const h of hum){if(k>=MAXSLOTS)break;SLOTS[k]={...h,team:0};fleet[k]=[];k++}for(;k<MAXSLOTS;k++)fleet[k]=[];
@@ -2712,7 +2712,11 @@ const ERAS={
   dbw:{name:'Dogahr/Blokai War',allow:{Martian:[3,4],Earthling:[3,4],Dogahr:[3],Hunibler:[3],Blokai:[5]}},
   hun:{name:'Hunifer Invasion',allow:{Hunifer:[4],Blokai:[5],Dogahr:[3,4],Hunibler:[3,4],Martian:[3,4],Earthling:[3,4]}}};
 let fleetWings=Array.from({length:8},()=>({F:0,B:0}));   // Nov 28 (David): craft groups flying with a fleet, no carrier
-let era='open',globalTL=0,noFighters=true;   /* Nov 27 (David): No fighters (on by default — David, Nov 27 night) — cruisers and the Dreadnought launch nothing, carriers can't be picked */
+let era='open',globalTL=0,noFighters=true,distManual=false,distPick=20;
+/* Nov 29 (David): skirmish setting — distance between fleets. 20 hexes by default, 30 when either side brings fighters (carriers, hangar ships with No fighters off, or bought craft groups);
+   the setting follows that automatically until you pick a distance yourself (picking the current default hands it back to automatic) */
+const distAuto=()=>{if(noFighters)return 20;for(let i=0;i<MAXSLOTS;i++){if(fleet[i]&&fleet[i].some(x=>SHIPS[x.key]&&hasCraft(SHIPS[x.key])))return 30;const w=typeof fleetWings!=='undefined'&&fleetWings[i];if(w&&(w.F||w.B))return 30}return 20};
+   /* Nov 27 (David): No fighters (on by default — David, Nov 27 night) — cruisers and the Dreadnought launch nothing, carriers can't be picked */
    /* Nov 26 (David): skirmish Tech level setter at the top — only works in the Open era; picking an era clears it */
 const facListed=f=>!!(ERAS[era]&&ERAS[era].allow&&ERAS[era].allow[f]);
 const shipOK=k=>{const E=ERAS[era],d=SHIPS[k];if(!d)return false;if(!E||!E.allow||!E.allow[d.faction])return true;return E.allow[d.faction].includes(d.tl)||(E.extra||[]).includes(k)};   /* Nov 22 (David): factions not in the era are allowed at any tech level, picked by hand */
@@ -2780,9 +2784,11 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   const coopSel=COOP?`<div style="flex-basis:100%;text-align:center;border:1px solid #5ad18c;border-radius:6px;padding:6px;margin-bottom:4px"><b style="color:#5ad18c">⚑ Scenario: ${COOPS[COOP].name}</b> <span class="dim sm">${COOPS[COOP].blurb} Everyone just picks a faction; fleets built here are ignored.</span>${MP.role==='guest'?'':` <button class="btn" id="coopx" style="margin:0 0 0 6px">✕ Leave scenario</button>`}</div>`:'';
   {const ts=$('topsel');if(ts){const open=era==='open',dis=MP.role==='guest';
     {const k=eraSel.indexOf('</label>')+8;ts.innerHTML=eraSel.slice(0,k)+` <label title="${open?'Set every fleet to this tech level (factions without it get their nearest one). Only in the Open era.':'Choosing an era sets the tech levels — switch the era to Open to use this'}" style="${open?'':'opacity:.45'}"><span class="dim">Tech level</span> <select id="gtl" ${open?'':'disabled'}><option value="0" ${!globalTL||!open?'selected':''}>${open?'— per fleet —':'— set by era —'}</option>${open?[1,2,3,4,5].map(l=>`<option value="${l}" ${globalTL===l?'selected':''}>TL${l}</option>`).join(''):''}</select></label> <label title="No fighters: ships with hangars (cruisers, the Double, the Dreadnought) carry no craft and carriers can't be fielded"><input type="checkbox" id="gnoftr" ${noFighters?'checked':''} ${dis?'disabled':''} style="vertical-align:middle"> <span class="dim">No fighters</span></label>`+eraSel.slice(k)}}}
-  const smSel=coopSel+` <label><span class="dim">Start</span> <select id="smode" ${MP.role==='guest'?'disabled':''}><option value="stations" ${startMode==='stations'?'selected':''}>Battle stations (weapons loaded)</option><option value="cold" ${startMode==='cold'?'selected':''}>Weapons cold (all empty)</option></select></label> <label title="Over time: lasers, coilguns, railguns and plasma lances drain their load cost evenly while they reload, like torpedoes (pausing if you run short). Up front: pay the whole cost when you load."><span class="dim">Weapon charging</span> <select id="cmode" ${MP.role==='guest'?'disabled':''}><option value="time" ${chargeMode==='time'?'selected':''}>Over time</option><option value="front" ${chargeMode==='front'?'selected':''}>Up front</option></select></label>`;
+  if(MP.role!=='guest'&&!SCEN)R.startDist=distManual?distPick:distAuto();
+  const smSel=coopSel+` <label title="Distance between the fleets at the start. 20 hexes by default, 30 when either side has fighters — it follows that automatically until you choose one yourself."><span class="dim">Distance</span> <select id="sdist" ${MP.role==='guest'?'disabled':''}>${[...new Set([10,15,20,25,30,35,40,50,60,R.startDist])].sort((a,b)=>a-b).map(d=>`<option value="${d}" ${R.startDist===d?'selected':''}>${d} hexes${!distManual&&R.startDist===d?' (auto)':''}</option>`).join('')}</select></label> <label><span class="dim">Start</span> <select id="smode" ${MP.role==='guest'?'disabled':''}><option value="stations" ${startMode==='stations'?'selected':''}>Battle stations (weapons loaded)</option><option value="cold" ${startMode==='cold'?'selected':''}>Weapons cold (all empty)</option></select></label> <label title="Over time: lasers, coilguns, railguns and plasma lances drain their load cost evenly while they reload, like torpedoes (pausing if you run short). Up front: pay the whole cost when you load."><span class="dim">Weapon charging</span> <select id="cmode" ${MP.role==='guest'?'disabled':''}><option value="time" ${chargeMode==='time'?'selected':''}>Over time</option><option value="front" ${chargeMode==='front'?'selected':''}>Up front</option></select></label>`;
   $('forms').innerHTML=smSel;
   $('smode').onchange=e=>{startMode=e.target.value;renderBuilder();lobbyChanged()};
+  $('sdist').onchange=e=>{R.startDist=distPick=+e.target.value;distManual=R.startDist!==distAuto();renderBuilder();lobbyChanged()};
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
   {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged()}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
@@ -2996,9 +3002,9 @@ function mpSend(m){if(MP.role==='guest'){if(MP.conn&&MP.conn.open)MP.conn.send(m
 
 // ---- lobby ----
 const mpFleetOut=i=>(fleet[i]||[]).map(x=>({key:x.key,ai:!!x.ai,cmd:x.cmd,sq:x.sq}));   // Nov 27: squadron choices travel too
-function mpBroadcastLobby(){if(MP.role!=='host')return;mpSend({t:'lobby',slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
+function mpBroadcastLobby(){if(MP.role!=='host')return;mpSend({t:'lobby',slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,startDist:R.startDist,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
 function mpApplyLobby(m){const mi=SLOTS.findIndex(x=>x&&x.kind==='human'&&x.owner===ME);const keep=mi>=0?{f:fleet[mi],fac:fleetFaction[mi],tl:fleetTL[mi],form:fleetForm[mi],sp:startSpeed[mi]}:null;
-  SLOTS=m.slots;startMode=m.startMode;chargeMode=m.chargeMode;COOP=m.coop||'';SCEN=m.scen?{...m.scen,coop:true,ctl:'coop'}:(SCEN&&SCEN.coop?null:SCEN);const prevEra=era;era=ERAS[m.era]?m.era:'open';noFighters=!!m.noFighters;
+  SLOTS=m.slots;startMode=m.startMode;chargeMode=m.chargeMode;COOP=m.coop||'';SCEN=m.scen?{...m.scen,coop:true,ctl:'coop'}:(SCEN&&SCEN.coop?null:SCEN);const prevEra=era;era=ERAS[m.era]?m.era:'open';noFighters=!!m.noFighters;if(m.startDist)R.startDist=m.startDist;
   if(Array.isArray(m.fw))fleetWings=m.fw.map(o=>({F:+(o&&o.F)||0,B:+(o&&o.B)||0}));for(let i=0;i<MAXSLOTS;i++){fleet[i]=(m.fleets[i]||[]).map(x=>({...x}));fleetFaction[i]=m.fac[i];fleetTL[i]=m.tl[i];fleetForm[i]=m.form[i];if(typeof formManual!=='undefined')formManual[i]=true;startSpeed[i]=m.speed[i];if(typeof formManual!=='undefined'&&i!==mi)formManual[i]=true}
   const ni=mySlotIdx();if(keep&&ni===mi&&mpLastSlot){if(prevEra!==era){keep.tl=(fleetFaction[ni]=keep.fac,eraDefault(ni));tlManual[ni]=false;setTimeout(mpSendMySlot,0)}fleet[ni]=keep.f;fleetFaction[ni]=keep.fac;fleetTL[ni]=keep.tl;fleetForm[ni]=keep.form;startSpeed[ni]=keep.sp}   // my own slot: keep my local edits (the host echoes them back)
   if(MP.pre&&SLOTS[ni]&&SLOTS[ni].owner===ME){const q=MP.pre;MP.pre=null;fleetFaction[ni]=q.fac;fleetTL[ni]=q.tl;fleet[ni]=q.fleet;fleetForm[ni]=q.form;startSpeed[ni]=q.sp;setTimeout(mpSendMySlot,0)}   // keep the faction (and ships) picked before joining
@@ -3523,7 +3529,8 @@ function startTutorial(id){const Tu=TUTS[id];if(!Tu)return;if(typeof setMobile==
   SLOTS=[{kind:'human',owner:ME,team:0,name:'You'},{kind:'ai',owner:null,team:1,name:'Drones'},null,null,null,null,null,null];
   fleet[0]=(Tu.fleet||[{key:'peregrine',ai:false}]).map(x=>({...x}));fleet[1]=[{key:'drone',ai:true}];for(let i=2;i<MAXSLOTS;i++)fleet[i]=[];fleetFaction[0]='Martian';fleetFaction[1]='Nonaligned';fleetTL[0]=4;fleetTL[1]=4;startSpeed[0]=0;startSpeed[1]=0;startMode='stations';era='open';
   for(const x of ['modepick','facpick']){const o=$(x);if(o)o.remove()}
-  TUT={id,step:-1,pop:0,drones:[],T0:0,v0:[0,0],noF:typeof noFighters!=='undefined'?noFighters:true};if(typeof noFighters!=='undefined')noFighters=!Tu.craft;initAudio();startMusic();start();
+  TUT={id,step:-1,pop:0,drones:[],T0:0,v0:[0,0],noF:typeof noFighters!=='undefined'?noFighters:true};TUT.sd=R.startDist;R.startDist=20;   // tutorials always open at 20 hexes, whatever the skirmish distance setting says
+  if(typeof noFighters!=='undefined')noFighters=!Tu.craft;initAudio();startMusic();start();
   // clear the placeholder drone; the Peregrine sits at the centre drifting north at 2 hexes/turn
   ships=ships.filter(s=>!s.d.drone);const s=P;const o0={...s.px},v=fdir(0);
   for(const x of ships){const X=x.px.x-o0.x,Y=x.px.y-o0.y,h=pixToHex(X,Y);x.pq=x.q=h.q;x.pr=x.r=h.r;x.px=hp(h.q,h.r);x.ppx=null;x.f=0;x.vq=v[0]*2;x.vr=v[1]*2;x.target=null}
@@ -3558,7 +3565,7 @@ function tutHidePop(){for(const x of ['tutpop','tutring','tutblock']){const e=$(
 function tutDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('shtTutDone')||'[]'))}catch(e){return new Set()}}
 function tutDone(id){const S=tutDoneSet();S.add(id);try{localStorage.setItem('shtTutDone',JSON.stringify([...S]))}catch(e){}}
 const tutPopOpen=()=>{const c=$('tutpop');return !!c&&c.style.display!=='none'};
-function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';buildHUD();
+function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;if(TUT&&TUT.sd)R.startDist=TUT.sd;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';buildHUD();
   $('end').style.display='none';$('start').style.display='flex';try{menuWant=true;if(AC){if(musicSrc)stopMusic();startMenuMusic()}}catch(e){}renderBuilder();openModePicker()}
 // goal checks and keeping highlights on target while the HUD redraws
 setInterval(()=>{if(!TUT)return;{const st=TUTS[TUT.id].steps[TUT.step],pe=$('tutprog');if(st&&st.prog&&pe)pe.textContent=st.prog()}if(tutPopOpen()){tutPlace();return}const st=TUTS[TUT.id].steps[TUT.step];if(st&&st.goal&&phase!=='over'&&st.goal())tutNext()},250);
