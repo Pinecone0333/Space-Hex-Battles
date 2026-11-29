@@ -3739,6 +3739,10 @@ function wingAIOrders(){const BAL={};const bal=t=>BAL[t]||(BAL[t]=airBal(t));
     if(threat){setWingOrder(w,'intercept');continue}
     const foeCraft=wings.filter(e=>wingFlying(e)&&e.team!==w.team);
     const myB=wings.filter(b=>wingFlying(b)&&b.team===w.team&&b.type==='B'&&b.order==='attack');
+    /* Nov 29 (David's trials: fighters on both sides sat guarding all battle — every enemy craft was hugging its own ships' PD, so there was nothing to intercept):
+       with no enemy craft out in the open, fighters go and attack ships — small missiles on a pass first, then strafing (disable) with their guns */
+    const openFoe=foeCraft.filter(e=>!ships.some(x=>!x.dead&&x.team!==w.team&&Math.hypot(e.px.x-x.px.x,e.px.y-x.px.y)/HS<=WSAFE));
+    if(!openFoe.length&&!myB.length){const t=catchable(w);if(t){if(!(w.order==='attack'||w.order==='disable')||tgtDead(w.tgt))setWingOrder(w,w.ms>0?'attack':'disable',t);else if(w.order==='attack'&&w.ms<=0)setWingOrder(w,'disable',w.tgt);continue}}
     const escortB=()=>{let b=null,bd=1e9;for(const x of myB){const d=wDist(w,x);if(d<bd){bd=d;b=x}}return b};
     const nearFoe=r=>foeCraft.some(e=>ships.some(s=>!s.dead&&s.team===w.team&&Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS<r));
     if(B.r>=1.5){const b=escortB();
@@ -3788,13 +3792,20 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
       let ne=null,nd=1e9;for(const x of ships){if(x.dead||x.team===w.team)continue;const d=Math.hypot(x.px.x-tp.x,x.px.y-tp.y);if(d<nd){nd=d;ne=x}}
       if(ne&&nd/HS<WSAFE+8){const ux=(tp.x-ne.px.x)/(nd||1),uy=(tp.y-ne.px.y)/(nd||1),back=clamp(WSAFE+1.5-nd/HS,stand,6),sd=((w.id%3)-1)*1.2;gx+=(ux*back-uy*sd)*HS;gy+=(uy*back+ux*sd)*HS}
       else{const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
+    /* Nov 29 (David): heading home or keeping station, craft steer around hostile ships — each enemy ship within WSAFE+4 hexes pushes the goal away from it,
+       harder the closer it is, so the route bends round the enemy's PD instead of through it */
+    if(w.order==='return'||guard){const near=Math.min(1,Math.hypot(gx,gy)/(4*HS));   // fades out over the last 4 hexes so craft can still land
+      for(const x of ships){if(x.dead||x.team===w.team)continue;const dx=w.px.x-x.px.x,dy=w.px.y-x.px.y,d=Math.hypot(dx,dy)/HS;if(d>WSAFE+4)continue;const k=(WSAFE+4-d)*1.6*HS*near;gx+=dx/(d*HS||1)*k;gy+=dy/(d*HS||1)*k}
+      // and if the straight line home passes within WSAFE+1 hexes of an enemy ship, aim for a waypoint beside it
+      const L=Math.hypot(gx,gy)||1;for(const x of ships){if(x.dead||x.team===w.team)continue;const rx=x.px.x-w.px.x,ry=x.px.y-w.px.y,u=(rx*gx+ry*gy)/(L*L);if(u<=0||u>=1||near<1)continue;const cx=rx-gx*u,cy=ry-gy*u,cd=Math.hypot(cx,cy);
+        if(cd/HS<WSAFE+1){const m=(WSAFE+2)*HS,nx=cd?-cx/cd:-gy/L,ny=cd?-cy/cd:gx/L;gx=rx+nx*m;gy=ry+ny*m;break}}}
     const ACCw=W.acc*accTL(w.car);
     /* Nov 29 (David): slashing passes — how fighters and bombers fight. A craft thrusts only along its spine and turns at most WROT per impulse.
        Far out it steers like a missile (leading the target, building closing speed); in close it points its nose — and its spinal guns — at the target,
        flies through, then flips (coasting while it turns more than 60° away from where it wants to burn) and comes back for another pass.
        Used by loaded bombers attacking a ship, any craft going after enemy craft, and fighters ordered to disable a ship. */
-    const passing=w.order!=='return'&&w.order!=='escort'&&(T_.n!=null?wingFlying(T_)&&T_.team!==w.team:(w.type==='B'&&w.order==='attack'&&w.ms>0||w.order==='disable'))||w.type==='F'&&T_.n!=null&&wingFlying(T_)&&T_.team!==w.team;
-    if(passing){let lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1;const CL=(T_.n==null&&w.type==='B'?R.msClose:T_.n!=null?14:10)*HS;
+    const passing=w.order!=='return'&&w.order!=='escort'&&(T_.n!=null?wingFlying(T_)&&T_.team!==w.team:((w.type==='B'||w.type==='F')&&w.order==='attack'&&w.ms>0||w.order==='disable'))||w.type==='F'&&T_.n!=null&&wingFlying(T_)&&T_.team!==w.team;
+    if(passing){let lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1;const CL=(T_.n==null&&w.order==='attack'?R.msClose:T_.n!=null?14:10)*HS;
       /* Nov 29 (David): passes on a ship (except disabling) aim WSIDE hexes to one side of it — outside its PD — and the small missiles home the rest of the way;
          right after a release the craft peels off wider (WPEEL). The offset is fixed once the craft is within 12 hexes so the pass runs past, not round, the ship. */
       if(T_.n==null&&w.order!=='disable'){if(!w.aimOff||ld>12*HS){if(ld>12*HS)w.peel=false;const sd=w.side||(w.side=w.id%2?1:-1),m=(w.peel?WPEEL:WSIDE)*HS;w.aimOff={x:-ly/ld*sd*m,y:lx/ld*sd*m}}
