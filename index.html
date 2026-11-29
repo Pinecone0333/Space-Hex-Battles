@@ -3659,7 +3659,7 @@ const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdE
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:8,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
-const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4,WROT=120*Math.PI/180,WENG=6;   // Nov 29 (David): WROT craft turn rate per impulse (a flip takes 1½ impulses); WENG: fighters break off to engage enemy craft this close   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
+const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4,WROT=120*Math.PI/180,WENG=6,WSIDE=6,WPEEL=9,WSAFE=5;   // Nov 29 (David): passes on ships go WSIDE hexes to the side (WPEEL after releasing); fighters don't chase craft within WSAFE hexes of an enemy ship   // Nov 29 (David): WROT craft turn rate per impulse (a flip takes 1½ impulses); WENG: fighters break off to engage enemy craft this close   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
 /* Nov 27 (David): hangars — light cruisers and cruisers carry 2 craft, heavy cruisers and the Chemantar Double 4 (one group, superiority fighters by default; bombers optional);
    the Dreadnought carries 2 full squadrons. "No fighters" (skirmish setup) grounds all of them and keeps carriers out. */
 const isCarrierCls=d=>!!(d&&d.bays&&/Carrier/.test(d.cls));
@@ -3773,11 +3773,14 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
   // move
   for(const w of wings){if(!wingFlying(w))continue;const W=WING[w.type];if(tgtDead(w.tgt))w.tgt=null;let T_=w.tgt||wingDefaultTarget(w);
     /* Nov 29 (David): fighters (not heading home) turn on enemy craft that come within WENG hexes and fight them with slashing passes */
-    if(w.type==='F'&&w.order!=='return'&&!(T_&&T_.n!=null&&wingFlying(T_))){let bd=WENG+.01,b=null;for(const e of wings){if(!wingFlying(e)||e.team===w.team)continue;const d=wDist(w,e);if(d<bd){bd=d;b=e}}if(b)T_=b}
+    /* Nov 29 (David): ...but not into the enemy's PD — unless it's escorting an attack or disabling, a fighter won't chase craft that are within WSAFE hexes of an enemy ship (it holds station on its carrier instead) */
+    const covered=e=>w.order!=='attack'&&w.order!=='disable'&&ships.some(x=>!x.dead&&x.team!==w.team&&Math.hypot(e.px.x-x.px.x,e.px.y-x.px.y)/HS<=WSAFE);
+    if(w.type==='F'&&T_&&T_.n!=null&&wingFlying(T_)&&covered(T_))T_=w.car.dead?null:w.car;
+    if(w.type==='F'&&w.order!=='return'&&!(T_&&T_.n!=null&&wingFlying(T_))){let bd=WENG+.01,b=null;for(const e of wings){if(!wingFlying(e)||e.team===w.team||covered(e))continue;const d=wDist(w,e);if(d<bd){bd=d;b=e}}if(b)T_=b}
     w.cur=T_;
     w.ppx={...w.px};if(!T_){w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};continue}
     const tp=T_.px,tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);
-    let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=w.type==='B'?3:2;
+    let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=T_.team!==w.team?WSIDE:2;   // Nov 29: craft attacking a ship without a pass hold off outside its PD
     let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(w.order==='escort'){const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
     const ACCw=W.acc*accTL(w.car);
     /* Nov 29 (David): slashing passes — how fighters and bombers fight. A craft thrusts only along its spine and turns at most WROT per impulse.
@@ -3785,8 +3788,12 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
        flies through, then flips (coasting while it turns more than 60° away from where it wants to burn) and comes back for another pass.
        Used by loaded bombers attacking a ship, any craft going after enemy craft, and fighters ordered to disable a ship. */
     const passing=w.order!=='return'&&w.order!=='escort'&&(T_.n!=null?wingFlying(T_)&&T_.team!==w.team:(w.type==='B'&&w.order==='attack'&&w.ms>0||w.order==='disable'))||w.type==='F'&&T_.n!=null&&wingFlying(T_)&&T_.team!==w.team;
-    if(passing){const lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1,CL=(T_.n==null&&w.type==='B'?R.msClose:T_.n!=null?14:10)*HS;
-      const hd=ld<=(WDOG+1)*HS?Math.atan2(ly,lx):Math.atan2(tv.y+ly/ld*CL-w.vy,tv.x+lx/ld*CL-w.vx);
+    if(passing){let lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1;const CL=(T_.n==null&&w.type==='B'?R.msClose:T_.n!=null?14:10)*HS;
+      /* Nov 29 (David): passes on a ship (except disabling) aim WSIDE hexes to one side of it — outside its PD — and the small missiles home the rest of the way;
+         right after a release the craft peels off wider (WPEEL). The offset is fixed once the craft is within 12 hexes so the pass runs past, not round, the ship. */
+      if(T_.n==null&&w.order!=='disable'){if(!w.aimOff||ld>12*HS){if(ld>12*HS)w.peel=false;const sd=w.side||(w.side=w.id%2?1:-1),m=(w.peel?WPEEL:WSIDE)*HS;w.aimOff={x:-ly/ld*sd*m,y:lx/ld*sd*m}}
+        lx+=w.aimOff.x;ly+=w.aimOff.y;ld=Math.hypot(lx,ly)||1}else w.aimOff=null;
+      const hd=T_.n!=null&&ld<=(WDOG+1)*HS?Math.atan2(ly,lx):Math.atan2(tv.y+ly/ld*CL-w.vy,tv.x+lx/ld*CL-w.vx);
       const dh=norm(hd-(w.h??hd));w.h=(w.h??hd)+clamp(dh,-WROT,WROT);const burn=Math.abs(norm(hd-w.h))<Math.PI/3;
       if(burn){w.vx+=Math.cos(w.h)*ACCw*HS;w.vy+=Math.sin(w.h)*ACCw*HS}w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.run=true;
       // a pass is complete once the craft is moving away from its target
@@ -3811,7 +3818,8 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     const col=w.car.d.torp||'#ffe9a8';const nv=Math.min(shots,24),J=[];for(let i=0;i<nv;i++)J.push([rnd(-1,1),rnd(-1,1),rnd(.6,1.2)]);
     const a=Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x);
     wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e});
-    w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW&&w.ms<=0){w.fired=true;if(w.type==='B')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null)}
+    w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW){w.peel=true;const lx=t.px.x-w.px.x,ly=t.px.y-w.px.y,ld=Math.hypot(lx,ly)||1,sd=w.side||(w.side=w.id%2?1:-1);w.aimOff={x:-ly/ld*sd*WPEEL*HS,y:lx/ld*sd*WPEEL*HS}}   // peel off wide after a release
+    if(!isW&&w.ms<=0){w.fired=true;if(w.type==='B')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null)}
     FXD=base;sfxAt('missile',.35);FXD=0;if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
   // fly every salvo one impulse (same homing and acceleration as ship missiles); impacts resolve where the paths meet
   for(const k of wStrikes){if(k.done)continue;const t=k.tgt;if(!t||tgtDead(t)){k.done=true;k.gone=true;continue}
