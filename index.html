@@ -854,7 +854,10 @@ function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n
   return `<div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Orders to every AI ship you own (from ${f.name}) · ${nf}/${L.length} in formation:</span>
     ${b('follow','⇢ Follow me','Keep your formation slot on my ship, steering for where I will be after this impulse; fight my target')}${b('cover','⛨ Cover me','Stay about 2 hexes off my ship between it and the nearest threat, launchers on Defend (interceptors cover me), fight whatever enemy is closest to me')}
     ${t&&t.team===f.team?b('covert','⛨ Cover '+t.name,'Same as Cover me, guarding '+t.name):''}${t&&t.team!==f.team?b('attackt','⚔ Attack '+t.name,'Attack '+t.name+' and stay on it even if I switch targets'):''}
-    ${b('adv','▲ Advance','Ships in formation move their slot '+FORM_STEP+' hexes ahead of my ship (stacks)')}${b('back','▼ Fall back','Ships in formation move their slot '+FORM_STEP+' hexes behind my ship (stacks)')}${b('rejoin','⟲ Rejoin formation','Return to the starting formation slot on my ship')}${b('free','◇ Free','Cancel orders: the AI uses its own judgment')}</div>`}
+    ${b('adv','▲ Advance','Ships in formation move their slot '+FORM_STEP+' hexes ahead of my ship (stacks)')}${b('back','▼ Fall back','Ships in formation move their slot '+FORM_STEP+' hexes behind my ship (stacks)')}${b('rejoin','⟲ Rejoin formation','Return to the starting formation slot on my ship')}${b('free','◇ Free','Cancel orders: the AI uses its own judgment')}</div>
+  <div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Fire orders for this impulse (every AI ship you own)${t&&t.team!==f.team?' at '+t.name:''}:</span>
+    ${t&&t.team!==f.team?b('fmsl','🚀 Launch missiles','Every AI ship launches every ready missile at '+t.name+' this impulse (launchers come off Defend) — mass one wave on a single target')+b('fguns','✦ Fire weapons','Every AI ship fires every loaded weapon that bears on '+t.name+' this impulse'):'<span class="dim sm">(target an enemy ship to order missiles or gunfire)</span>'}
+    ${b('ficpt','🛡 Launch interceptors','Every AI ship launches interceptors from its ready launchers at enemy missiles aimed at '+(t&&t.team===f.team&&t!==f?t.name:f.name)+' (within 16 hexes of the launching ship)')}</div>`}
 function ordSelect(x){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,o=x.order;const cur=!o?'free':o.k==='follow'?'follow':o.k==='cover'?(o.a===f.name?'cover':t&&o.a===t.name?'covert':'keep'):o.k==='attack'?(t&&o.t===t.name?'attackt':'keep'):'free';
   const fm=inForm(x,f),op=(v,l,dis)=>`<option value="${v}" ${cur===v?'selected':''} ${dis?'disabled':''}>${l}</option>`;
   return `<select class="ordsel" data-ord="${ships.indexOf(x)}" title="Orders for this AI ship">${op('free',ORD_LBL.free)}${op('follow','Follow me')}${op('cover','Cover me')}${t&&t.team===x.team&&t!==x?op('covert','Cover '+t.name):''}${t&&t.team!==x.team?op('attackt','Attack '+t.name):''}${op('adv','▲ Advance '+FORM_STEP,!fm)}${op('back','▼ Fall back '+FORM_STEP,!fm)}${op('rejoin','⟲ Rejoin formation')}${cur==='keep'?`<option value="keep" selected>${ordText(x)}</option>`:''}</select>`}
@@ -1109,10 +1112,17 @@ const alertBox=t=>recShow(t,'',false);
 function syncFT(s){if(!s||!s.fireSel)return;const F=s.fireTgt||(s.fireTgt={});for(const k of Object.keys(F))if(!s.fireSel.has(k))delete F[k];const t=s.target;for(const k of s.fireSel)if(!F[k]&&t)F[k]=t}
 function keyTgt(s,k){const F=s.fireTgt,x=F&&F[k];if(x)return x.dead?null:x;return tgt(s)}
 function fireGroups(s){if(isAI(s)){const t=tgt(s);return t?[[t,s.fireChoice||[]]]:[]}syncFT(s);const G=new Map();for(const k of s.fireSel){const t=keyTgt(s,k);if(!t||t.n!=null)continue;if(!G.has(t))G.set(t,[]);G.get(t).push(k)}return [...G]}
+function applyFireOrders(){for(const s of ships){const o=s.fOrd;if(!o)continue;s.fOrd=null;if(s.dead||!isAI(s)||o.T!==T)continue;const t=ships[o.t];if(!t||t.dead)continue;
+    if(o.k==='icpt'){s.icptFor=t;continue}   // launched in the missile-defense step this impulse
+    s.target=t;if(o.k==='msl'){s.msMode='off';s.msDef=0}
+    const keep=(s.fireChoice||[]).filter(k=>canFireMount(s,k,t)),add=[];
+    s.weapons.forEach((w,i)=>{const key='w'+i;if(!canFireMount(s,key,t))return;const K=w.T.kind;
+      if(o.k==='msl'?K==='missile':K!=='missile'&&(K!=='torp'||w.stages>=1)&&hitP(s,key,t)>0)add.push(key)});
+    s.fireChoice=[...new Set([...keep,...add])];if(fr(s))log(`${s.name}: ${add.length?(o.k==='msl'?add.length+' missile'+(add.length>1?'s':'')+' at ':add.length+' weapon'+(add.length>1?'s':'')+' firing at ')+t.name:'nothing ready to '+(o.k==='msl'?'launch at ':'fire at ')+t.name}`,'dim')}}
 function commit(){
   if(phase==='over')return;initAudio();if(typeof wingFireConvert==='function')for(const s of ships)if(!s.dead&&!isAI(s))wingFireConvert(s);if(typeof openCommit==='function')openCommit();
   /* Nov 26 (David): wingmen following or covering a ship you fly react to the orders you gave THIS impulse (they steer for where you will be) */
-  for(const s of alive())if(isAI(s)&&s.order&&(s.order.k==='follow'||s.order.k==='cover')){const a=orderAnchor(s);if(a&&!isAI(a)&&a.queue&&a.queue.some(q=>q.type==='burn'||q.type==='pivot')){const r=aiDecide(s);s.queue=r.queue;s.fireChoice=r.fire}}recImpulse();
+  for(const s of alive())if(isAI(s)&&s.order&&(s.order.k==='follow'||s.order.k==='cover')){const a=orderAnchor(s);if(a&&!isAI(a)&&a.queue&&a.queue.some(q=>q.type==='burn'||q.type==='pivot')){const r=aiDecide(s);s.queue=r.queue;s.fireChoice=r.fire}}applyFireOrders();recImpulse();
   /* Nov 21 (David): fire happens with the facing the ship had when it gave its orders — pivoting away this impulse no longer cancels shots that were in arc */
   const preArc=new Map(),FG=new Map();for(const s of alive()){const G=fireGroups(s);FG.set(s,G);const ok=new Set();for(const [t,sel] of G)for(const k of sel)if(canFireMount(s,k,t))ok.add(k);preArc.set(s,ok)}
   for(const s of alive())s.preF=s.f;   // Nov 22 (David): ships are drawn at the facing they fired from until the shots have landed; the pivot shows afterwards
@@ -1152,6 +1162,13 @@ function commit(){
       w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else if(w.T.noReload){w.state='empty';w.readyT=Infinity}else{w.state='reloading';w.readyT=T+IMP*R.magReloadTurns;w.wasReload=true}
       const ic=newMissile(s,th,{intercept:true});s.darkFiredT=T;th.claim=ic;missiles.push(ic);sfx('missile',.5);cov[th.target.name]=(cov[th.target.name]||0)+1}
     if(fr(s))for(const k in cov)log(`${s.name}: ${cov[k]} interceptor${cov[k]>1?'s':''} launched to cover ${k}`,'dim')}
+  /* Nov 29 (David): ordered interceptors — every ready launcher (whatever its mode) fires at unclaimed enemy missiles aimed at the ship to cover, nearest-to-impact first */
+  for(const s of alive()){const A=s.icptFor;s.icptFor=null;if(!A||A.dead)continue;const LW=s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0);let n=0;
+    const thr=missiles.filter(m=>!m.dead&&!m.dorm&&!m.intercept&&m.target===A&&m.owner.team!==s.team&&(!m.claim||m.claim.dead)&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=R.defRange).sort((a,b)=>Math.hypot(a.px.x-A.px.x,a.px.y-A.px.y)-Math.hypot(b.px.x-A.px.x,b.px.y-A.px.y));
+    for(const th of thr){const w=LW.find(w=>w.state==='ready'&&w.ammo>0);if(!w)break;
+      w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else if(w.T.noReload){w.state='empty';w.readyT=Infinity}else{w.state='reloading';w.readyT=T+IMP*R.magReloadTurns;w.wasReload=true}
+      const ic=newMissile(s,th,{intercept:true});s.darkFiredT=T;th.claim=ic;missiles.push(ic);sfx('missile',.5);n++}
+    if(fr(s))log(`${s.name}: ${n?n+' interceptor'+(n>1?'s':'')+' launched to cover '+A.name:'no enemy missiles in reach to intercept near '+A.name}`,'dim')}
   let endT=0;shots.forEach((sh,i)=>{const B0=sh.hex?hp(sh.hex.q,sh.hex.r):sh.t.px,A=shotOrigin(sh.s,B0,sh.key),B=sh.hex?hp(sh.hex.q,sh.hex.r):sh.t.px;const off=sh.hit?0:rnd(25,55)*(Math.random()<.5?1:-1);const ang=Math.atan2(B.y-A.y,B.x-A.x)+Math.PI/2;const tx=B.x+Math.cos(ang)*off,ty=B.y+Math.sin(ang)*off;
     const d=Math.min(i*.14,1.6),vol=fr(sh.s)?1:.65;let f;
     if(sh.kind==='lance'||sh.kind==='ap')f={type:'lance',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.85,max:.85,color:sh.kind==='ap'?'#f2e8ff':sh.s.d.torp,w:4+sh.dmg/8,snd:['rail',vol]};   // plasma lance: a spear of plasma thrust out to the target, not a ball
@@ -2237,6 +2254,11 @@ function critPrompt(s,v){let el=$('critbox');if(!el){el=document.createElement('
   const kh=ev=>{ev.stopPropagation();if(ev.key==='Escape'){ev.preventDefault();close()}else if(ev.key==='Enter'){ev.preventDefault();go()}};
   addEventListener('keydown',kh,true);$('critno').onclick=close;$('crityes').onclick=go}
 function doAct0(a){const [k,v]=a.split(':');if(k==='unsubmit'){mpUnsubmit();return}
+  /* Nov 29 (David): fleet fire orders — one impulse, every AI ship you own: missiles or every weapon at your target, or interceptors at missiles aimed at your target (friendly) or you */
+  if(k==='ordall'&&(v==='fmsl'||v==='fguns'||v==='ficpt')){const f=flagship();if(!f)return;const t=f.target&&!f.target.dead&&f.target.n==null?f.target:null;
+    const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==f);const prot=v==='ficpt'?(t&&t.team===f.team&&t!==f?t:f):t;if(!prot||v!=='ficpt'&&prot.team===f.team){log('Target an enemy ship first','dim');return}
+    for(const x of L)x.fOrd={k:v.slice(1),t:ships.indexOf(prot),T};
+    log(L.length?`${L.length} AI ship${L.length>1?'s':''}: ${v==='fmsl'?'launch missiles at '+prot.name:v==='fguns'?'fire every weapon at '+prot.name:'launch interceptors to cover '+prot.name} this impulse`:'No AI ships to order','dim');buildHUD();return}
   if(k==='ordall'){const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==flagship());let n=0,skip=0;for(const x of L){if(setOrder(x,v))n++;else if(v==='adv'||v==='back')skip++}
     const f=flagship(),t=f&&f.target;log(n?`${n} AI ship${n>1?'s':''}: ${{free:'free to act on their own',follow:'follow '+f.name,rejoin:'rejoin formation on '+f.name,cover:'cover '+f.name,covert:'cover '+(t?t.name:''),attackt:'attack '+(t?t.name:''),adv:'advance '+FORM_STEP+' hexes',back:'fall back '+FORM_STEP+' hexes'}[v]}${skip?` (${skip} out of formation — order them to rejoin first)`:''}`:(v==='adv'||v==='back')?'No AI ships in formation — order them to rejoin first':'No AI ships to order','dim');buildHUD();return}
   if(k==='rematchnow'){if(MP.role==='guest'||!ships.length)return;let el=$('rmpop');if(el)el.remove();el=document.createElement('div');el.id='rmpop';el.className='facpick';
@@ -3066,11 +3088,12 @@ function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=
   if(phase==='over'){stopMusic();showEnd();mpBanner('')}
   buildHUD()}
 function mpSendOrders(){if(mpSent)return;mpSent=true;if(typeof wingFireConvert==='function')for(const z of ships)if(own(z)&&!z.dead&&!isAI(z))wingFireConvert(z);
-  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
+  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],fOrd:s.fOrd||null,fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
   mpSend({t:'orders',orders});mpBanner('Orders sent — waiting for the other players…');buildHUD()}
 function mpApplyOrders(orders,pid){if(phase!=='decide')return;
   for(const o of orders){const s=ships[o.i];if(!s||s.owner!==pid||s.dead)continue;
-    s.pcrHex=o.pcrHex&&typeof o.pcrHex==='object'?o.pcrHex:null;if(o.open&&typeof openApply==='function'&&!o.ai)openApply(s,o.open);s.ai=o.ai;s.order=o.order&&o.order.k?{k:String(o.order.k),a:String(o.order.a||''),t:o.order.t!=null?String(o.order.t):undefined,adv:+o.order.adv||0}:null;s.aiE=!!o.aiE;s.aiDC=!!o.aiDC;s.aiPD=!!o.aiPD;s.dark=!!o.dark;s.msDef=o.msDef||0;s.msDeploy=!!o.msDeploy;s.mslLight=!!o.mslLight;s.msMode=o.msMode;s.subMode=!!o.subMode;s.auto=o.auto;if(o.target>=0&&ships[o.target]&&!ships[o.target].dead)s.target=ships[o.target];
+    s.pcrHex=o.pcrHex&&typeof o.pcrHex==='object'?o.pcrHex:null;if(o.open&&typeof openApply==='function'&&!o.ai)openApply(s,o.open);s.ai=o.ai;s.fOrd=o.fOrd&&['msl','guns','icpt'].includes(o.fOrd.k)&&ships[o.fOrd.t]?{k:o.fOrd.k,t:+o.fOrd.t,T:+o.fOrd.T}:null;   // Nov 29: fleet fire orders
+    s.order=o.order&&o.order.k?{k:String(o.order.k),a:String(o.order.a||''),t:o.order.t!=null?String(o.order.t):undefined,adv:+o.order.adv||0}:null;s.aiE=!!o.aiE;s.aiDC=!!o.aiDC;s.aiPD=!!o.aiPD;s.dark=!!o.dark;s.msDef=o.msDef||0;s.msDeploy=!!o.msDeploy;s.mslLight=!!o.mslLight;s.msMode=o.msMode;s.subMode=!!o.subMode;s.auto=o.auto;if(o.target>=0&&ships[o.target]&&!ships[o.target].dead)s.target=ships[o.target];
     if(s.ai){const a=aiDecide(s);s.queue=a.queue;s.fireChoice=a.fire}else{s.queue=o.queue||[];s.pdWing=o.pdWing??null;s.pdWingN=+o.pdWingN||0;s.pdWingK=Array.isArray(o.pdWingK)?o.pdWingK.map(Number):null;s.fireSel=new Set(o.fireSel||[]);s.fireTgt={};for(const [k,j] of Object.entries(o.fireTgt||{}))if(ships[j])s.fireTgt[k]=ships[j];aiAssist(s)}}
   MP.ready[pid]=true;mpTryCommit()}
 
