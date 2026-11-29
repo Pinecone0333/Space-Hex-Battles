@@ -3607,7 +3607,7 @@ addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();
 var wings=[];let WID=0;
 /* Nov 27 (David): acc = hexes/turn gained per impulse — same as missiles (R.msAcc 16 per turn = 2 per impulse); spd is no longer a cap */
 const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdEvery:4,evade:.05,msHit:.75},
-            B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:4,evade:0,msHit:.75},
+            B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:8,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
 const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4;   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
