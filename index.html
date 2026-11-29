@@ -3602,11 +3602,11 @@ addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();
    Every craft has 2 HP: a point-defense hit does 1 damage, a small missile 2 (kills one). Big guns cannot target craft (David: "basically no chance").
    Ship PD engages craft at any range with its normal accuracy, after it has dealt with missiles. Fighters are 5 points harder to hit than bombers.
    Bombers: 4 small missiles each, fired once within 4 hexes of the target, can't be intercepted; PD: one spinal (−10 accuracy) + one 360°, reload every 4th impulse.
-   Fighters: 2 small missiles each (mostly vs other craft), 2 spinal PD, reload every other impulse. Small missiles: 2 damage.
+   Fighters: 2 small missiles each (mostly vs other craft), 2 spinal PD, reload every 4 impulses (Nov 29, David). Small missiles: 2 damage.
    Wings fly themselves on orders: attack (a ship or enemy wing), escort (a friendly ship), intercept (hunt enemy craft), return (dock and rearm, 1 turn). */
 var wings=[];let WID=0;
 /* Nov 27 (David): acc = hexes/turn gained per impulse — same as missiles (R.msAcc 16 per turn = 2 per impulse); spd is no longer a cap */
-const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdEvery:2,evade:.05,msHit:.75},
+const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdEvery:4,evade:.05,msHit:.75},
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:4,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
@@ -3658,7 +3658,7 @@ function wingRowHTML(t){if(typeof fleetWings==='undefined')return '';const f=fle
   return `<div class="row" style="gap:8px;flex-wrap:wrap;${off?'opacity:.4':''}" title="${off?'Untick No fighters to add craft':'Groups of six craft that fly with this fleet without a carrier: they start in space beside the flagship and can\'t rearm. Fighters '+WPTS.F+' pts, bombers '+WPTS.B+' pts a group.'}"><span class="dim">✈ Craft, no carrier:</span>${st('F','Fighters')}${st('B','Bombers')}</div>`}
 function wingHit(w,d,by){if(!wingAlive(w))return;const n0=w.n;w.dmg+=d;while(w.dmg>=2&&w.n>0){w.n--;w.dmg-=2}
   /* Nov 28 (David): a 'SHOT DOWN' tag over the group for craft lost (PD, dogfights, small missiles) — like INTERCEPTED for missiles; losses at the same moment add up on one tag */
-  {const lost=n0-w.n;if(lost>0&&FXD>0){if(w.nVis==null)w.nVis=n0;fx.push({type:'wvis',wid:w.id,n:w.n,t:.01,max:.01,d:FXD})}if(lost>0){const f=fx.find(f=>f.wid===w.id&&f.d===FXD&&f.type==='text');if(f){f.n+=lost;f.text='SHOT DOWN'+(f.n>1?' ×'+f.n:'')}else{const k=fx.filter(f=>f.wid===w.id&&f.T===T).length;fx.push({type:'text',wid:w.id,T,n:lost,x:w.px.x,y:w.px.y-18-k*15,text:'SHOT DOWN'+(lost>1?' ×'+lost:''),t:1.2,max:1.2,color:'#ff9b85',d:FXD})}}}
+  {const lost=n0-w.n;if(lost>0&&FXD>0){if(w.nVis==null)w.nVis=n0;fx.push({type:'wvis',wid:w.id,n:w.n,t:.01,max:.01,d:FXD})}if(lost>0){const f=fx.find(f=>f.wid===w.id&&f.d===FXD&&f.type==='text');if(f){f.n+=lost;f.text='SHOT DOWN'+(f.n>1?' ×'+f.n:'')}else{const k=fx.filter(f=>f.wid===w.id&&f.T===T).length;fx.push({type:'text',wid:w.id,T,n:lost,x:w.px.x,y:w.px.y-18-k*15,text:'SHOT DOWN'+(lost>1?' ×'+lost:''),t:1.2,max:1.2,color:'#ff9b85',d:FXD});sfxAt('mslPop',.45)}}}
   if(w.n<=0){w.n=0;w.state='dead';log(`${wgLabel(w)} destroyed${by?' by '+by:''}`,fr(w.car)?'bad':'good')}return n0-w.n}
 
 /* ---- orders ---- */
@@ -3749,7 +3749,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
     const a=Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x);
     wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e});
     if(isW){w.ms=Math.max(0,w.ms-1)}else{w.ms=0;w.fired=true;if(w.type==='B')setWingOrder(w,'return')}
-    sfxAt('missile',.35);if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
+    FXD=base;sfxAt('missile',.35);FXD=0;if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
   // fly every salvo one impulse (same homing and acceleration as ship missiles); impacts resolve where the paths meet
   for(const k of wStrikes){if(k.done)continue;const t=k.tgt;if(!t||tgtDead(t)){k.done=true;k.gone=true;continue}
     const tp=t.px,tv=tvOf(t),lx=tp.x-k.px.x,ly=tp.y-k.px.y,ld=Math.hypot(lx,ly)||1;const h=Math.atan2(tv.y+ly/ld*R.msClose*HS-k.vy,tv.x+lx/ld*R.msClose*HS-k.vx),A=R.msAcc*accTL(k.car)*HS/IMP;
@@ -3773,8 +3773,8 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
   if(DF.length){const red=reducedAnim,F0=base+(red?.1:0);let fe=F0;
     DF.forEach((e,k)=>{const {w,t,hits,n}=e,D=red?F0:F0+k*.3;e.D=D;const old=(w.car.d.tl||4)<=2,lc=old?'#ffd27a':(w.car.d.laser||'#9fe4ff'),tp=wTp(t),m=Math.min(n,10);e.lc=lc;
       for(let i=0;i<m;i++){const hit=i<Math.round(m*hits/Math.max(1,n));fx.push({type:old?'chain':'beam',   /* TL1–2 craft carry chain guns — gold tracer bursts, not lasers */
-        x1:w.px.x+rnd(-8,8),y1:w.px.y+rnd(-8,8),x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.35,max:.35,color:i%2?'#ffffff':lc,w:1.6,d:D+i*.06})}
-      fe=Math.max(fe,D+m*.06+.35);FXD=D;sfxAt('pd',.4);FXD=0});
+        x1:w.px.x+rnd(-8,8),y1:w.px.y+rnd(-8,8),x2:tp.x+(hit?rnd(-4,4):rnd(-16,16)),y2:tp.y+(hit?rnd(-4,4):rnd(-16,16)),t:.35,max:.35,color:i%2?'#ffffff':lc,w:1.6,d:D+i*.06});if(i%2===0){FXD=D+i*.06;sfxAt('pd',.28);FXD=0}}   // Nov 29 (David): a gun sound with every pair of tracers, in time with them
+      fe=Math.max(fe,D+m*.06+.35)});
     const R0=fe+(red?.25:.35);   // results: after the last tracer has faded
     DF.forEach((e,k)=>{const {w,t,hits,n,sys}=e,D=R0+(red?0:k*.12),tp=wTp(t);
       if(hits){FXD=D;burst(tp,Math.min(10,2+hits),e.lc);FXD=0}
@@ -3786,6 +3786,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length)return 0;const dt=1/I
      2) automatic — craft within PDAUTO hexes (close enough to strike), bombers first. */
   const pdShot=(s,p,e)=>{p.shots--;s.darkFiredT=T;   /* Nov 27 (David): any PD fire breaks running dark */const d=Math.round(Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS),pr=Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-WING[e.type].evade),hit=Math.random()<pr,D=at();
       fx.push({type:s.d.pdKind==='chain'?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:e.px.x+(hit?0:rnd(-10,10)),y2:e.px.y+(hit?0:rnd(-10,10)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
+      FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){FXD=D+.3;wingHit(e,1,s.name);burst(e.px,6,'#c7a6ff');FXD=0}last=Math.max(last,D+.6);return hit};
   for(const s of ships){if(s.dead)continue;
     if(s.pdWingN>0){const e=wings.find(x=>x.id===s.pdWing);let n=0,h=0;if(e&&wingFlying(e)&&e.team!==s.team)for(const [pi,p] of s.pd.entries()){if(!p.alive||s.pdWingK&&!s.pdWingK.includes(pi))continue;while(p.shots>0&&n<s.pdWingN&&wingFlying(e)&&inArc(s,p.arc,wHex(e))){n++;if(pdShot(s,p,e))h++}}
@@ -3812,7 +3813,7 @@ const CRAFT={
  MB:{k:.8,p:[['r',-1.05,.7,-.525,.525],['r',-1.05,.05,-2.325,-.525],['r',-1.05,.05,.525,2.325],['l',.7,-.175,1.05,-.175],['l',.7,.175,1.05,.175],['c',-.6,0,.22],['l',-.38,0,0,0]],m:[['l',-.8,-.2,-1.15],['l',-.8,-.2,-1.75],['l',-.8,-.2,1.15],['l',-.8,-.2,1.75]]},
  DF:{k:.9,p:[['r',-.6,1.4,-.51,.51],['r',-1.4,.25,-1.41,-.51],['r',-1.4,.25,.51,1.41],['l',.25,-.96,1.15,-.96],['l',.25,.96,1.15,.96]],m:[]},
  // Dogahr bomber: missiles slung under the hull — only their tips show, poking out ahead of the body
- DB:{k:.72,p:[['r',-1.47,.68,-2.15,2.15],['r',.68,2.33,-2.15,-1.25],['r',.68,2.33,1.25,2.15],['l',-1.47,-.32,-2.32,-.32],['l',-1.47,.32,-2.32,.32],['c',-.3,0,.45],['l',.15,0,.6,0]],m:[['t',.68,1.03,-1.0],['t',.68,1.03,-.55],['t',.68,1.03,.55],['t',.68,1.03,1.0]]},   // Nov 29 (David): it was flying backwards — legs forward, twin tail guns aft, missile tips poke out ahead of the hull between the legs
+ DB:{k:.72,p:[['r',-.68,1.47,-2.15,2.15],['r',-2.33,-.68,-2.15,-1.25],['r',-2.33,-.68,1.25,2.15],['l',1.47,-.32,2.32,-.32],['l',1.47,.32,2.32,.32],['c',-.06,0,.45],['l',.39,0,.95,0]],m:[['t',1.47,1.82,-1.0],['t',1.47,1.82,-1.55],['t',1.47,1.82,1.0],['t',1.47,1.82,1.55]]},
  /* best guesses for the other factions' fighters, in each fleet's style */
  EF:{k:1.05,p:[['p',[[1.3,0],[-.8,-1],[-.45,-.3],[-.8,0],[-.45,.3],[-.8,1]]],['l',-.8,-1,-.2,-1],['l',-.8,1,-.2,1]],m:[]},                       // Earthling: swept arrowhead, guns at the wingtips
  GF:{k:1.05,p:[['c',.5,0,.55],['l',.05,-.3,-1.1,-.75],['l',.05,.3,-1.1,.75],['l',-.05,0,-.9,0],['l',1.05,0,1.4,0]],m:[]},                     // Golthan: round head on splayed legs, nose gun
@@ -3864,7 +3865,7 @@ function smsDefense(at,segD,pdEntry){const L=wStrikes.filter(k=>!k.done&&k.ppx&&
   for(const s of ships){if(s.dead)continue;let D0=null,nS=0;for(const p of s.pd){if(!p.alive)continue;
     while(p.shots>0){let best=null,bk=1e9,bp=null;for(const k of L){if(k.shots<=0||k.tgt.team!==s.team)continue;const c=segD(k,s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(k,s.px);if(!inArc(s,p.arc,{...pixToHex(ep.x,ep.y),px:ep}))continue;const kk=(k.tgt===s?0:100)+c.d;if(kk<bk){bk=kk;best=k;bp=c}}
       if(!best)break;p.shots--;s.darkFiredT=T;const ch=s.d.pdKind==='chain',hit=Math.random()<R.pdHit-.1-(ch?.2:0)+.05*((s.d.tl||4)-((best.car&&best.car.d.tl)||4));if(D0==null)D0=at();const D=D0+(nS++)*.04;   // one PD flurry per ship, shots a beat apart
-      fx.push({type:ch?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:ch?.45:.35,max:ch?.45:.35,color:ch?'#ffd27a':'#e8f6ff',w:1.2,d:D});sfxAt(ch?'chain':'pd',.3);
+      fx.push({type:ch?'chain':'beam',x1:s.px.x,y1:s.px.y,x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:ch?.45:.35,max:ch?.45:.35,color:ch?'#ffd27a':'#e8f6ff',w:1.2,d:D});FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){best.shots--;best.pdK=(best.pdK||0)+1;if(best.J.length>best.shots)best.J.pop();FXD=D;burst({x:bp.x,y:bp.y},6,'#c7a6ff');FXD=0;if(best.shots<=0){best.done=true;best.gone=true}}}}}
   for(const k of L){if(k.pdK&&(fr(k.car)||(k.isW?fr(k.tgt.car):fr(k.tgt))))log(`PD shot down ${k.pdK} of ${k.lbl}'s small missiles${k.shots<=0?' — salvo destroyed':''}`,(k.isW?fr(k.tgt.car):fr(k.tgt))?'good':'bad');k.pdK=0}
   for(const k of L){if(!k.hit||k.done)continue;k.done=true;const t=k.tgt,tp=t.px,D=at('imp');
