@@ -3777,11 +3777,17 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     const covered=e=>w.order!=='attack'&&w.order!=='disable'&&ships.some(x=>!x.dead&&x.team!==w.team&&Math.hypot(e.px.x-x.px.x,e.px.y-x.px.y)/HS<=WSAFE);
     if(w.type==='F'&&T_&&T_.n!=null&&wingFlying(T_)&&covered(T_))T_=w.car.dead?null:w.car;
     if(w.type==='F'&&w.order!=='return'&&!(T_&&T_.n!=null&&wingFlying(T_))){let bd=WENG+.01,b=null;for(const e of wings){if(!wingFlying(e)||e.team===w.team||covered(e))continue;const d=wDist(w,e);if(d<bd){bd=d;b=e}}if(b)T_=b}
+    /* Nov 29 (David's trials: fighters with nothing to intercept just coasted on into the enemy fleet's PD) — no target: hold station on the carrier
+       (or, if it's gone, the nearest friendly ship) */
+    if(!T_){T_=!w.car.dead?w.car:(()=>{let b=null,bd=1e9;for(const x of ships){if(x.dead||x.team!==w.team)continue;const d=Math.hypot(x.px.x-w.px.x,x.px.y-w.px.y);if(d<bd){bd=d;b=x}}return b})();w.hold=true}else w.hold=false;
     w.cur=T_;
     w.ppx={...w.px};if(!T_){w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};continue}
     const tp=T_.px,tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);
-    let stand=0;if(w.order==='disable')stand=1.5;else if(w.order==='escort')stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=T_.team!==w.team?WSIDE:2;   // Nov 29: craft attacking a ship without a pass hold off outside its PD
-    let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(w.order==='escort'){const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
+    const guard=w.order!=='return'&&(w.hold||T_.n==null&&T_.team===w.team);let stand=0;if(w.order==='disable')stand=1.5;else if(guard)stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=T_.team!==w.team?WSIDE:2;   // Nov 29: craft attacking a ship without a pass hold off outside its PD
+    let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(guard){/* Nov 29 (David): station-keeping on a friendly ship sits on the side away from the nearest enemy ship, far enough back to stay outside its PD */
+      let ne=null,nd=1e9;for(const x of ships){if(x.dead||x.team===w.team)continue;const d=Math.hypot(x.px.x-tp.x,x.px.y-tp.y);if(d<nd){nd=d;ne=x}}
+      if(ne&&nd/HS<WSAFE+8){const ux=(tp.x-ne.px.x)/(nd||1),uy=(tp.y-ne.px.y)/(nd||1),back=clamp(WSAFE+1.5-nd/HS,stand,6),sd=((w.id%3)-1)*1.2;gx+=(ux*back-uy*sd)*HS;gy+=(uy*back+ux*sd)*HS}
+      else{const a=(w.id%4)*Math.PI/2;gx+=Math.cos(a)*stand*HS;gy+=Math.sin(a)*stand*HS}}else{gx-=gx/gd*stand*HS;gy-=gy/gd*stand*HS}
     const ACCw=W.acc*accTL(w.car);
     /* Nov 29 (David): slashing passes — how fighters and bombers fight. A craft thrusts only along its spine and turns at most WROT per impulse.
        Far out it steers like a missile (leading the target, building closing speed); in close it points its nose — and its spinal guns — at the target,
