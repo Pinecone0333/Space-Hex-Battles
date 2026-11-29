@@ -3034,7 +3034,7 @@ function serMissile(m,_,L){return{...m,owner:ships.indexOf(m.owner),target:ships
 function mpSendState(){if(!MP.conns.length)return;
   const newFx=fx.filter(f=>!f._n);newFx.forEach(f=>f._n=1);const fxo=newFx.map(f=>({...f,_n:undefined}));
   for(const x of MP.conns){if(!x.c.open)continue;const tm=teamOfPid(x.pid);
-    x.c.send({t:'state',bid:BID,T,phase,ff:forfeited,ht:MYTEAM,me:x.pid,myteam:tm,anim:ANIM,ships:ships.map(s=>serShip(s,x.pid)),missiles:missiles.filter(m=>mslSpotted(m,tm)).map(serMissile),wings:typeof serWings==='function'?serWings():[],wst:typeof serStrikes==='function'?serStrikes():[],fx:fxo,sfx:netSfx,log:netLog,ready:MP.ready})}
+    x.c.send({t:'state',bid:BID,T,phase,ff:forfeited,ht:MYTEAM,me:x.pid,myteam:tm,anim:ANIM,ships:ships.map(s=>serShip(s,x.pid)),missiles:missiles.filter(m=>mslSpotted(m,tm)).map(serMissile),wings:typeof serWings==='function'?serWings():[],dr:typeof serDrift==='function'?serDrift():[],wst:typeof serStrikes==='function'?serStrikes():[],fx:fxo,sfx:netSfx,log:netLog,ready:MP.ready})}
   netSfx=[];netLog=[]}
 function mpTryCommit(){if(phase!=='decide')return;
   if(mpAllReady()){mpBanner('');commit()}
@@ -3051,7 +3051,7 @@ function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=
   for(const s of ships){s.damaged=s.damaged||[];s.dc=(s.dc||[]).map(j=>({...j,box:s.damaged.find(b=>b.id===j.box.id)||j.box}))}
   missiles=m.missiles.map(o=>({...o,owner:ships[o.owner]}));
   missiles.forEach((x,i)=>{const o=m.missiles[i];x.target=o.target.s!=null?ships[o.target.s]:missiles[o.target.m];x.claim=o.claim>=0?missiles[o.claim]:null});
-  if(typeof applyWings==='function')applyWings(m.wings||[]);if(typeof applyStrikes==='function')applyStrikes(m.wst||[]);
+  if(typeof applyWings==='function')applyWings(m.wings||[]);if(typeof applyStrikes==='function')applyStrikes(m.wst||[]);if(typeof applyDrift==='function')applyDrift(m.dr||[]);
   missiles=missiles.filter(x=>x.target&&x.owner);
   for(const f of m.fx)fx.push(f);for(const a of m.sfx)sfxRaw(...a);
   const flip=m.ht!==MYTEAM;for(const [t,c,i] of m.log)log(t,flip?(c==='good'?'bad':c==='bad'?'good':c):c,i||undefined);   // the host's log is written from the host's side
@@ -3883,6 +3883,9 @@ function drawCraft(S,s,col,armed){const k=S.k*s;ctx.lineWidth=Math.max(.8,s*.22)
 /* Nov 28 (David): in-flight small missiles — many tiny darts with short trails, straight-ish lines from launch point to the (moving) target */
 // online: guests get the salvos in flight so they can draw them (damage is the host's)
 function serStrikes(){return wStrikes.map(k=>({px:k.px,ppx:k.ppx,vx:k.vx,vy:k.vy,tw:k.isW,t:k.isW?k.tgt.id:ships.indexOf(k.tgt),born:k.born,done:!!k.done,gone:!!k.gone,col:k.col,J:k.J,age:k.age}))}
+/* Nov 29 (David): wreckage goes to multiplayer guests with the rest of the state (rounded; the delay before it appears is sent as time remaining) */
+function serDrift(){const now=performance.now(),r=v=>Math.round(v*10)/10;return drift.map(d=>[r(d.px.x),r(d.px.y),d.ppx?r(d.ppx.x):null,d.ppx?r(d.ppx.y):null,r(d.vx),r(d.vy),d.age,Math.max(0,Math.round(d.born-now)),r(d.sz),r(d.rot),r(d.vr),d.ember?1:0,d.c])}
+function applyDrift(L){const now=performance.now();drift=L.map(a=>({px:{x:a[0],y:a[1]},ppx:a[2]==null?null:{x:a[2],y:a[3]},vx:a[4],vy:a[5],age:a[6],born:now+a[7],sz:a[8],rot:a[9],vr:a[10],ember:!!a[11],c:a[12]}))}
 function applyStrikes(L){wStrikes=L.map(o=>({...o,isW:o.tw,tgt:o.tw?wings.find(w=>w.id===o.t):ships[o.t]}))}
 /* Nov 28 (David): ship PD gets a shot at small-missile salvos — lower priority than ship missiles (this runs after the missile PD passes, with whatever shots are left),
    and 10% less accurate. Each hit kills one small missile. Any ship whose PD reaches the salvo's path this impulse covers a friendly target, own ship first. Then impacts. */
