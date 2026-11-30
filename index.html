@@ -783,7 +783,7 @@ const foreMul=s=>[1,1.5,2,Infinity][s.dmgThrF||0];   // Nov 20 (David): fore thr
 /* Nov 22 (David): evasive maneuvering — jerky port + starboard thruster jinks that leave the ship in its hex. Costs one 30° pivot each way (with thruster damage); not in an impulse with a pivot. That impulse, direct fire by AND against the ship is 30% less accurate. */
 const evadeCost=s=>pivotCost(s,1)+pivotCost(s,-1);
 const EVADE_MUL=.7;
-const evading=x=>!!x&&(x.evadeT===T||own(x)&&!!x.queue&&x.queue.some(q=>q.type==='evade'));
+const evading=x=>!!x&&(x.evadeT===T||own(x)&&!isAI(x)&&!!x.queue&&x.queue.some(q=>q.type==='evade'));   /* Nov 29 audit: only a ship you fly yourself shows a queued jink early (for your own hit numbers). For your AI-flown ships it let the enemy AI, which decides after them, see the jink coming and hold its fire */
 const thrMul=(s,dir)=>[1,1.5,2,Infinity][(dir>0?s.dmgThrP:s.dmgThrS)||0];   // port thrusters turn you to starboard (dir +1), starboard thrusters to port
 function sysHit(t,x){let msg;(t.damaged=t.damaged||[]).push(x);
   if(x.k==='w'){const w=t.weapons[x.i];w.alive=false;msg=`${w.T.name} (${w.arc}) destroyed`}
@@ -823,7 +823,7 @@ const mslSpotted=(m,team)=>!m.dorm||m.owner.team===team||ships.some(x=>!x.dead&&
 const scanWeapons=(e,team=MYTEAM)=>e.team===team||ships.some(o=>o.team===team&&!o.dead&&sensRange(o)>0&&hexDist(o,e)<=sensRange(o));
 const scanStatus=(e,team=MYTEAM)=>e.team===team||ships.some(o=>o.team===team&&!o.dead&&sensRange(o)>0);
 function dcFinish(s,job){const x=job.box;s.damaged=s.damaged.filter(b=>b!==x);
-  if(x.k==='w'){const w=s.weapons[x.i];w.alive=true;if(w.T.kind!=='missile'&&w.T.kind!=='torp')w.state='idle';if(w.T.kind==='torp'){w.state='idle';w.stages=0;w.charging=false;w.holding=false}}
+  if(x.k==='w'){const w=s.weapons[x.i];w.alive=true;if(w.T.kind!=='missile'&&w.T.kind!=='torp')w.state=w.T.battery&&w.ammo<=0?'empty':'idle';   /* Nov 29 audit: a repaired laser battery that had already spent its batteries came back loadable (and fired on ammo below zero) */if(w.T.kind==='torp'){w.state='idle';w.stages=0;w.charging=false;w.holding=false}}
   else if(x.k==='pd'){s.pd[x.i].alive=true;s.pd[x.i].shots=0;s.pd[x.i].pending=[]}
   else if(x.k==='eng')s.dmgEng=Math.max(0,(s.dmgEng||0)-1);else if(x.k==='thrF')s.dmgThrF=Math.max(0,(s.dmgThrF||0)-1);else if(x.k==='thrP')s.dmgThrP=Math.max(0,(s.dmgThrP||0)-1);else if(x.k==='thrS')s.dmgThrS=Math.max(0,(s.dmgThrS||0)-1);else if(x.k==='sen')s.dmgSen=Math.max(0,(s.dmgSen||0)-1);
   else{const more=s.damaged.filter(b=>b.k==='rea'&&!s.dc.some(j=>j!==job&&j.box===b)).slice(0,reaPer(s)-1);s.damaged=s.damaged.filter(b=>!more.includes(b));const n=1+more.length;s.dmgRea=Math.max(0,(s.dmgRea||0)-n);s.reactor=Math.max(0,s.reactor0*(1-s.dmgRea/REA_N(s)));
@@ -1344,7 +1344,7 @@ function hitP0(s,key,t){const d=hexDist(s,t),ev=t.d.evade||0;if(key.startsWith('
 
 // ---- damage ----
 /* Nov 26 (David): the damaged look changes when the hit is SHOWN, not when it is computed — missile hits are worked out first and animated afterwards */
-function applyDamage(t,dmg,src,fromPt,sub){if(t.dead)return;if(t.visHull==null)t.visHull=t.hull;applyDamage0(t,dmg,src,fromPt,sub);if(FXD>0)fx.push({type:'hvis',sh:t,h:t.hull,t:.01,max:.01,d:FXD});else t.visHull=t.hull}
+function applyDamage(t,dmg,src,fromPt,sub){if(t.dead)return;if(t.visHull==null)t.visHull=t.hull;applyDamage0(t,dmg,src,fromPt,sub);if(FXD>0)fx.push({type:'hvis',si:ships.indexOf(t),h:t.hull,t:.01,max:.01,d:FXD});   /* Nov 29 audit: carries the ship's number, not the ship — the whole ship object (with its cached sprite outline) could not be sent to guests, and the host froze on the first delayed hit of an online game */else t.visHull=t.hull}
 function applyDamage0(t,dmg,src,fromPt,sub){if(t.dead)return;let left=dmg;
   // reinforcement absorbs first, then base shields in proportion to generator level
   for(const x of t.reinf){const a=Math.min(x.amt,left);x.amt-=a;left-=a;if(!left)break}
@@ -3017,7 +3017,7 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
     if(phase==='moving'){animT+=dt*1000;if(animT>=ANIM&&msHold>0)msHold-=dt;else if(animT>=ANIM&&MP.role!=='guest'){for(const s of ships)s.ppx=null;for(const m of missiles)m.ppx=null;phase='post';afterMove()}}
     if(phase==='resolving'&&MP.role!=='guest'){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
-    for(const f of fx){if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;f.sh.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
+    for(const f of fx){if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
     for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2)}
     if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);render();requestAnimationFrame(loop)}
   requestAnimationFrame(loop)}
@@ -3115,7 +3115,7 @@ function serShip(s,pid){const o={};for(const k in s){if(k==='d'||k==='drawAng'||
   return o}
 function serMissile(m,_,L){return{...m,owner:ships.indexOf(m.owner),target:ships.includes(m.target)?{s:ships.indexOf(m.target)}:{m:L.indexOf(m.target)},claim:m.claim?L.indexOf(m.claim):-1}}
 function mpSendState(){if(!MP.conns.length)return;
-  const newFx=fx.filter(f=>!f._n);newFx.forEach(f=>f._n=1);const fxo=newFx.map(f=>({...f,_n:undefined}));
+  const newFx=fx.filter(f=>!f._n);newFx.forEach(f=>f._n=1);const fxo=newFx.map(f=>{try{return JSON.parse(JSON.stringify({...f,_n:undefined}))}catch(e){return null}}).filter(Boolean);   /* Nov 29 audit: effects go out as plain data only — one effect holding a live game object used to stop the host mid-impulse */
   for(const x of MP.conns){if(!x.c.open)continue;const tm=teamOfPid(x.pid);
     x.c.send({t:'state',bid:BID,T,phase,ff:forfeited,ht:MYTEAM,me:x.pid,myteam:tm,anim:ANIM,ships:ships.map(s=>serShip(s,x.pid)),missiles:missiles.filter(m=>mslSpotted(m,tm)).map(serMissile),wings:typeof serWings==='function'?serWings():[],dr:typeof serDrift==='function'?serDrift():[],wst:typeof serStrikes==='function'?serStrikes():[],fx:fxo,sfx:netSfx,log:netLog,ready:MP.ready})}
   netSfx=[];netLog=[]}
@@ -3703,7 +3703,7 @@ const WING={F:{name:'Fighters',ab:'F',spd:16,acc:2,ms:2,pd:[[0,'S'],[0,'S']],pdE
             B:{name:'Bombers',ab:'B',spd:12,acc:2,ms:4,pd:[[-.10,'S'],[0,'ALL']],pdEvery:8,evade:0,msHit:.75},
             S:{name:'Shuttles',ab:'S',spd:6,acc:1,ms:0,pd:[[-.10,'ALL']],pdEvery:8,evade:0,msHit:.75}};   /* Nov 28 (David): shuttles — boxy utility craft nearly every ship carries; one burn per impulse (1 hex/turn), one PD cannon firing once per TURN, no missiles */
 const shuttleN=k=>{const d=SHIPS[k];if(!d||d.drone||/Drone|Freighter/.test(d.cls||''))return 0;if(d.shuttles!=null)return d.shuttles;const c=ptsClass(k);return /Cruiser|Dreadnought/.test(c)?4:/Destroyer|Frigate/.test(c)?2:/Corvette/.test(c)?1:0};   // cruisers (and bigger) 4, destroyers and frigates 2, corvettes 1
-const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4,WROT=120*Math.PI/180,WENG=6,WSIDE=6,WPEEL=9,WSAFE=5;   // Nov 29 (David): passes on ships go WSIDE hexes to the side (WPEEL after releasing); fighters don't chase craft within WSAFE hexes of an enemy ship   // Nov 29 (David): WROT craft turn rate per impulse (a flip takes 1½ impulses); WENG: fighters break off to engage enemy craft this close   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
+const SMS_WIN=4,WMAXV=Infinity,WREARM=8,WRANGE=6,SMS_DMG=2,WDOG=3,PDAUTO=4,WROT=120*Math.PI/180,WENG=6,WSAFE=5;let WSIDE=2,WPEEL=9,WABORT=6,WABORT_T=3.5,WRUNV=36;   // Nov 29 (David): passes on ships go WSIDE hexes to the side (WPEEL after releasing); fighters don't chase craft within WSAFE hexes of an enemy ship   // Nov 29 (David): WROT craft turn rate per impulse (a flip takes 1½ impulses); WENG: fighters break off to engage enemy craft this close   // WDOG: craft PD dogfight range; PDAUTO: ships' automatic PD vs craft
 /* Nov 27 (David): hangars — light cruisers and cruisers carry 2 craft, heavy cruisers and the Chemantar Double 4 (one group, superiority fighters by default; bombers optional);
    the Dreadnought carries 2 full squadrons. "No fighters" (skirmish setup) grounds all of them and keeps carriers out. */
 const isCarrierCls=d=>!!(d&&d.bays&&/Carrier/.test(d.cls));
@@ -3832,6 +3832,12 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     w.ppx={...w.px};if(!T_){w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};continue}
     /* Nov 29: steer on where the target was at the start of this impulse — ships (and craft already moved) are a whole impulse ahead, which at 100 hexes/turn is 12 hexes */
     const tp=T_.n!=null?(T_.mvT===T&&T_.ppx?T_.ppx:T_.px):(T_.ppx||T_.px),tv=T_.n!=null?{x:T_.vx,y:T_.vy}:tgtVel(T_);w.mvT=T;
+    /* Nov 29 audit: after releasing at a ship a craft breaks off from it — a hard sideways burn for as long as it is still closing — whatever its next order is.
+       Spent bombers used to turn for home at once and coast straight over the ship they had just attacked. */
+    if(w.brk){const b_=w.brk;if(b_.dead)w.brk=null;else{const bp=b_.ppx||b_.px,bv=tgtVel(b_),bx=bp.x-w.px.x,by=bp.y-w.px.y,bd=Math.hypot(bx,by)||1,inb_=-(bx*(w.vx-bv.x)+by*(w.vy-bv.y))<0;
+      if(inb_&&bd<14*HS){const sd_=w.side||(w.side=w.id%2?1:-1),hd_=Math.atan2(bx*sd_,-by*sd_);w.h=(w.h??hd_)+clamp(norm(hd_-(w.h??hd_)),-WROT,WROT);
+        if(Math.abs(norm(hd_-w.h))<Math.PI/3){const A_=W.acc*accTL(w.car)*HS;w.vx+=Math.cos(w.h)*A_;w.vy+=Math.sin(w.h)*A_}w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.run=true;continue}
+      if(!inb_&&bd>(WSAFE+1)*HS)w.brk=null}}
     const guard=w.order!=='return'&&(w.hold||T_.n==null&&T_.team===w.team);let stand=0;if(w.order==='disable')stand=1.5;else if(guard)stand=1.5;else if(w.order==='return')stand=0;else if(T_.n!=null)stand=1;else stand=T_.team!==w.team?WSIDE:2;   // Nov 29: craft attacking a ship without a pass hold off outside its PD
     let gx=tp.x-w.px.x,gy=tp.y-w.px.y;const gd=Math.hypot(gx,gy)||1;if(guard){/* Nov 29 (David): station-keeping on a friendly ship sits on the side away from the nearest enemy ship, far enough back to stay outside its PD */
       let ne=null,nd=1e9;for(const x of ships){if(x.dead||x.team===w.team)continue;const d=Math.hypot(x.px.x-tp.x,x.px.y-tp.y);if(d<nd){nd=d;ne=x}}
@@ -3850,12 +3856,17 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
        flies through, then flips (coasting while it turns more than 60° away from where it wants to burn) and comes back for another pass.
        Used by loaded bombers attacking a ship, any craft going after enemy craft, and fighters ordered to disable a ship. */
     const passing=w.order!=='return'&&w.order!=='escort'&&(T_.n!=null?wingFlying(T_)&&T_.team!==w.team:((w.type==='B'||w.type==='F')&&w.order==='attack'&&w.ms>0||w.order==='disable'))||w.type==='F'&&T_.n!=null&&wingFlying(T_)&&T_.team!==w.team;
-    if(passing){let lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1;const CL=(T_.n==null&&w.order==='attack'?R.msClose:T_.n!=null?14:10)*HS;
+    if(passing){let lx=tp.x-w.px.x,ly=tp.y-w.px.y,ld=Math.hypot(lx,ly)||1;const l0x=lx,l0y=ly,l0d=ld;const CL=(T_.n==null&&w.order==='attack'?WRUNV:T_.n!=null?14:10)*HS;
       /* Nov 29 (David): passes on a ship (except disabling) aim WSIDE hexes to one side of it — outside its PD — and the small missiles home the rest of the way;
          right after a release the craft peels off wider (WPEEL). The offset is fixed once the craft is within 12 hexes so the pass runs past, not round, the ship. */
-      if(T_.n==null&&w.order!=='disable'){if(!w.aimOff||ld>12*HS){if(ld>12*HS)w.peel=false;const sd=w.side||(w.side=w.id%2?1:-1),m=(w.peel?WPEEL:WSIDE)*HS;w.aimOff={x:-ly/ld*sd*m,y:lx/ld*sd*m}}
+      if(T_.n==null&&w.order!=='disable'){{const cl_=-((w.px.x-tp.x)*(w.vx-tv.x)+(w.px.y-tp.y)*(w.vy-tv.y))/ld;if(!w.peel&&(ld<WABORT*HS||cl_>0&&ld/(cl_/IMP)<WABORT_T)){w.peel=true;w.aimOff=null}}   /* no release on this run: break off before the ship's PD and come round again */
+        const out_=(w.px.x-tp.x)*(w.vx-tv.x)+(w.px.y-tp.y)*(w.vy-tv.y)>0;if(w.peel&&ld>12*HS&&out_)w.peel=false;   /* the break-off lasts until the craft is past the ship and clear — it used to end at once whenever the release came from beyond 12 hexes */
+        if(!w.aimOff||ld>12*HS&&!w.peel){const sd=w.side||(w.side=w.id%2?1:-1),m=(w.peel?WPEEL:WSIDE)*HS;w.aimOff={x:-ly/ld*sd*m,y:lx/ld*sd*m}}
         lx+=w.aimOff.x;ly+=w.aimOff.y;ld=Math.hypot(lx,ly)||1}else w.aimOff=null;
-      const hd=T_.n!=null&&ld<=(WDOG+1)*HS?Math.atan2(ly,lx):Math.atan2(tv.y+ly/ld*CL-w.vy,tv.x+lx/ld*CL-w.vx);
+      /* Nov 29 audit: breaking off a ship (after a release, or an aborted run) the craft burns straight sideways while it is still closing —
+         steering for the offset point spent most of the burn speeding up, and the craft flew through the ship's PD anyway */
+      const inb=(w.px.x-tp.x)*(w.vx-tv.x)+(w.px.y-tp.y)*(w.vy-tv.y)<0,sdw=w.side||1;
+      const hd=T_.n==null&&w.order!=='disable'&&w.peel&&inb&&l0d<14*HS?Math.atan2(l0x*sdw,-l0y*sdw):T_.n!=null&&ld<=(WDOG+1)*HS?Math.atan2(ly,lx):Math.atan2(tv.y+ly/ld*CL-w.vy,tv.x+lx/ld*CL-w.vx);
       const dh=norm(hd-(w.h??hd));w.h=(w.h??hd)+clamp(dh,-WROT,WROT);const burn=Math.abs(norm(hd-w.h))<Math.PI/3;
       if(burn){w.vx+=Math.cos(w.h)*ACCw*HS;w.vy+=Math.sin(w.h)*ACCw*HS}w.px={x:w.px.x+w.vx*dt,y:w.px.y+w.vy*dt};w.run=true;
       // a pass is complete once the craft is moving away from its target
@@ -3879,12 +3890,13 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     const shots=w.n*per;if(!shots)continue;
     const col=w.car.d.torp||'#ffe9a8';const nv=Math.min(shots,24),J=[];for(let i=0;i<nv;i++)J.push([rnd(-1,1),rnd(-1,1),rnd(.6,1.2)]);
     const a=Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x);
-    wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e});
-    w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW){w.peel=true;const lx=t.px.x-w.px.x,ly=t.px.y-w.px.y,ld=Math.hypot(lx,ly)||1,sd=w.side||(w.side=w.id%2?1:-1);w.aimOff={x:-ly/ld*sd*WPEEL*HS,y:lx/ld*sd*WPEEL*HS}}   // peel off wide after a release
+    wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e,fresh:true});
+    w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW){w.peel=true;w.brk=t;const lx=t.px.x-w.px.x,ly=t.px.y-w.px.y,ld=Math.hypot(lx,ly)||1,sd=w.side||(w.side=w.id%2?1:-1);w.aimOff={x:-ly/ld*sd*WPEEL*HS,y:lx/ld*sd*WPEEL*HS}}   // peel off wide after a release
     if(!isW&&w.ms<=0){w.fired=true;if(w.type==='B')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null)}
     FXD=base;sfxAt('missile',.35);FXD=0;if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
   // fly every salvo one impulse (same homing and acceleration as ship missiles); impacts resolve where the paths meet
   for(const k of wStrikes){if(k.done)continue;const t=k.tgt;if(!t||tgtDead(t)){k.done=true;k.gone=true;continue}
+    if(k.fresh){k.fresh=false;continue}   // Nov 29 audit: a salvo launched this impulse starts from where its craft ended the impulse, so it flies from the next one — flying it at once measured it against where the target had been an impulse earlier (at speed, a miss every time)
     const tp=t.px,tq=t.n!=null?(t.mvT===T&&t.ppx?t.ppx:tp):(t.ppx||tp),tv=tvOf(t),lx=tq.x-k.px.x,ly=tq.y-k.px.y,ld=Math.hypot(lx,ly)||1;const h=   // aim from where the target was at the start of the impulse (same time as the salvo)
       Math.atan2(tv.y+ly/ld*R.msClose*HS-k.vy,tv.x+lx/ld*R.msClose*HS-k.vx),A=R.msAcc*accTL(k.car)*HS/IMP;
     k.vx+=Math.cos(h)*A;k.vy+=Math.sin(h)*A;k.ppx={...k.px};k.px={x:k.px.x+k.vx/IMP,y:k.px.y+k.vy/IMP};k.age++;
@@ -4151,7 +4163,7 @@ function openWingmen(s){for(const x of ships)if(x!==s&&!x.dead&&x.slot===s.slot&
 function openAI(){if(SCEN||typeof skFormat!=='undefined'&&skFormat==='running')return;const done=new Set();for(const s of ships){if(s.dead||done.has(s.slot))continue;const fl=ships.filter(x=>x.slot===s.slot&&!x.dead);
     if(fl.some(x=>!isAI(x)))continue;done.add(s.slot);const L=fl.slice().sort((a,b)=>b.d.weight-a.d.weight)[0];const t=nearestEnemy(L);if(!t)continue;
     const d=hexDist(L,t),role=aiRole(L);let o;
-    if(role==='close'){const side=(L.slot%2?1:-1);o={hd:side*2,vd:0,v:4}}   // oblique approach: nose 60° off, coming straight in
+    if(role==='close'){const side=(typeof OPEN_SIDE!=='undefined'&&OPEN_SIDE==='slot'?(L.slot%2?1:-1):-1);o={hd:side*2,vd:0,v:4}}   /* Nov 29 audit: every fleet turns the same way (its own left). Alternating by slot made two-fleet battles lopsided: the fleets start as rotated copies of each other, so one side's oblique put its target just inside its bow arc and the other's just outside — mirror matches went 19–1 */   // oblique approach: nose 60° off, coming straight in
     else{const tG=t.weapons.filter(w=>w.alive&&w.T.kind!=='missile'),my65=gunRange(L),t65=tG.length?Math.round(rangeAt(t,tG,.65)):0,art=my65>=t65+2;
       const r80=Math.max(4,Math.round(rangeAt(L,L.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),.8))||6),want=art?my65:Math.max(r80,hotPunch(L,t));
       const gap=d-want;o={hd:0,vd:0,v:gap>=12?4:gap>=6?2:0}}   // want distance → open slow (0 holds range longest; reverse from there)
