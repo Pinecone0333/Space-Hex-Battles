@@ -556,7 +556,7 @@ for(const [k,h,pd,w] of [['mcarrier1',150,['FX','FX','ALL','ALL'],[['MRG','FX'],
    PD (mounts, each two guns under the PD rules): 2 FX + 1 360° = 6 guns. One 360° Small (light) Railgun Turret. */
 SHIPS.mskiff1={faction:'Martian',cls:'Starfighter Skiff',ptsCls:'Frigate',weight:37,name:'Martian Starfighter Skiff',short:'Skiff',color:'#ff5a46',laser:'#46ff6e',torp:'#5dff7a',hull:35,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:8,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',hangar:4,
   shape:[[26,-4],[26,4],[-26,33],[-26,-33]],lines:[[-24,0,24,0],[-24,-20,-8,-12],[-24,20,-8,12]],dots:[[16,-3.5],[16,3.5],[-4,0]],   // Nov 28 (David): stern three times as wide
-  weapons:[['RG','ALL']],pd:['FX','FX','ALL']};
+  weapons:[['RG','ALL'],['MR','ALL'],['MR','ALL']],pd:['FX','FX','ALL']};
 /* Nov 28 (David): Earthling Early Battleship (TL1) — long and big: an Earthling Light Cruiser with an Earthling Heavy Cruiser attached behind it, the CA's nose
    (its first two sides) sunk into the CL's stern. One starfighter squadron. 2 Titan Coilguns (spinal), 4 Heavy Railgun Turrets each side, 10 missile launchers.
    PD mounts 2 FX + 3 LS + 3 RS (= 16 guns). Hull 200 (a TL1 dreadnought: two thirds of 300), reactor on the TL1 ladder (70% of the TL3 Dreadnought). */
@@ -631,7 +631,7 @@ function inArc(s,arc,t){if(s.q===t.q&&s.r===t.r)return true;const [c,hw]=ARCS[ar
 const vlen=(q,r)=>hexDist({q:0,r:0},{q:Math.round(q),r:Math.round(r)});
 
 // ---- state ----
-let AIV={pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1};   // AI variants (for testing)
+let AIV={pass:1,rfFc:1,pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1};   // AI variants (for testing)
 let FXD=0,msHold=0,dcEvt=[],dcHide='',REC=null;
 let P=null,ships=[],missiles=[],fx=[],T=0,phase='select',logLines=[],over=false,pauseReq=false,animT=0,ANIM=170,resolveT=0,pending=[];
 const cam={x:0,y:0,s:.6},pan={x:0,y:0};let zoomMul=1;const mouse={x:null,y:null,pan:false};let showArcs=false,arcSel=null,arcHover=null;   /* arcSel: null | 'w3' | 'pd1' — one mount's arc (Nov 22, David) */
@@ -1288,10 +1288,10 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
   for(const s of ships){if(s.dead)continue;
     for(const p of s.pd){if(!p.alive)continue;
       while(p.shots>0){let best=null,bk=1e9,bp=null,bep=null;
-        for(const m of missiles){if(m.dead||m.intercept||claimed.has(m)||!m.ppx)continue;if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
+        for(const m of missiles){if(m.dead||m.intercept||claimed.has(m)||!m.ppx||R.pdFinal&&m.pdMissed)continue;   /* trial (Nov 30): with pdFinal, a missile that a PD shot has missed is through the point defense */if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
           const c=segD(m,s.px,s.ppx||s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(m,s.px,s.ppx||s.px),mh={...pixToHex(ep.x,ep.y),px:ep};if(!inArc(s,p.arc,mh))continue;   /* Nov 25: a PD gun covers a missile coming in through its arc — judged at the exact point where the missile's path enters PD range, not at the (rounded) point of closest approach, which lies off to the side of a missile flying straight at the ship */
           const k=(m.dorm?200:m.target===s?0:100)+c.d;if(k<bk){bk=k;best=m;bp=c;bep=ep}}
-        if(!best)break;claimed.add(best);p.shots--;s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.2:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4));   /* Nov 28 (David): chain-gun PD 60% vs same-level missiles */msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:p.arc,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
+        if(!best)break;claimed.add(best);p.shots--;s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.2:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4));   /* Nov 28 (David): chain-gun PD 60% vs same-level missiles */if(!hit)best.pdMissed=true;msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:p.arc,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
         fx.push({type:s.d.pdKind==='chain'?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,bp,'pd')),x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
         if(hit){MST.pd++;if(!best.dorm&&best.target!==s)MST.ally++;best.dead=true;ghost(best,bp.x,bp.y,FXD);burst({x:bp.x,y:bp.y},14,'#c7a6ff');ring({x:bp.x,y:bp.y},18,'#c7a6ff');sfxAt('mslPop',.6);if(s.isPlayer&&(best.dorm||best.target!==s))log(best.dorm?`${s.name} PD destroyed a dark missile`:`${s.name} PD shot down a missile aimed at ${best.target.name}`,'good')}FXD=0}}}}
   if(typeof smsDefense==='function')smsDefense(at,segD,pdEntry);   // Nov 28 (David): leftover PD at craft small-missile salvos, then their impacts
@@ -1683,17 +1683,46 @@ function aiDoomed(s){if(ships.filter(x=>!x.dead&&x.team===s.team).length<2)retur
 function volleyAt(x,r,withPunch){let v=0;for(const w of x.weapons){if(!w.alive||w.T.kind==='missile'||!w.T.acc)continue;const P=punchW(w);if(P&&!withPunch)continue;
     const dm=w.T.kind==='lance'?lanceDmg(w.T,r):P?punchDmg(w):(w.T.dmg||0);v+=dm*Math.max(0,accAt(accK(x,w.T.acc),r)-(w===null?0:0))}return v}
 function bestRange(s,t,lo,hi){const tp=hotPunch(s,t)>0;let best=hi,bv=-1e9;for(let r=lo;r<=hi;r++){const v=volleyAt(s,r,false)-volleyAt(t,r,tp)*(1-(t.d.evade||0));if(v>bv+.5){bv=v;best=r}else if(Math.abs(v-bv)<=.5)best=r}return best}
+/* Nov 30 (David): the range contest (flag `pass`).
+   A torpedo/plasma-lance ship tries for a close pass and fires at point-blank; it judges every impulse whether the range will actually close —
+   if not, it fires at once, at the best range it is going to get. After the pass it uses the speed it built to get clear and reload, unless speeds
+   are low and it came out of the trade ahead — then it stays in and presses. A gun ship refuses the pass: it fights a torpedo ship at mid range
+   and gives ground instead of following it in. (Antiproton lances are guns here — they are meant to fire from distance.) */
+function passMin(s,t){const A=s.px||hp(s.q,s.r),B=t.px||hp(t.q,t.r),Vs=hp(s.vq,s.vr),Vt=hp(t.vq,t.vr);let rx=B.x-A.x,ry=B.y-A.y,vx=Vt.x-Vs.x,vy=Vt.y-Vs.y;
+  const b=burnResult(s,'F'),bp=hp(b.dq,b.dr),acc=Math.hypot(bp.x,bp.y)*(s.E>=burnCost(s,'F')?1:0);let m=Math.hypot(rx,ry);
+  for(let i=0;i<IMP;i++){const r=Math.hypot(rx,ry)||1;vx-=rx/r*acc;vy-=ry/r*acc;rx+=vx/IMP;ry+=vy/IMP;m=Math.min(m,Math.hypot(rx,ry))}return m/HS}
+function fightFrac(x){const g=x.weapons.filter(w=>w.T.kind!=='missile'),al=g.filter(w=>w.alive).length;return .6*(x.hull+x.shield+reinfAmt(x))/Math.max(1,x.d.hull+x.d.shield)+.4*(g.length?al/g.length:1)}
+const torpShip=x=>!x.torpQuit&&x.weapons.some(punchW)&&aiRole(x)==='close';
+/* energy forecast for the coming turn: what the ship takes in, less what its weapons, generator, point defense and maneuvering will want */
+function eForecast(s){let need=0;for(const w of s.weapons){if(!w.alive||w.T.kind==='missile'||w.T.battery)continue;need+=w.T.kind==='torp'?(w.T.perTurn||0):(w.T.cost||0)*(w.T.kind==='ap'?1:IMP/cycleImp(s,w))}
+  if(!s.d.noShield)need+=genCost(s)*(s.gen&&s.gen.lvl!=null?s.gen.lvl:1);
+  if(enemiesOf(s).some(e=>e.weapons.some(w=>w.alive&&w.T.kind==='missile'&&w.ammo>0))||typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&w.n>0&&w.type!=='S'))need+=s.pd.length;
+  const mv={attack:7,charge:5,extend:5,press:3,standoff:5,brace:4,hunt:3}[s.mode]||3;need+=mv*burnCost(s,'F');
+  return {need,inc:income(s)*IMP,surplus:s.E-qCost(s)+income(s)*IMP-need,over:Math.max(0,s.E-qCost(s)+income(s)-s.reactor)}}
 function uniPlan(s,t,d,a,side,sepRate,torps){s.torpQuit=torps.length===1&&s.reactor0>0&&s.reactor/s.reactor0<=.6+1e-9;s._roleT=-1;const role=aiRole(s);s.role=role;let mode,want,face,prio,reserve=Math.min(6,s.reactor0/4);
   let thr=0,thrE=null;for(const e of enemiesOf(s)){const dd=hexDist(e,s);if(dd>24)continue;const r=hotPunch(s,e);if(r&&r-dd>thr-(thrE?hexDist(thrE,s):0)){thr=r;thrE=e}}
   s.hotNear=!!thrE;const bb=a-bestBattery(s,t)*D2R;
   if(role==='close'){const P=s.weapons.filter(punchW),ready=P.length&&P.every(w=>w.T.kind==='torp'?w.stages>=3:w.state==='ready');
     s.holdImp=ready&&d<=13?(s.holdImp||0)+1:0;
-    if(ready){mode='attack';const Rs=strikeRange(s);want=AIV.uniA?{range:1,radial:1.2}:{range:Math.max(1,Rs-3),radial:1.3,maxClose:12};face=d>Rs+1&&!turnIn(s,t,d)?a-side*Math.PI/3:a;prio=['torps','lances','coils','lasers'];reserve=4}   // oblique approach, nose-on at the end
+    /* a pass is a duel move: it does not dive into a group of gun ships unless it has more friends close by than they have — then it holds mid range with the fleet and takes its best shot from there */
+    {const Ne=enemiesOf(s).filter(e=>hexDist(e,t)<=10&&e.weapons.some(w=>w.alive&&w.T.kind!=='missile')).length,Nf=ships.filter(x=>!x.dead&&x.team===s.team&&hexDist(x,s)<=10).length;s.noPass=AIV.pass&&Ne>1&&Ne>=Nf}   // only at an isolated target, or with numbers
+    if(AIV.pass&&s.noPass){mode=ready?'attack':'charge';want={range:Math.max(6,strikeRange(s)+2),radial:1,orbit:1,chase:true,maxClose:10};face=ready?a:bb;prio=['torps','lances','lasers','coils'];reserve=ready?4:6}
+    else if(ready&&AIV.pass){mode='attack';want={range:1,radial:1.6,maxClose:14};face=a;prio=['torps','lances','coils','lasers'];reserve=4}   // the close pass: nose-on, as fast as it can close
+    else if(AIV.pass){const Vs=hp(s.vq,s.vr),Vt=hp(t.vq,t.vr),rel=Math.hypot(Vs.x-Vt.x,Vs.y-Vt.y)/HS,ahead=fightFrac(s)-fightFrac(t)>=.15;
+      const tG=t.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),t65=tG.length?Math.round(rangeAt(t,tG,.65)):8,lo=Math.min(...P.map(w=>w.T.kind==='torp'?w.stages:w.state==='ready'?3:0));
+      if(rel<6&&ahead&&d<=9){mode='press';want={range:Math.max(2,Math.round(rangeAt(s,s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),.8))||4),radial:1.2,chase:true,maxClose:10};face=bb}   // slow fight, and winning it: stay in
+      else if(lo>=2){mode='charge';want={range:Math.max(6,strikeRange(s)+3),radial:1.2,maxClose:12};face=bb}   // nearly reloaded: start back in
+      else{mode='extend';want={range:clamp(t65+4,14,(TCR_TL[s.d.tl||4]||18)-2),radial:1,orbit:1,maxClose:12};face=bb}   // get clear of its guns and reload
+      prio=['torps','lances','lasers','coils'];reserve=6}
+    else if(ready){mode='attack';const Rs=strikeRange(s);want=AIV.uniA?{range:1,radial:1.2}:{range:Math.max(1,Rs-3),radial:1.3,maxClose:12};face=d>Rs+1&&!turnIn(s,t,d)?a-side*Math.PI/3:a;prio=['torps','lances','coils','lasers'];reserve=4}   // oblique approach, nose-on at the end
     else{mode='charge';const gR=AIV.uniCR?Math.max(4,Math.round(rangeAt(s,s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),.8))||6):9;want={range:Math.max(AIV.uniBR?clamp(bestRange(s,t,4,12),6,12):gR,thr&&thrE===t?thr:0),radial:1,orbit:1,chase:!AIV.uniC,maxClose:AIV.uniC?6:10};face=bb;prio=['torps','lances','lasers','coils'];reserve=6}}
   else{   // artillery only when its guns actually out-reach the target's (65% range 2+ hexes longer): then hold at that range; otherwise fight where its guns hit 80%+
     const myG=s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),tG=t.weapons.filter(w=>w.alive&&w.T.kind!=='missile');
     const my65=gunRange(s),t65=tG.length?Math.round(rangeAt(t,tG,.65)):0;const Rg=AIV.uniBR?bestRange(s,t,3,(TCR_TL[s.d.tl||4]||18)-2):my65>=t65+2||AIV.uniArt?my65:Math.max(4,Math.round(rangeAt(s,myG,.8))||6);s.artillery=my65>=t65+2;
-    if(thrE){mode='standoff';want={range:Math.max(Rg,thr),radial:1,orbit:2,chase:true,maxClose:10};face=bb;
+    if(AIV.pass&&torpShip(t)){const tp65=Math.round(rangeAt(t,t.weapons.filter(punchW),.65))||8,Rref=clamp(tp65+1,8,Math.max(8,my65));   // refuse the close pass: mid range, where its torpedoes hit about half the time and these guns still hit well
+      mode='standoff';want={range:Rref,radial:1.3,orbit:2,chase:true,maxClose:12};face=bb;
+      if(d<=Rref-2&&sepRate<-2){mode='brace';want={range:Rref,radial:1.3,orbit:4,maxClose:12};face=bb}}   // it is getting in anyway: meet the pass with the full battery
+    else if(thrE){mode='standoff';want={range:Math.max(Rg,thr),radial:1,orbit:2,chase:true,maxClose:10};face=bb;
       if(AIV.brace&&hexDist(thrE,s)<=thr+4&&(sepRate<-6||hexDist(thrE,s)<=thr-2)){mode='brace';want={range:thr+3,radial:.7,orbit:7,maxClose:10};face=a}}
     else{mode='hunt';want={range:Rg,radial:1.2,orbit:1,chase:true,maxClose:12};face=bb}
     prio=['aplances','coils','lasers','rails','lances','torps']}
@@ -1882,12 +1911,16 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
       const gunFloor=AIV.rfFloor?s.weapons.reduce((a,w)=>a+(w.alive&&w.T.kind!=='missile'&&w.T.kind!=='torp'?w.T.cost||0:0),0)/2:0;   // keep half a full gun reload in hand
       const keep=AIV.reinf2?(dog?(brace?0:Math.max(gunFloor,inbound?2:idleGuns?99:Math.max(2,s.reactor0/4))):(AIV.r8&&inbound?4:12)):(brace?0:s.mode==='charge'?6:dog?4:2);
       const dres=AIV.r5&&!brace?2*drainNow(s):0;   // keep two impulses of weapon charging in hand so reloads don't stall
-      if(n>=1&&s.E-qCost(s)-genReserve(s)-dres-n*REINF_COST>=keep)queue(s,{type:'reinf',n,cost:n*REINF_COST})}}
+      if(AIV.rfFc){}else if(n>=1&&s.E-qCost(s)-genReserve(s)-dres-n*REINF_COST>=keep)queue(s,{type:'reinf',n,cost:n*REINF_COST})}
+    /* Nov 30 (David): reinforcement comes out of an energy forecast, not doctrine — only what the coming turn's weapons, generator, PD and maneuvering leave over (flag rfFc) */
+    if(AIV.rfFc&&(inbound||brace||d<=15)){const f=eForecast(s),room=Math.min(2,s.d.shield*2-s.shield-reinfAmt(s),Math.max(0,s.d.shield-reinfAmt(s))),n=Math.min(Math.floor(room),Math.floor(Math.max(f.surplus-reserve,f.over)/REINF_COST));
+      if(n>=1&&s.E-qCost(s)-genReserve(s)-n*REINF_COST>=0)queue(s,{type:'reinf',n,cost:n*REINF_COST})}}
   // damage control: reactor first, then engine, torpedoes/coilguns, other weapons, PD, thrusters
   {const noGuns=AIV.lastGasp&&!s.weapons.some(w=>w.alive&&w.T.kind!=='missile');const pr=x=>noGuns&&x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?-1:x.k==='rea'?0:x.k==='eng'?1:x.k==='w'&&(s.weapons[x.i].T.kind==='torp'||s.weapons[x.i].T.kind==='slug'||s.weapons[x.i].T.kind==='lance'||s.weapons[x.i].T.kind==='ap')?2:x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?3:x.k==='pd'?4:x.k==='sen'?4.5:x.k==='w'?6:5;
    const todo=s.damaged.filter(x=>!s.dc.some(j=>j.box===x)).sort((a,b)=>pr(a)-pr(b));for(const x of todo)if(!queue(s,{type:'dc',id:x.id,cost:0}))break}
   const gunsWaiting=s.weapons.some((w,i)=>w.alive&&w.T.kind!=='missile'&&w.state==='idle'&&!s.queue.some(x=>x.type==='start'&&x.i===i));
-  if(!gunsWaiting&&s.shield<s.d.shield&&s.E-qCost(s)>16)queue(s,{type:'repair',n:2,cost:2*REPAIR_COST});   // repair only once every gun is loaded or loading
+  if(AIV.rfFc){const f=eForecast(s);if(s.shield<s.d.shield&&Math.max(f.surplus-reserve,f.over)>=2*REPAIR_COST&&s.E-qCost(s)-genReserve(s)>=2*REPAIR_COST)queue(s,{type:'repair',n:2,cost:2*REPAIR_COST})}
+  else if(!gunsWaiting&&s.shield<s.d.shield&&s.E-qCost(s)>16)queue(s,{type:'repair',n:2,cost:2*REPAIR_COST});   // repair only once every gun is loaded or loading
   // fire
   const fire=[];
   if(!U(s)&&s.d.doctrine==='alpha'){
@@ -1912,7 +1945,9 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
   const msReady=[];
   s.weapons.forEach((w,i)=>{const key='w'+i;if(!canFireMount(s,key,t))return;const K=w.T.kind,pp=hitP(s,key,t);
     if(K==='missile'){const tDef=AIV.msHold&&t.msMode==='def'&&t.weapons.some(w=>w.alive&&w.T.kind==='missile'&&w.ammo>0);if(d<=(tDef?6:U(s)?(AIV.uniMs||24):(AIV.r5?MDOC(s):s.d.faction==='Martian')?16:24))msReady.push(key);return}
-    if(K==='torp'){if(U(s)&&!s.killing){if(AIV.uniP&&w.stages>=AIV.uniP&&w.stages<3&&pp>=.85-1e-6&&s.mode==='charge'){fire.push(key);return}if(w.stages>=3&&(pp>=(AIV.uniT||.85)-1e-6||pp>=.65-1e-6&&(sepRate>.25||(s.holdImp||0)>=6||s.mode==='brace')))fire.push(key);return}   // uni: charge in, fire at close range with a high chance (or a good one when the range is opening / it has waited)
+    if(K==='torp'){if(U(s)&&!s.killing){if(AIV.uniP&&w.stages>=AIV.uniP&&w.stages<3&&pp>=.85-1e-6&&s.mode==='charge'){fire.push(key);return}if(AIV.pass){if(s._pmT!==T){s._pm=passMin(s,t);s._pmT=T}const Rs=strikeRange(s);   /* fire at point-blank; or, if the range is not going to close, now — once it is as short as it will get */
+          if(w.stages>=3&&(pp>=(AIV.uniT||.85)-1e-6||s._pm>Rs+.5&&s._pm>=d-1&&pp>=.3||(s.mode==='brace'||s.noPass)&&pp>=.65-1e-6))fire.push(key);return}
+        if(w.stages>=3&&(pp>=(AIV.uniT||.85)-1e-6||pp>=.65-1e-6&&(sepRate>.25||(s.holdImp||0)>=6||s.mode==='brace')))fire.push(key);return}   // uni: charge in, fire at close range with a high chance (or a good one when the range is opening / it has waited)
       if((s.killing?w.stages>=1:w.stages>=3)&&pp>=(s.killing?.15:AIV.r5?.65:.4))fire.push(key);return}
     if(AIV.r5&&K==='ap'&&!s.killing&&pp<.65&&!(s.hull<s.d.hull*.35))return;   // antiproton lances (2-turn recharge): only good shots
     if(U(s)&&K==='lance'&&!s.killing&&pp<.65-1e-6)return;
