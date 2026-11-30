@@ -1290,7 +1290,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
   const segD=(m,P0,P0p=P0)=>{const ax=m.ppx.x-P0p.x,ay=m.ppx.y-P0p.y,dx=(m.px.x-P0.x)-ax,dy=(m.px.y-P0.y)-ay;const t=clamp(-(ax*dx+ay*dy)/((dx*dx+dy*dy)||1),0,1);return{d:Math.hypot(ax+dx*t,ay+dy*t)/HS,x:P0.x+ax+dx*t,y:P0.y+ay+dy*t}};
   const pdEntry=(m,P0,P0p=P0)=>{const R2=R.pdRange*HS,ax=m.ppx.x-P0p.x,ay=m.ppx.y-P0p.y,dx=(m.px.x-P0.x)-ax,dy=(m.px.y-P0.y)-ay;if(ax*ax+ay*ay<=R2*R2)return{x:P0.x+ax,y:P0.y+ay};const A=dx*dx+dy*dy,B=2*(ax*dx+ay*dy),C=ax*ax+ay*ay-R2*R2,D=B*B-4*A*C;if(A<1e-9||D<0){const c=segD(m,P0,P0p);return{x:c.x,y:c.y}}const t=clamp((-B-Math.sqrt(D))/(2*A),0,1);return{x:P0.x+ax+dx*t,y:P0.y+ay+dy*t}};   // point returned in the ship's end-of-impulse frame
   const claimed=new Set();
-  for(let pass=0;pass<2;pass++){claimed.clear();   /* Nov 25 (David): a missile that survives a PD shot can be shot at again (two shots per missile per impulse) */
+  for(let pass=0;pass<(R.pdPasses||1);pass++){claimed.clear();   /* Nov 30 (David): ONE PD shot per missile per impulse (was two since Nov 25). A missile still in range next impulse can be shot at again. R.pdPasses restores the old count for tests */
   for(const s of ships){if(s.dead)continue;
     for(const p of s.pd){if(!p.alive)continue;
       while(p.shots>0){let best=null,bk=1e9,bp=null,bep=null;
