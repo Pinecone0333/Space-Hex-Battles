@@ -764,6 +764,10 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
    SHIPS.mfreights1={...B,shape:B.shape.slice(),lines:B.lines&&B.lines.map(l=>l.slice()),dots:B.dots&&B.dots.slice(),name:'Martian Small Freighter',short:'Sm. Freighter',cls:'Small Freighter',hull:30,weight:12,big:false,freighter:true,weapons:[]};sc(SHIPS.mfreights1,.72);
    SHIPS.mfreightl1={...B,shape:B.shape.slice(),lines:B.lines&&B.lines.map(l=>l.slice()),dots:B.dots&&B.dots.slice(),name:'Martian Large Freighter',short:'Lg. Freighter',cls:'Large Freighter',hull:90,weight:36,big:true,freighter:true};sc(SHIPS.mfreightl1,1.35);
    const K=SHIPS.mskiff1;SHIPS.mcargoskiff1={...K,name:'Martian Cargo Skiff',short:'Cargo Skiff',cls:'Cargo Skiff',hangar:0,weapons:[],freighter:true,weight:30};SHIPS.mfreighter1.freighter=true}
+  /* Dec 1 (David): the Starfighter Skiff at TL4 and TL3. Same hull and four-fighter hangar; a Small Laser turret replaces the railgun turret, laser PD replaces the chain guns, and the TL4 ship has shields.
+     Stats are Claude's picks: the TL1 skiff sits at 7/8 of the Early Frigate's hull and 2/3 of its reactor, so these sit the same way against the Peregrine (65 hull, 13 shield, reactor 19). */
+  {const K=SHIPS.mskiff1;SHIPS.mskiff={...K,tl:4,name:'Martian Starfighter Skiff (TL4)',short:'Skiff IV',hull:57,shield:11,noShield:false,reactor:13,genCost:4,pdKind:undefined,weapons:[['SL','ALL'],['MR','ALL'],['MR','ALL']],weight:47};
+   SHIPS.mskiff3={...SHIPS.mskiff,tl:3,name:'Martian Starfighter Skiff (TL3)',short:'Skiff III',shield:0,noShield:true,reactor:9,weight:46.9}}
   {const d=SHIPS.ebattle1,k=1.55*1.5,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Early Battleship looks three times the size of the Early Heavy Cruiser (then +50%, David: about 233 long, 119 wide)
   {const d=SHIPS.ecarrier1l,k=.75,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=(d.lines||[]).map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=(d.dots||[]).map(sc);d.bays=1;d.sqDef='F';d.big=false}}
 /* Nov 21 (David): reactor boxes by size — small ships 10, medium (cruisers) 15, heavy cruisers 20, Dreadnought 30; each hit takes 1/n of output */
@@ -2161,7 +2165,7 @@ function fireStrip(s,t,sd){if(!t||!sd)return '';const d=hexDist(s,t);let h='';
   const ms=s.weapons.map((w,i)=>({w,i})).filter(x=>x.w.T.kind==='missile');if(ms.length)h+=missileRow(s,ms,t,sd,'#c7a6ff').replace('class="wrow"','class="wrow msl"');
   s.pd.forEach((p,i)=>{const key='pd'+i;if(p.alive&&canFireMount(s,key,t))h+=fireBtn(s,key,`PD ${p.arc==='ALL'?'360':p.arc} ${sixths(hitP(s,key,t))}`,'offensive fire, 1 dmg per hit')});
   return h?`<div class="firestrip">${h}</div>`:`<div class="row dim sm">Nothing can fire at ${t.name} right now</div>`}
-function buildHUD(){if(!ships.length){for(const id of ['side','rside'])if($(id))$(id).innerHTML='';return}for(const x of ships)if(!x.dead&&own(x)&&!isAI(x))syncFT(x);const dec=phase==='decide';let h='',rh='';
+function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(const id of ['side','rside'])if($(id))$(id).innerHTML='';return}for(const x of ships)if(!x.dead&&own(x)&&!isAI(x))syncFT(x);const dec=phase==='decide';let h='',rh='';
   const ownS=ships.filter(x=>own(x));const st=`<span class="${dec?'warn':'dim'}">${dec?'ORDERS':phase==='over'?'OVER':'RUNNING'}</span>`;
   // ---- right panel: turn, fleet, target scan, enemies, queue, log ----
   const s=P;const ct=s&&!s.dead?tgt(s):null;
@@ -2407,6 +2411,11 @@ function wireHUD(){if($('recSave'))$('recSave').onclick=saveRecord;
 
 // ---- rendering ----
 let W=0,Hh=0,ctx,canvas,stars=[];
+/* Dec 1 (David): "Simplified control" — a switch beside Mobile and Music. On: every ship you fly yourself starts with energy management, damage control and PD on automatic. Each can still be switched back per ship in battle. */
+let SIMP=false,SIMPB=0;const SIMPSEEN=new Set();try{SIMP=localStorage.getItem('shtSimple')==='1'}catch(e){}
+function simpApply(force){if(!SIMP)return;const b=MP.role==='guest'&&typeof mpBid!=='undefined'?'g'+mpBid:'b'+SIMPB;for(const x of ships){if(x.dead||x.ai||!own(x))continue;const k=b+'|'+x.name;if(SIMPSEEN.has(k)&&!force)continue;SIMPSEEN.add(k);x.aiE=true;x.aiDC=true;if(phase==='decide'&&MP.role!=='guest'&&typeof aiAssist==='function')aiAssist(x)}}
+function setSimple(on){SIMP=!!on;try{localStorage.setItem('shtSimple',SIMP?'1':'0')}catch(e){}const b=$('simpbtn');if(b){b.textContent=SIMP?'🕹 Simplified control: On':'🕹 Simplified control: Off';b.classList.toggle('aion',SIMP)}
+  if(ships.length&&phase!=='over'&&$('start').style.display==='none'){if(SIMP)simpApply(true);else for(const x of ships)if(own(x)&&!x.ai){x.aiE=false;x.aiDC=false}buildHUD()}}
 let MOB=false;try{MOB=localStorage.getItem('shtMobile')==='1'}catch(e){}   /* Nov 26 (David): mobile layout — panels become drawers, map uses the whole screen */
 const SIDE=()=>(MOB?0:350)*devicePixelRatio,RSIDE=()=>(MOB?0:280)*devicePixelRatio;
 function resize(){W=canvas.width=innerWidth*devicePixelRatio;Hh=canvas.height=innerHeight*devicePixelRatio;stars=Array.from({length:260},()=>({x:Math.random()*W,y:Math.random()*Hh,r:Math.random()*1.3*devicePixelRatio,a:rnd(.2,.8)}))}
@@ -2893,7 +2902,7 @@ const facSelectOpts=sel=>QUADS.map(q=>{const L=Object.keys(FACTIONS).sort().filt
 function eraFix(i){return false
   const tls=facTLs(fleetFaction[i]),al=ERAS[era].allow&&ERAS[era].allow[fleetFaction[i]];if(tls.length&&!tls.includes(fleetTL[i])){fleetTL[i]=al?Math.max(...al):tls.includes(4)?4:tls[0];ch=true}
   const n=fleet[i].length;fleet[i]=fleet[i].filter(x=>shipOK(x.key));if(fleet[i].length!==n)ch=true;return ch}
-const canEditSlot=i=>{const s=SLOTS[i];if(!s)return false;if(MP.role==='guest')return s.kind==='human'&&s.owner===ME;return s.kind==='ai'||s.owner===ME};
+const canEditSlot=i=>{const s=SLOTS[i];if(!s)return false;if(MP.role==='guest')return s.kind==='human'&&s.owner===ME;if(MP.role==='host')return true;return s.kind==='ai'||s.owner===ME};   // Dec 1 (David): the host can edit every fleet, the other players' too
 const canManage=()=>MP.role!=='guest';
 function lobbyChanged(){if(MP.role==='guest'){if(typeof mpSendMySlot==='function')mpSendMySlot()}else if(MP.role==='host'&&typeof mpBroadcastLobby==='function')mpBroadcastLobby()}
 /* Random Equivalent Enemy matches fleet points (Nov 22, David) */
@@ -3029,7 +3038,7 @@ function coopNext(){const C=COOPS[COOP],hs=coopPlayers(),W=C.waves(hs.length);if
    turned so each fleet's front faces the other. Two teams only; with more, teams pair up on the two sides. */
 let BATTLE_V={x:0,y:0};   // the battle's reference frame (pixel velocity): zero in a Combat Encounter, the fleets' mean velocity in a Running Gun Battle
 const TGT_R=s=>({1:9,2:12,5:21}[s.d.tl||4]||18);
-function runningPlace(){const teams=[...new Set(ships.map(s=>s.team))].sort((a,b)=>a-b);if(teams.length<2)return;const V=100,H=fAng(0),u={x:Math.cos(H),y:Math.sin(H)},n={x:-Math.sin(H),y:Math.cos(H)};
+function runningPlace(){const teams=[...new Set(ships.map(s=>s.team))].sort((a,b)=>a-b);if(teams.length<2)return;const V=100,H=fAng(3),u={x:Math.cos(H),y:Math.sin(H)},n={x:-Math.sin(H),y:Math.cos(H)};
   const rel=2*V*Math.sin(5*D2R),rng=Math.max(...ships.map(TGT_R)),gap=(rng+rel*4/IMP)*HS;   // closest-ship gap at the start
   const side=t=>teams.indexOf(t)%2===0?1:-1;   // +n side moves −5°, the −n side +5°, so they converge
   const toPix=(q,r)=>hp(q,r);
@@ -3043,7 +3052,7 @@ function runningPlace(){const teams=[...new Set(ships.map(s=>s.team))].sort((a,b
     const used=new Set();for(const s of L){let X=C.x+s._o.x,Y=C.y+s._o.y,h=pixToHex(X,Y);for(let g=0;g<20&&used.has(h.q+','+h.r);g++){X-=u.x*HS;Y-=u.y*HS;h=pixToHex(X,Y)}used.add(h.q+','+h.r);
       s.q=h.q;s.r=h.r;s.pq=h.q;s.pr=h.r;s.px=hp(s.pq,s.pr);s.ppx=null;s.f=0;s.drawAng=null;const vq=vx/(1.5*HX);s.vq=vq;s.vr=vy/(SQ3*HX)-vq/2;delete s._o}});
   for(const s of ships)s.target=nearestEnemy(s)}
-function start(){if(MP.role==='guest')return;if(COOP)coopPrep();else COOPW=0;BID++;setTimeout(()=>{reducedAnim=ships.length>6;updRanim()},0);
+function start(){SIMPB++;if(MP.role==='guest')return;if(COOP)coopPrep();else COOPW=0;BID++;setTimeout(()=>{reducedAnim=ships.length>6;updRanim()},0);
   /* Nov 21 (David): up to 8 fleets; each team starts on its own bearing around the centre (2 teams: facing each other as before); fleets on the same team stand side by side */
     const act=[];for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&fleet[i]&&fleet[i].length)act.push(i);
   const mi=mySlotIdx();MYTEAM=SLOTS[mi]?SLOTS[mi].team:0;
@@ -3181,18 +3190,21 @@ function mpSend(m){if(MP.role==='guest'){if(MP.conn&&MP.conn.open)MP.conn.send(m
 
 // ---- lobby ----
 const mpFleetOut=i=>(fleet[i]||[]).map(x=>({key:x.key,ai:!!x.ai,cmd:x.cmd,sq:x.sq}));   // Nov 27: squadron choices travel too
-function mpBroadcastLobby(){if(MP.role!=='host')return;mpSend({t:'lobby',slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,startDist:R.startDist,skFormat,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
+const mpSlotSig=i=>JSON.stringify([mpFleetOut(i),fleetFaction[i],fleetTL[i],fleetForm[i],startSpeed[i],fleetWings[i]]);
+function mpBroadcastLobby(){if(MP.role!=='host')return;MP.gs=MP.gs||{};const force=[];   /* slots of other players that the HOST has changed since that player last sent them: the player's screen takes the host's version */
+  for(let i=0;i<MAXSLOTS;i++){const S_=SLOTS[i];if(!S_||S_.kind!=='human'||S_.owner===ME)continue;const g=mpSlotSig(i);if(MP.gs[i]!=null&&MP.gs[i]!==g)force.push(i);MP.gs[i]=g}
+  mpSend({t:'lobby',force,slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,startDist:R.startDist,skFormat,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
 function mpApplyLobby(m){const mi=SLOTS.findIndex(x=>x&&x.kind==='human'&&x.owner===ME);const keep=mi>=0?{f:fleet[mi],fac:fleetFaction[mi],tl:fleetTL[mi],form:fleetForm[mi],sp:startSpeed[mi]}:null;
   SLOTS=m.slots;startMode=m.startMode;chargeMode=m.chargeMode;COOP=m.coop||'';SCEN=m.scen?{...m.scen,coop:true,ctl:'coop'}:(SCEN&&SCEN.coop?null:SCEN);const prevEra=era;era=ERAS[m.era]?m.era:'open';noFighters=!!m.noFighters;if(m.startDist)R.startDist=m.startDist;if(m.skFormat)skFormat=m.skFormat==='running'?'running':'encounter';
   if(Array.isArray(m.fw))fleetWings=m.fw.map(o=>({F:+(o&&o.F)||0,B:+(o&&o.B)||0}));for(let i=0;i<MAXSLOTS;i++){fleet[i]=(m.fleets[i]||[]).map(x=>({...x}));fleetFaction[i]=m.fac[i];fleetTL[i]=m.tl[i];fleetForm[i]=m.form[i];if(typeof formManual!=='undefined')formManual[i]=true;startSpeed[i]=m.speed[i];if(typeof formManual!=='undefined'&&i!==mi)formManual[i]=true}
-  const ni=mySlotIdx();if(keep&&ni===mi&&mpLastSlot){if(prevEra!==era){keep.tl=(fleetFaction[ni]=keep.fac,eraDefault(ni));tlManual[ni]=false;setTimeout(mpSendMySlot,0)}fleet[ni]=keep.f;fleetFaction[ni]=keep.fac;fleetTL[ni]=keep.tl;fleetForm[ni]=keep.form;startSpeed[ni]=keep.sp}   // my own slot: keep my local edits (the host echoes them back)
+  const ni=mySlotIdx();if((m.force||[]).includes(mi)){mpLastSlot=null;setTimeout(()=>{if(typeof toast==='function')toast('The host changed your fleet')},0)}else if(keep&&ni===mi&&mpLastSlot){if(prevEra!==era){keep.tl=(fleetFaction[ni]=keep.fac,eraDefault(ni));tlManual[ni]=false;setTimeout(mpSendMySlot,0)}fleet[ni]=keep.f;fleetFaction[ni]=keep.fac;fleetTL[ni]=keep.tl;fleetForm[ni]=keep.form;startSpeed[ni]=keep.sp}   // my own slot: keep my local edits (the host echoes them back)
   if(MP.pre&&SLOTS[ni]&&SLOTS[ni].owner===ME){const q=MP.pre;MP.pre=null;fleetFaction[ni]=q.fac;fleetTL[ni]=q.tl;fleet[ni]=q.fleet;fleetForm[ni]=q.form;startSpeed[ni]=q.sp;setTimeout(mpSendMySlot,0)}   // keep the faction (and ships) picked before joining
   const myT=SLOTS[ni]?SLOTS[ni].team:0;mpStatus(`<span class="good">Connected</span> as Player ${ME+1} · Team ${TLET[myT]}. Build your fleet; the host sets teams and launches.`);
   if($('start').style.display!=='none')renderBuilder()}
 function mpSendMySlot(){const i=mySlotIdx();const m={t:'myslot',fleet:mpFleetOut(i),fac:fleetFaction[i],tl:fleetTL[i],form:fleetForm[i],speed:startSpeed[i],fw:fleetWings[i]};const j=JSON.stringify(m);if(j===mpLastSlot)return;mpLastSlot=j;mpSend(m)}
 function mpApplySlot(pid,m){const i=SLOTS.findIndex(x=>x&&x.kind==='human'&&x.owner===pid);if(i<0)return;
   fleet[i]=(m.fleet||[]).slice(0,MAXSHIPS).filter(x=>SHIPS[x.key]).map(x=>({key:x.key,ai:!!x.ai,cmd:Number.isInteger(x.cmd)?x.cmd:undefined,sq:Array.isArray(x.sq)?x.sq.filter(v=>v==='F'||v==='B').slice(0,8):undefined}));if(FACTIONS[m.fac])fleetFaction[i]=m.fac;if(m.fw)fleetWings[i]={F:Math.max(0,Math.min(8,+m.fw.F||0)),B:Math.max(0,Math.min(8,+m.fw.B||0))};fleetTL[i]=m.tl;fleetForm[i]=m.form;startSpeed[i]=m.speed;
-  if($('start').style.display!=='none')renderBuilder();mpBroadcastLobby()}
+  MP.gs=MP.gs||{};MP.gs[i]=mpSlotSig(i);if($('start').style.display!=='none')renderBuilder();mpBroadcastLobby()}
 
 // ---- host → guest snapshots (each guest gets its own view) ----
 const teamOfPid=pid=>{const sh=ships.find(x=>x.owner===pid);if(sh)return sh.team;const s=SLOTS.find(x=>x&&x.kind==='human'&&x.owner===pid);return s?s.team:-1};
@@ -3374,7 +3386,9 @@ function setMobile(on){MOB=!!on;try{localStorage.setItem('shtMobile',MOB?'1':'0'
 {/* the toggle next to the music button on the selection screens */
   const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}
     const b=document.createElement('button');b.id='mobbtn';b.className='btn';b.style.cssText='font-size:13px;padding:5px 9px';b.title='Phone-friendly layout: side panels become pull-out drawers, bigger buttons, drag to pan and pinch to zoom the map';
-    b.addEventListener('click',e=>{e.stopPropagation();setMobile(!MOB)});box.insertBefore(b,box.firstChild);setMobile(MOB)};add();
+    b.addEventListener('click',e=>{e.stopPropagation();setMobile(!MOB)});box.insertBefore(b,box.firstChild);setMobile(MOB);
+    const sb=document.createElement('button');sb.id='simpbtn';sb.className='btn';sb.style.cssText='font-size:13px;padding:5px 9px';sb.title='Simplified control: energy management, damage control and point defense run on automatic for the ships you fly. You still maneuver, pick targets and fire. Each can be switched back per ship during a battle.';
+    sb.addEventListener('click',e=>{e.stopPropagation();setSimple(!SIMP)});box.insertBefore(sb,box.firstChild);setSimple(SIMP)};add();
   /* in battle: drawer tabs (mobile) and a switch in the help bar (desktop) */
   const tabs=document.createElement('div');tabs.id='mobtabs';
   tabs.innerHTML='<button class="btn" data-mt="l">☰ My ship</button><button class="btn" data-mt="x" id="mobhelp2" title="Back to the desktop layout">🖥</button><button class="btn" data-mt="r">Target ☰</button>';
