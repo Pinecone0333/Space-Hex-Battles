@@ -3806,8 +3806,8 @@ const wingFlying=w=>wingAlive(w)&&w.state==='fly';
 const wHex=w=>{const h=pixToHex(w.px.x,w.px.y);return{q:h.q,r:h.r,px:w.px}};
 const tvOf=t=>t.n!=null?{x:t.vx,y:t.vy}:tgtVel(t);
 /* predicted impulses until a small-missile salvo launched now from p (launcher velocity v) reaches t, assuming t keeps its velocity; Infinity if not within its 4-impulse burn */
-function smsETA(p,v,t,car){const tv=tvOf(t);let tp={...t.px};const a=Math.atan2(tp.y-p.y,tp.x-p.x);let x=p.x,y=p.y,vx=v.x+Math.cos(a)*HS,vy=v.y+Math.sin(a)*HS;const A=R.msAcc*accTL(car)*HS/IMP;
-  for(let i=1;i<=SMS_WIN;i++){const lx=tp.x-x,ly=tp.y-y,ld=Math.hypot(lx,ly)||1,h=Math.atan2(tv.y+ly/ld*R.msClose*HS-vy,tv.x+lx/ld*R.msClose*HS-vx);vx+=Math.cos(h)*A;vy+=Math.sin(h)*A;
+function smsETA(p,v,t,car,win=SMS_WIN){const tv=tvOf(t);let tp={...t.px};const a=Math.atan2(tp.y-p.y,tp.x-p.x);let x=p.x,y=p.y,vx=v.x+Math.cos(a)*HS,vy=v.y+Math.sin(a)*HS;const A=R.msAcc*accTL(car)*HS/IMP;
+  for(let i=1;i<=win;i++){const lx=tp.x-x,ly=tp.y-y,ld=Math.hypot(lx,ly)||1,h=Math.atan2(tv.y+ly/ld*R.msClose*HS-vy,tv.x+lx/ld*R.msClose*HS-vx);vx+=Math.cos(h)*A;vy+=Math.sin(h)*A;
     const nx=x+vx/IMP,ny=y+vy/IMP,np={x:tp.x+tv.x/IMP,y:tp.y+tv.y/IMP},a0x=x-tp.x,a0y=y-tp.y,ddx=(nx-np.x)-a0x,ddy=(ny-np.y)-a0y,u=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);
     if(Math.hypot(a0x+ddx*u,a0y+ddy*u)<=HX)return i;x=nx;y=ny;tp=np}return Infinity}
 const wDist=(a,b)=>Math.hypot(a.px.x-b.px.x,a.px.y-b.px.y)/HS;
@@ -3964,7 +3964,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     else if(w.order==='return'&&!w.car.dead&&wDist(w,w.car)<=1){w.state='rearm';w.ready=T+WREARM;w.ppx=null;log(`${wgLabel(w)} landed — rearming (ready ${turnOf(T+WREARM)}·${impOf(T+WREARM)})`,'dim')}}
   /* Nov 28 (David): small missiles move like normal missiles (launch kick of 1 hex/turn, homing, same acceleration — ¾ at TL1–2 — burning for 4 impulses only).
      Craft fire only when a salvo is predicted to hit within that turn (target holding its current velocity). Ship PD can shoot them (low priority, -10%). */
-  const ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car),smsWin=w=>SMS_WIN;   // Nov 28 (David): craft small missiles burn for only 4 impulses (half a turn), so craft fire only when the salvo should land within that
+  const smsWin=w=>w.type==='B'?IMP:SMS_WIN,ETA=(w,t)=>smsETA(w.px,{x:w.vx,y:w.vy},t,w.car,smsWin(w));   /* Nov 30 (David): bomber small missiles burn a full turn (8 impulses); fighters' stay at 4 */   // Nov 28 (David): craft small missiles burn for only 4 impulses (half a turn), so craft fire only when the salvo should land within that
   for(const w of wings){if(!wingFlying(w)||w.ms<=0||w.passed===false)continue;let t=w.cur,e=(!t||tgtDead(t)||t.team===w.team)?Infinity:ETA(w,t);
     if(!(e<=smsWin(w))&&w.order!=='return'&&w.order!=='disable'){let b=null,be=smsWin(w)+.01;
       if(w.type==='B'||w.order==='attack')for(const s_ of ships){if(s_.dead||s_.team===w.team)continue;const ee=ETA(w,s_);if(ee<be){be=ee;b=s_}}
@@ -3977,7 +3977,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     const shots=w.n*per;if(!shots)continue;
     const col=w.car.d.torp||'#ffe9a8';const nv=Math.min(shots,24),J=[];for(let i=0;i<nv;i++)J.push([rnd(-1,1),rnd(-1,1),rnd(.6,1.2)]);
     const a=Math.atan2(t.px.y-w.px.y,t.px.x-w.px.x);
-    wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e,fresh:true});
+    wStrikes.push({w,car:w.car,team:w.team,lbl:wgLabel(w),tgt:t,isW,shots,px:{...w.px},ppx:{...w.px},p0:{...w.px},vx:w.vx+Math.cos(a)*HS,vy:w.vy+Math.sin(a)*HS,age:0,born:T,col,J,eta:e,fresh:true,win:smsWin(w)});
     w.ms=Math.max(0,w.ms-per);w.passed=false;if(!isW){w.peel=true;w.brk=t;const lx=t.px.x-w.px.x,ly=t.px.y-w.px.y,ld=Math.hypot(lx,ly)||1,sd=w.side||(w.side=w.id%2?1:-1);w.aimOff={x:-ly/ld*sd*WPEEL*HS,y:lx/ld*sd*WPEEL*HS}}   // peel off wide after a release
     if(!isW&&w.ms<=0){w.fired=true;if(w.type==='B')setWingOrder(w,w.free?'escort':'return',w.free?w.car:null)}
     FXD=base;sfxAt('missile',.35);FXD=0;if(fr(w.car)||(isW?fr(t.car):fr(t)))log(`${wgLabel(w)} → ${isW?wgLabel(t):t.name}: ${shots} small missiles away (${(e/IMP).toFixed(1)} turns out)`,'dim')}
@@ -3989,7 +3989,7 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
     k.vx+=Math.cos(h)*A;k.vy+=Math.sin(h)*A;k.ppx={...k.px};k.px={x:k.px.x+k.vx/IMP,y:k.px.y+k.vy/IMP};k.age++;
     const tpp=t.ppx||tp,a0x=k.ppx.x-tpp.x,a0y=k.ppx.y-tpp.y,ddx=(k.px.x-tp.x)-a0x,ddy=(k.px.y-tp.y)-a0y,u=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);
     if(Math.hypot(a0x+ddx*u,a0y+ddy*u)<=HX){k.hit=true;k.px={x:tp.x,y:tp.y}}   // resolved in the missile phase, after ship PD has had its shot (smsDefense)
-    else if(k.age>=SMS_WIN){k.done=true;k.gone=true;if(fr(k.car))log(`${k.lbl}: small missiles burned out`,'dim')}}
+    else if(k.age>=(k.win||SMS_WIN)){k.done=true;k.gone=true;if(fr(k.car))log(`${k.lbl}: small missiles burned out`,'dim')}}
   /* Nov 27 (David): craft PD only when it makes sense — dogfighting: enemy craft within WDOG hexes (its own target first); a group ordered to DISABLE a ship
      closes in and turns its PD on that ship with systems targeting. Otherwise PD is saved (no PD at ships while attacking / escorting). */
   /* Nov 29 (David): dogfights were too fast to follow. Now every group's PD fire is worked out first (both sides shoot at once, with the numbers they had at the start
