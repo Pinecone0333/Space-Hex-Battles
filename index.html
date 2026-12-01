@@ -631,7 +631,7 @@ function inArc(s,arc,t){if(s.q===t.q&&s.r===t.r)return true;const [c,hw]=ARCS[ar
 const vlen=(q,r)=>hexDist({q:0,r:0},{q:Math.round(q),r:Math.round(r)});
 
 // ---- state ----
-let AIV={pass:1,rfFc:1,pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1};   // AI variants (for testing)
+let AIV={pass:1,rfFc:1,sns:1,pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1};   // AI variants (for testing)
 let FXD=0,msHold=0,dcEvt=[],dcHide='',REC=null;
 let P=null,ships=[],missiles=[],fx=[],T=0,phase='select',logLines=[],over=false,pauseReq=false,animT=0,ANIM=170,resolveT=0,pending=[];
 const cam={x:0,y:0,s:.6},pan={x:0,y:0};let zoomMul=1;const mouse={x:null,y:null,pan:false};let showArcs=false,arcSel=null,arcHover=null;   /* arcSel: null | 'w3' | 'pd1' — one mount's arc (Nov 22, David) */
@@ -1863,10 +1863,15 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
   /* Nov 27 (David's record: TL3 Dogahr fleet charged a TL1 Martian/Earthling fleet and traded ship for ship): (1) outrange — when this ship's targeting computer
      out-reaches every gun-armed enemy near it by 4+ hexes, hold the range just outside the enemy's computer (enemy range + 3, at most own range − 2) and back off if they close;
      (2) brake — never close faster than the ship can stop by reverse thrust (reverse burns every other impulse ≈ 4 hexes/turn per turn) before reaching the range it wants. */
-  if(AIV.outrange&&!s.killing&&s.mode!=='brace'&&s.mode!=='flee'&&s.mode!=='run'&&!(s.order&&s.order.k!=='free')){const myR=TCR_TL[s.d.tl||4]||18;
+  if(AIV.outrange&&(!s.killing||AIV.sns)&&(AIV.sns||s.mode!=='brace')&&s.mode!=='flee'&&s.mode!=='run'&&!(s.order&&s.order.k!=='free')){const myR=TCR_TL[s.d.tl||4]||18;
     const foes=enemiesOf(s).filter(e=>hexDist(e,s)<=myR+8&&e.weapons.some(w=>w.alive&&w.T.kind!=='missile'));
     s.kite=false;if(foes.length){const eR=Math.max(...foes.map(e=>TCR_TL[e.d.tl||4]||18));if(myR-eR>=4){const keep=Math.min(myR-2,eR+3);if(want.range<keep){want={...want,range:keep,radial:Math.max(want.radial||1,1.2),maxClose:Math.min(want.maxClose||6,8),chase:true};s.mode='outrange'}
-      const nd=Math.min(...foes.map(e=>hexDist(e,s)));if(nd<keep+4){s.kite=true;face=a-side*Math.PI*5/6}}}}   // being closed on: kite — turn ~110° off the enemy (side guns still bear) and burn away; forward burns open the range far faster than reverse thrust
+      const nd=Math.min(...foes.map(e=>hexDist(e,s)));
+      /* Dec 1 (David): use the computer. Between the enemy's reach and its own (only this ship can aim) it turns in and fires whenever its guns are ready or about to be,
+         and runs to hold the range open while they reload — it used to run with its back turned through the whole band. */
+      if(AIV.sns){const G=s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'),soon=G.some(w=>w.state==='ready'||wETA(s,w)<=(AIV.snsLead??2));s.mode='outrange';want={...want,range:keep,radial:Math.max(want.radial||1,1.2),chase:true};
+        if(nd<keep+4){if(soon&&nd>eR-(AIV.snsIn??3)){s.kite=false;face=a}else{s.kite=true;face=a-side*(AIV.kiteA??110)*Math.PI/180}}}
+      else if(nd<keep+4){s.kite=true;face=a-side*Math.PI*5/6}}}}   // being closed on: kite — turn ~110° off the enemy (side guns still bear) and burn away; forward burns open the range far faster than reverse thrust
   const u={x:Math.cos(a),y:Math.sin(a)},p={x:-u.y*side,y:u.x*side};const mc=want.maxClose||6;let radial=clamp((d-want.range)*want.radial,-mc,mc),orb=want.orbit||0;
   if(AIV.brake&&radial>0&&!s.killing&&s.mode!=='attack'&&s.mode!=='brawl'&&s.mode!=='dive'&&s.mode!=='strike'&&s.mode!=='run')radial=Math.min(radial,Math.sqrt(2*4*Math.max(0,d-want.range)));
   // only partly match the target's velocity, so two AIs chasing each other don't escalate speed without limit
@@ -4267,7 +4272,9 @@ function openAI(){if(SCEN||typeof skFormat!=='undefined'&&skFormat==='running')r
     if(role==='close'){const side=(typeof OPEN_SIDE!=='undefined'&&OPEN_SIDE==='slot'?(L.slot%2?1:-1):-1);o={hd:side*2,vd:0,v:4}}   /* Nov 29 audit: every fleet turns the same way (its own left). Alternating by slot made two-fleet battles lopsided: the fleets start as rotated copies of each other, so one side's oblique put its target just inside its bow arc and the other's just outside — mirror matches went 19–1 */   // oblique approach: nose 60° off, coming straight in
     else{const tG=t.weapons.filter(w=>w.alive&&w.T.kind!=='missile'),my65=gunRange(L),t65=tG.length?Math.round(rangeAt(t,tG,.65)):0,art=my65>=t65+2;
       const r80=Math.max(4,Math.round(rangeAt(L,L.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),.8))||6),want=art?my65:Math.max(r80,hotPunch(L,t));
-      const gap=d-want;o={hd:0,vd:0,v:gap>=12?4:gap>=6?2:0}}   // want distance → open slow (0 holds range longest; reverse from there)
+      /* Dec 1 (David): a fleet whose targeting computers out-reach every enemy's by 4+ hexes opens to fight from just outside the enemy's computer — it does not start by driving in */
+      const myR=Math.min(...fl.map(x=>TCR_TL[x.d.tl||4]||18)),eR=Math.max(...ships.filter(x=>!x.dead&&x.team!==L.team).map(x=>TCR_TL[x.d.tl||4]||18)),far=myR-eR>=4&&AIV.outrange;
+      const gap=d-(far?Math.min(myR-2,eR+3):want);o={hd:0,vd:0,v:gap>=12?4:gap>=6?2:0}}   // want distance → open slow (0 holds range longest; reverse from there)
     for(const x of fl)x._openPend=o}}   // Nov 27 night (David): chosen separately — kept hidden and applied when the first orders go in
 function openCommit(){if(SCEN||T!==0||typeof skFormat!=='undefined'&&skFormat==='running')return;for(const x of ships){if(x._openPend&&!x.dead){const o=x._openPend;openSet(x,o.hd,o.vd,o.v)}x._openPend=null}}
 function openPanel(){if(!openActive()||!P||P.dead||!own(P)||isAI(P))return '';const o=openGet(P),deg=k=>(k>0?'+':'')+k*30+'°';
