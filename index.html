@@ -322,6 +322,12 @@ const SHIPS={
     shape:[[-28,-20],[0,-20],[2,-16],[4,-12],[6,-8],[6,-6],[28,-6],[28,6],[6,6],[6,8],[4,12],[2,16],[0,20],[-28,20],[-28,8],[-14,8],[-14,-8],[-28,-8]],
     lines:[[6,-6,6,6]],dots:[[20,0],[20,-8],[20,8]],
     weapons:[['HL','FX'],['HL','FX'],['ML','LS'],['ML','RS'],['HC','S'],['HC','S'],...rep(6,['MS','ALL'])],pd:['FX','FX','ALL']},
+  /* Dec 2 (David): Dogahr Artillery Cruiser — the Light Cruiser's hull with a much longer, somewhat wider snout. Same build as the CL (hull, shields, reactor, PD)
+     but no coilguns, no FX lasers and no missiles: two side lasers and two Superheavy Energy Torpedoes down the snout. */
+  dogart:{faction:'Dogahr',cls:'Artillery Cruiser',ptsCls:'Light Cruiser',weight:79,name:'Dogahr Artillery Cruiser',short:'Dogahr Artillery',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:90,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',
+    shape:[[-36,-20],[-8,-20],[-6,-16],[-4,-12],[-2,-8],[36,-8],[36,8],[-2,8],[-4,12],[-6,16],[-8,20],[-36,20],[-36,8],[-22,8],[-22,-8],[-36,-8]],
+    lines:[[-2,-8,-2,8]],dots:[[28,-4],[28,4],[8,0]],
+    weapons:[['ML','LS'],['ML','RS'],['XT','S'],['XT','S']],pd:['FX','FX','ALL']},
   destroyer:{faction:'Dogahr',cls:'Destroyer',weight:60,name:'Dogahr Destroyer',short:'Destroyer',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:64,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'hunt',
     shape:[[-26,-16.5],[-2,-16.5],[0,-12.5],[2,-8.5],[2,-4.5],[26,-4.5],[26,4.5],[2,4.5],[2,8.5],[0,12.5],[-2,16.5],[-26,16.5],[-26,4.5],[-14,4.5],[-14,-4.5],[-26,-4.5]],
     lines:[[2,-4.5,2,4.5]],dots:[[14,0],[14,-6.5],[14,6.5]],
@@ -653,14 +659,14 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
 {const set=(k,r)=>{SHIPS[k].reactor=r;if(SHIPS[k+'3'])SHIPS[k+'3'].reactor=r-(SHIPS[k].genCost||0)};
  for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,36);
- for(const k of ['lcruiser','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
+ for(const k of ['lcruiser','dogart','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
  set('baangraid',28);set('chemdbl',72)}   // Dec 1 (David): medium cruisers 36 (was 32), light cruisers 32 (was 30); the Raider keeps its -4, the Double is still two Artillery Cruisers
 /* Nov 26 (David): cruisers closer to heavy cruisers in durability. Medium cruisers 20 shields / 135 hull, light cruisers 20 / 120 (heavies 25 / 150).
    Sleek hulls (Hunibler, Hunifer, Si'gian, Billyon) keep 90% of their class hull; Blokai keep 1.5x shields; the Chemantar Double = two Artillery Cruisers. TL3/TL2 copies follow (no shields). */
 {const dur=(k,h,sh)=>{for(const v of [k,k+'3',k+'2'])if(SHIPS[v]){SHIPS[v].hull=h;if(!SHIPS[v].noShield)SHIPS[v].shield=sh}};
  for(const k of ['albatross','chemart','chemcru'])dur(k,135,20);
  for(const k of ['hunold','hunifer'])dur(k,Math.round(135*.9),20);
- for(const k of ['lcruiser','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
+ for(const k of ['lcruiser','dogart','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
  for(const k of ['sigcl','billcl'])dur(k,Math.round(120*.9),20);
  dur('blokaicl',120,30);dur('chemdbl',270,40)}
 /* Nov 26 (David: 'two destroyers should beat a light cruiser most of the time'): small-ship ladder raised.
