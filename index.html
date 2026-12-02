@@ -272,11 +272,12 @@ const WT={
   MS:{name:'Missile Launcher',ab:'MS',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:4},
   SPM:{name:'Splitter Missile Launcher',ab:'MS(sp)',grp:'missiles',kind:'missile',dmg:2,split:4,splitAt:10,cost:0,mag:4},   // Nov 23 (David): splits into 4 small missiles (2 dmg each) within 10 hexes of the target
   MR:{name:'Missile Rack',ab:'MR',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:2,noReload:true},   /* Nov 22 (David): 2 missiles, fired like a launcher, never reloaded */
-  ST:{name:'Small Energy Torpedo',ab:'ET(s)',grp:'torps',kind:'torp',acc:'torp',perTurn:3},
-  MT:{name:'Medium Energy Torpedo',ab:'ET(m)',grp:'torps',kind:'torp',acc:'torp',perTurn:4},
-  HT:{name:'Heavy Energy Torpedo',ab:'ET(h)',grp:'torps',kind:'torp',acc:'torp',perTurn:5},
-  XT:{name:'Superheavy Energy Torpedo',ab:'ET(sh)',grp:'torps',kind:'torp',acc:'torp',perTurn:6},
-  TT:{name:'Titan Energy Torpedo',ab:'ET(t)',grp:'torps',kind:'torp',acc:'torp',perTurn:7},   // Nov 24 (David): one more step — 7 per turn, full 42 (for the Chemantar Attack Cruiser)   // Nov 23 (David): next step up — 6 per turn, full 36
+  ST:{name:'Small Energy Torpedo',ab:'ET(s)',grp:'torps',kind:'torp',acc:'torp',perTurn:3,dmgMul:1.2},
+  MT:{name:'Medium Energy Torpedo',ab:'ET(m)',grp:'torps',kind:'torp',acc:'torp',perTurn:4,dmgMul:1.2},
+  HT:{name:'Heavy Energy Torpedo',ab:'ET(h)',grp:'torps',kind:'torp',acc:'torp',perTurn:5,dmgMul:1.2},
+  XT:{name:'Superheavy Energy Torpedo',ab:'ET(sh)',grp:'torps',kind:'torp',acc:'torp',perTurn:6,dmgMul:1.2},
+  TT:{name:'Titan Energy Torpedo',ab:'ET(t)',grp:'torps',kind:'torp',acc:'torp',perTurn:7,dmgMul:1.2},   // Nov 24 (David): one more step — 7 per turn, full 42 (for the Chemantar Attack Cruiser)   // Nov 23 (David): next step up — 6 per turn, full 36
+  // Dec 1 (David): energy torpedoes do 20% more damage for the same energy — full heavy 36 (was 30), small 22, medium 29, superheavy 43, Titan 50
   // Plasma Lance (Nov 17, David): loads like lasers (ready one turn after paying), holds free, torpedo accuracy; damage falls off with range (index = hexes, 13+ uses the last entry)
   SPL:{name:'Small Plasma Lance',ab:'PL(s)',grp:'lances',kind:'lance',acc:'torp',cost:9,dmgR:[36,36,31,31,24,24,17,17,12,12,7,7,7,3]},
   MPL:{name:'Medium Plasma Lance',ab:'PL(m)',grp:'lances',kind:'lance',acc:'torp',cost:12,dmgR:[48,48,40,40,32,32,24,24,16,16,8,8,8,3]},
@@ -651,9 +652,9 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
 /* Nov 25 (David): more power for cruisers — medium cruisers 32, regular light cruisers 30 (final values). TL3 versions = TL4 minus the generator; TL2/TL1 follow through the ladder below.
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
 {const set=(k,r)=>{SHIPS[k].reactor=r;if(SHIPS[k+'3'])SHIPS[k+'3'].reactor=r-(SHIPS[k].genCost||0)};
- for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,32);
- for(const k of ['lcruiser','earthcl','chematk','golthanart','sigcl','billcl'])set(k,30);
- set('baangraid',26);set('chemdbl',64)}
+ for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,36);
+ for(const k of ['lcruiser','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
+ set('baangraid',28);set('chemdbl',72)}   // Dec 1 (David): medium cruisers 36 (was 32), light cruisers 32 (was 30); the Raider keeps its -4, the Double is still two Artillery Cruisers
 /* Nov 26 (David): cruisers closer to heavy cruisers in durability. Medium cruisers 20 shields / 135 hull, light cruisers 20 / 120 (heavies 25 / 150).
    Sleek hulls (Hunibler, Hunifer, Si'gian, Billyon) keep 90% of their class hull; Blokai keep 1.5x shields; the Chemantar Double = two Artillery Cruisers. TL3/TL2 copies follow (no shields). */
 {const dur=(k,h,sh)=>{for(const v of [k,k+'3',k+'2'])if(SHIPS[v]){SHIPS[v].hull=h;if(!SHIPS[v].noShield)SHIPS[v].shield=sh}};
@@ -2663,7 +2664,7 @@ function shipTipHTML(k){const d=SHIPS[k],fc=FACTIONS[d.faction].color,g={};
   for(const [wk,arc] of d.weapons){const w=WT[wk];if(w.kind==='missile')continue;(g[wk]=g[wk]||[]).push(arcName(arc))}
   const tl2=d.tl===2||d.tl===1;
   const wl=Object.entries(g).map(([wk,arcs])=>{const w=WT[wk];const cnt={};arcs.forEach(a=>cnt[a]=(cnt[a]||0)+1);
-    const dmg=w.kind==='torp'?`${2*w.perTurn*3*(w.dmgMul||1)|0} full`:w.kind==='lance'?`${w.dmgR?w.dmgR[0]:w.dmg} close`:`${w.dmg}`;
+    const dmg=w.kind==='torp'?`${Math.round(2*w.perTurn*3*(w.dmgMul||1))} full`:w.kind==='lance'?`${w.dmgR?w.dmgR[0]:w.dmg} close`:`${w.dmg}`;
     const cost=w.kind==='torp'?`${w.perTurn}/turn ×3`:w.kind==='ap'?`${w.cost} over 2 turns`:w.kind==='missile'?'free':`${w.cost}`;
     return `<tr><td><b>${arcs.length}× ${w.ab}</b></td><td class="dim">${w.name}</td><td>${Object.entries(cnt).map(([a,n])=>(n>1?n+' ':'')+a).join(' · ')}</td><td class="num">${dmg} dmg</td><td class="num dim">${cost} E</td></tr>`}).join('');
   const ms=d.weapons.filter(([wk])=>WT[wk].kind==='missile').length;const pdc={};d.pd.forEach(a=>pdc[arcName(a)]=(pdc[arcName(a)]||0)+1);
