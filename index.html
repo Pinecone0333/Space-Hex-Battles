@@ -3150,7 +3150,7 @@ let _wmSig='';function refreshWingmen(){if(phase!=='decide'||!P||P.dead||isAI(P)
 {const _bh=buildHUD;buildHUD=function(){try{refreshWingmen()}catch(e){}return _bh.apply(this,arguments)}}
 
 /* Nov 27 (David): cinematic mode — only the sprites and the shooting on the map */
-let CINE=false;function toggleCine(){CINE=!CINE;document.body.classList.toggle('cine',CINE);const b=$('cinebtn');if(b){b.textContent=CINE?'🎬 Cinematic: on':'🎬 Cinematic';b.classList.toggle('aion',CINE)}}
+let CINE=false;function toggleCine(){CINE=!CINE;document.body.classList.toggle('cine',CINE);const b=$('cinebtn');if(b){b.textContent=CINE?'🎬 Cinematic: on':'🎬 Cinematic';b.classList.toggle('aion',CINE)}const m=$('mobcine');if(m)m.classList.toggle('aion',CINE)}
 {const b=document.getElementById('cinebtn');if(b)b.onclick=e=>{e.stopPropagation();toggleCine();b.blur()}}
 
 // =====================================================================
@@ -3445,8 +3445,10 @@ function setMobile(on){MOB=!!on;try{localStorage.setItem('shtMobile',MOB?'1':'0'
 /* ---- Nov 26 (David): mobile status cards (own ship upper left, target upper right), cycle-targets button, notifications that fit a phone ---- */
 {const tabs=document.getElementById('mobtabs');
   tabs.innerHTML=`<div class="mcol"><div class="mrow"><button class="btn" data-mt="l">☰ My ship</button><button class="btn" data-mt="cyc" title="Cycle targets (T)">⟳ Target</button></div><div class="mcard" id="mcardL"></div></div>
-  <div class="mcol mr"><div class="mrow"><button class="btn" data-mt="x" id="mobhelp2" title="Back to the desktop layout">🖥</button><button class="btn" data-mt="r">Target ☰</button></div><div class="mcard" id="mcardR"></div></div>`;
+  <div class="mcol mr"><div class="mrow"><button class="btn" data-mt="cine" id="mobcine" title="Cinematic mode: only the ships and the shooting on the map">🎬</button><button class="btn" data-mt="x" id="mobhelp2" title="Back to the desktop layout">🖥</button><button class="btn" data-mt="r">Target ☰</button></div><div class="mcard" id="mcardR"></div></div>`;
   tabs.addEventListener('click',e=>{const b=e.target.closest('[data-mt="cyc"]');if(!b)return;e.stopPropagation();if(typeof cycleTarget==='function')cycleTarget()},true);
+  /* Dec 3 (David): cinematic mode one tap away on a phone — a 🎬 button in the top row (the desktop button sits in the help bar, which phones don't show) */
+  tabs.addEventListener('click',e=>{const b=e.target.closest('[data-mt="cine"]');if(!b)return;e.stopPropagation();if(typeof toggleCine==='function')toggleCine()},true);
   const note=document.createElement('div');note.id='mobnote';document.body.appendChild(note);
   /* weapons reloaded: green strip, counts per ship and weapon (e.g. "Condor: LC(m) ×3, CG(m)") */
   const rn=document.createElement('div');rn.id='mobready';document.body.appendChild(rn);rn.addEventListener('click',()=>rn.classList.remove('on'));
@@ -4320,7 +4322,8 @@ function openApply(s,o){if(!o||T!==0||SCEN)return;openSet(s,+o.hd||0,+o.vd||0,+o
    skirmish setup — and compare them side by side. Reads SHIPS / WT directly, so every number is the live one. Nothing here touches the skirmish screen.
    Lore: give a ship a `lore:'…'` field (or add it to SHIP_LORE below, keyed by ship key) and it shows up on its page. */
 const SHIP_LORE={};
-let DBSEL=['condor','dogahr'];
+let DBSEL=['condor','dogahr'],DBTWO=false;   // Dec 3 (David): one ship by default; 'Compare two' puts a second beside it (remembered)
+try{DBTWO=localStorage.getItem('shtDBtwo')==='1'}catch(e){}
 try{const j=JSON.parse(localStorage.getItem('shtDB')||'null');if(Array.isArray(j)&&j.length===2&&j.every(k=>SHIPS[k]))DBSEL=j}catch(e){}
 
 const dbOne=w=>w.kind==='torp'?Math.round(w.perTurn*6*(w.dmgMul||1)):w.kind==='lance'?(w.dmgR?w.dmgR[0]:w.dmg||0):(w.dmg||0);   // one shot, full charge / point-blank
@@ -4381,6 +4384,8 @@ function openShipDB(){let el=$('shipdb');if(el)el.remove();el=document.createEle
 #shipdb .db-ship{display:flex;gap:8px;align-items:center;text-align:left;background:#0e1823;border:1px solid #223244;border-left:4px solid var(--fc);border-radius:8px;padding:6px 8px;color:inherit;font:inherit;cursor:pointer;min-width:0}
 #shipdb .db-ship:hover,#shipdb .db-ship.on{background:#13212f;border-color:var(--fc)}
 #shipdb .db-tlh{grid-column:1/-1;margin:8px 0 0;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0c2;border-bottom:1px solid var(--line);padding-bottom:3px}
+#shipdb .db-mode{display:flex;gap:6px;justify-content:center;margin:8px 0 0}#shipdb .db-mode .btn{flex:0 1 160px;margin:0;padding:6px 8px;font-size:13px}
+#shipdb .db-slots.one,#shipdb .db-two.one{grid-template-columns:1fr}#shipdb .db-t.one td:first-child{width:55%}
 #shipdb .db-note{font-size:11px;color:#7f93a8;margin-top:10px;line-height:1.45}
 @media(max-width:560px){#shipdb .db-two{grid-template-columns:1fr}#shipdb .db-ships{grid-template-columns:1fr}#shipdb .fp-g{grid-template-columns:1fr}}
 `;document.head.appendChild(st)}
@@ -4388,23 +4393,24 @@ function openShipDB(){let el=$('shipdb');if(el)el.remove();el=document.createEle
   const head=(t,sub,back)=>`<div class="fp-h">${back?`<button class="btn" data-dbback="${back}" style="margin:0">◂</button>`:''}<b style="font-size:18px">${t}</b> <span class="dim">${sub}</span><button class="btn" data-dbclose style="margin-left:auto" title="Back to the game-mode screen">◂ Game modes</button></div>`;
   const draw=()=>{let h='';
     if(view==='fac'){const seen=new Set();
-      h=head('Choose a faction',`for the ${side?'right':'left'} side — step 1 of 2`,'cmp')+`<div class="fp-g">`+dbFactions().map(f=>{const F=FACTIONS[f],L=dbShips(f).map(k=>SHIPS[k]);if(!L.length)return '';
+      h=head('Choose a faction',DBTWO?`for the ${side?'right':'left'} side — step 1 of 2`:'step 1 of 2','cmp')+`<div class="fp-g">`+dbFactions().map(f=>{const F=FACTIONS[f],L=dbShips(f).map(k=>SHIPS[k]);if(!L.length)return '';
         const q=typeof facQuad==='function'?facQuad(f):'',qh=q&&!seen.has(q)?(seen.add(q),`<div class="quadh">${typeof quadLabel==='function'?quadLabel(q):q}</div>`):'';
         const tls=[...new Set(L.map(d=>d.tl||4))].sort((a,b)=>b-a);
         return qh+`<button class="faccard ${SHIPS[DBSEL[side]].faction===f?'on':''}" data-dbfac="${f}" style="--fc:${F.color}"><div class="fc-s">${shipSVG(typeof facFlag==='function'?facFlag(L):L[0],110,120,F.color)}</div><div class="fc-t"><b style="color:${F.color}">${F.full||f}</b><div class="fc-txt">${F.blurb||''}</div><span class="fc-bs"><span class="fc-m">${L.length} ship${L.length>1?'s':''} · TL ${tls.join('/')}</span></span></div></button>`}).join('')+`</div>`}
     else if(view==='ship'){const F=FACTIONS[fac];let last=null;
-      h=head(`<span style="color:${F.color}">${F.full||fac}</span>`,`pick one ship for the ${side?'right':'left'} side — step 2 of 2`,'fac')+`<div class="db-ships">`+dbShips(fac).map(k=>{const d=SHIPS[k],tl=d.tl||4,th=tl!==last?(last=tl,`<div class="db-tlh">Tech level ${tl}</div>`):'';const S=dbStats(k);
+      h=head(`<span style="color:${F.color}">${F.full||fac}</span>`,DBTWO?`pick one ship for the ${side?'right':'left'} side — step 2 of 2`:'pick a ship — step 2 of 2','fac')+`<div class="db-ships">`+dbShips(fac).map(k=>{const d=SHIPS[k],tl=d.tl||4,th=tl!==last?(last=tl,`<div class="db-tlh">Tech level ${tl}</div>`):'';const S=dbStats(k);
         return th+`<button class="db-ship ${DBSEL[side]===k?'on':''}" data-dbship="${k}" style="--fc:${F.color}"><div style="flex:none">${shipSVG(d,54,60,F.color)}</div><div style="min-width:0"><b style="color:${F.color}">${d.cls}</b><div class="dim" style="font-size:11px">${d.noShield?'no shields':d.shield+' shields'} · hull ${d.hull} · reactor ${dbFix(S.reactor)}</div><div class="dim" style="font-size:11px">${dbFix(S.pBest)} dmg/turn · alpha ${dbFix(S.aBest)}${S.pts?` · <b style="color:#ffd27a">${S.pts} pts</b>`:''}</div></div></button>`}).join('')+`</div>`}
-    else{const A=dbStats(DBSEL[0]),B=dbStats(DBSEL[1]),S=[A,B];
+    else{const S=(DBTWO?DBSEL:DBSEL.slice(0,1)).map(dbStats),two=S.length>1;
       const slot=i=>{const x=S[i];return `<button class="db-slot" data-dbpick="${i}" style="--fc:${x.fc}" title="Change this ship">${shipSVG(x.d,96,84,x.fc)}<b style="color:${x.fc}">${x.d.name}</b><span class="dim" style="font-size:11px">${x.d.faction} · TL${x.tl}${x.pts?' · '+x.pts+' pts':''}</span><span class="db-ch">Change ship ▾</span></button>`};
       // one comparison row: f gives the number, dir +1 higher is better, -1 lower is better, 0 no winner; txt formats; sub is the small line under it
-      const row=(lab,f,dir=1,o={})=>{const v=S.map(f),t=S.map((x,i)=>o.txt?o.txt(x,v[i]):dbFix(v[i])),w=dir&&v[0]!=null&&v[1]!=null&&Math.abs(v[0]-v[1])>1e-6?(dir*(v[0]-v[1])>0?0:1):-1;
+      const row=(lab,f,dir=1,o={})=>{const v=S.map(f),t=S.map((x,i)=>o.txt?o.txt(x,v[i]):dbFix(v[i])),w=two&&dir&&v[0]!=null&&v[1]!=null&&Math.abs(v[0]-v[1])>1e-6?(dir*(v[0]-v[1])>0?0:1):-1;
         return `<tr><td>${lab}</td>${S.map((x,i)=>`<td class="${w===i?'win':''} ${o.big?'big':''}">${t[i]}${o.sub&&o.sub(x)?`<span class="sub">${o.sub(x)}</span>`:''}</td>`).join('')}</tr>`};
-      const hd=t=>`<tr class="db-h"><td colspan="3">${t}</td></tr>`;
+      const hd=t=>`<tr class="db-h"><td colspan="${S.length+1}">${t}</td></tr>`;
       const wl=x=>x.weapons.map(m=>`<div class="db-w"><div><b>${m.n}× ${m.w.name}</b></div><div><b>${m.w.kind==='missile'?m.one:dbFix(m.one)}</b> dmg</div><div class="dim">${m.arc}${m.w.kind==='torp'?' · full in 3 turns':m.w.kind==='ap'?' · every 2 turns':m.w.kind==='lance'?' · point-blank, falls with range':m.w.battery?` · ${m.w.mag} shots, never reloaded`:m.w.kind==='missile'?(m.w.noReload?` · ${m.w.mag} missiles, never reloaded`:` · ${m.w.mag} per magazine, ${R.magReloadTurns} turns to re-rack`):''}</div><div class="dim">${m.w.kind==='missile'?'free':dbFix(m.e)+' E/turn'}${m.n>1?' each':''}</div></div>`).join('')+
         `<div class="db-w"><div><b>${x.pd}× Point defense</b></div><div></div><div class="dim">${x.pdTxt||'none'}</div><div class="dim">${x.d.pdKind==='chain'?'free':'1 E/shot'}</div></div>`;
-      h=head('Ship Tactical Database','tap a ship to change it','')+`<div class="db-slots">${slot(0)}${slot(1)}</div>
-      <table class="db-t">
+      h=head('Ship Tactical Database',two?'tap a ship to change it':'tap the ship to change it','')+`<div class="db-mode"><button class="btn ${two?'':'aion'}" data-dbtwo="0">One ship</button><button class="btn ${two?'aion':''}" data-dbtwo="1">Compare two</button></div>
+      <div class="db-slots ${two?'':'one'}">${S.map((x,i)=>slot(i)).join('')}</div>
+      <table class="db-t ${two?'':'one'}">
       ${hd('Firepower — guns only, no missiles')}
       ${row('Average damage per turn',x=>x.pBest,1,{big:1,sub:x=>x.pAll-x.pBest>.05?`all mounts ${dbFix(x.pAll)}`:''})}
       ${row('Max alpha strike',x=>x.aBest,1,{big:1,sub:x=>x.aAll-x.aBest>.05?`all mounts ${dbFix(x.aAll)}`:''})}
@@ -4436,12 +4442,13 @@ function openShipDB(){let el=$('shipdb');if(el)el.remove();el=document.createEle
       ${row('Tech level',x=>x.tl,0)}
       ${row('Points',x=>x.pts,0)}
       </table>
-      <div class="db-two">${S.map(x=>`<div class="db-card" style="--fc:${x.fc}"><h4 style="color:${x.fc}">${x.d.name} — weapons</h4>${wl(x)}${x.traits.length?`<div class="dim" style="font-size:11.5px;margin-top:6px">${x.traits.join(' · ')}</div>`:''}</div>`).join('')}</div>
-      <div class="db-two">${S.map(x=>`<div class="db-card" style="--fc:${x.fc}"><h4 style="color:${x.fc}">${x.d.name} — lore</h4><div style="font-size:12.5px;line-height:1.5" class="${x.lore?'':'dim'}">${x.lore||'No lore entry yet.'}</div></div>`).join('')}</div>
-      <div class="db-note"><b>How the numbers are worked out.</b> Every shot is assumed to hit. <b>Average damage per turn</b> is every gun that can bear on one target firing as fast as it reloads: lasers, coilguns and railguns every turn (TL5 lasers twice), energy torpedoes at full charge every 3 turns, antiproton lances every 2, plasma lances every turn at point-blank. <b>Max alpha strike</b> is one shot from every gun that can bear on one target, torpedoes fully charged. "All mounts" adds the guns that can't bear on the same target. Missiles are counted separately. Energy limits are shown in the Energy rows, not applied to the damage figures.</div>`}
+      <div class="db-two ${two?'':'one'}">${S.map(x=>`<div class="db-card" style="--fc:${x.fc}"><h4 style="color:${x.fc}">${x.d.name} — weapons</h4>${wl(x)}${x.traits.length?`<div class="dim" style="font-size:11.5px;margin-top:6px">${x.traits.join(' · ')}</div>`:''}</div>`).join('')}</div>
+      <div class="db-two ${two?'':'one'}">${S.map(x=>`<div class="db-card" style="--fc:${x.fc}"><h4 style="color:${x.fc}">${x.d.name} — lore</h4><div style="font-size:12.5px;line-height:1.5" class="${x.lore?'':'dim'}">${x.lore||'No lore entry yet.'}</div></div>`).join('')}</div>
+      <div class="db-note"><b>How the numbers are worked out.</b> Every shot is assumed to hit. <b>Average damage per turn</b> is every gun that can bear on one target firing as fast as it reloads: lasers, coilguns and railguns every turn (TL5 lasers twice), energy torpedoes at full charge every 3 turns, antiproton lances every 2, plasma lances every turn at point-blank. <b>Max alpha strike</b> is one shot from every gun that can bear on one target, torpedoes fully charged. "All mounts" adds the guns that can't bear on the same target. In Compare two, the better figure is green. Missiles are counted separately. Energy limits are shown in the Energy rows, not applied to the damage figures.</div>`}
     el.innerHTML=`<div class="fp-in">${h}</div>`;el.scrollTop=0};
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-dbclose')){el.remove();return}
+    if(b.dataset.dbtwo!=null){DBTWO=b.dataset.dbtwo==='1';try{localStorage.setItem('shtDBtwo',DBTWO?'1':'0')}catch(e){}draw();return}
     if(b.dataset.dbback){view=b.dataset.dbback;draw();return}
     if(b.dataset.dbpick!=null){side=+b.dataset.dbpick;view='fac';draw();return}
     if(b.dataset.dbfac){fac=b.dataset.dbfac;view='ship';draw();return}
