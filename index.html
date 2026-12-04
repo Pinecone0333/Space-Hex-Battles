@@ -775,7 +775,10 @@ SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',sho
   /* Dec 1 (David): the Starfighter Skiff at TL4 and TL3. Same hull and four-fighter hangar; a Small Laser turret replaces the railgun turret, laser PD replaces the chain guns, and the TL4 ship has shields.
      Stats are Claude's picks: the TL1 skiff sits at 7/8 of the Early Frigate's hull and 2/3 of its reactor, so these sit the same way against the Peregrine (65 hull, 13 shield, reactor 19). */
   {const K=SHIPS.mskiff1;SHIPS.mskiff={...K,tl:4,name:'Martian Starfighter Skiff (TL4)',short:'Skiff IV',hull:57,shield:11,noShield:false,reactor:13,genCost:4,pdKind:undefined,weapons:[['SL','ALL'],['MR','ALL'],['MR','ALL']],weight:47};
-   SHIPS.mskiff3={...SHIPS.mskiff,tl:3,name:'Martian Starfighter Skiff (TL3)',short:'Skiff III',shield:0,noShield:true,reactor:9,weight:46.9}}
+   SHIPS.mskiff3={...SHIPS.mskiff,tl:3,name:'Martian Starfighter Skiff (TL3)',short:'Skiff III',shield:0,noShield:true,reactor:9,weight:46.9}
+   /* Dec 4 (David): and TL2. Built the way every TL2 ship is: the TL3 ship with the TL2 targeting computer on its laser. Reactor by the usual rule, 85% of the TL3 ship's:
+      7.5 (ladder 6 / 7.5 / 9 / 13). */
+   SHIPS.mskiff2={...SHIPS.mskiff3,tl:2,name:'Martian Starfighter Skiff (TL2)',short:'Skiff II',reactor:7.5,weight:46.8,accPen:0,weapons:[['SL2','ALL'],['MR','ALL'],['MR','ALL']]}}
   {const d=SHIPS.ebattle1,k=1.55*1.5,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Early Battleship looks three times the size of the Early Heavy Cruiser (then +50%, David: about 233 long, 119 wide)
   {const d=SHIPS.ecarrier1l,k=.75,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=(d.lines||[]).map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=(d.dots||[]).map(sc);d.bays=1;d.sqDef='F';d.big=false}}
 /* Nov 21 (David): reactor boxes by size — small ships 10, medium (cruisers) 15, heavy cruisers 20, Dreadnought 30; each hit takes 1/n of output */
