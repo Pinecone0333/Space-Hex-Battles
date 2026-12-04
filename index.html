@@ -233,7 +233,7 @@ const MAXSLOTS=8;let SLOTS=[{kind:'human',owner:0,team:0,name:'You'},{kind:'ai',
 const isAI=s=>s.ai||s.owner==null;
 function net(){if(MP.role==='host'&&typeof mpSendState==='function')mpSendState()}
 const R={reactor:42, burn:2, reverse:4, pivot:2, genCost:10, genRegen:4, shieldRepairPerImp:2, startDist:20,
-  pdRange:2, pdReload:IMP/2, interceptP:.7, defRange:16, missileLife:3, msAcc:2*IMP, msClose:36, pdHit:.8,structW:2,   /* Nov 25 (David): 80% (was 75%) */ magReloadTurns:2};
+  pdRange:2, pdReload:IMP/2, interceptP:.7, defRange:16, missileLife:3, msAcc:2*IMP, msClose:36, msLead:true, msLeadV:3, msLeadB:1, pdHit:.8,structW:2,   /* Nov 25 (David): 80% (was 75%) */ magReloadTurns:2};
 const income=s=>s.reactor/IMP;
 const genCost=s=>s.d.noShield?0:(s.d.genCost||R.genCost), genRegen=s=>s.d.genRegen||R.genRegen;
 
@@ -1287,7 +1287,14 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
     /* Nov 29 (David's Running Gun Battle test): steer for where the target was at the START of this impulse — ships have already moved this impulse and the missile hasn't,
        so aiming at the new position put the aim point v/8 ahead: nothing at 4 hexes/turn, 12 hexes off at 100, and every missile overshot */
     const tp=m.target.px,tq=m.target.ppx||tp,tv=tgtVel(m.target);const lx=tq.x-m.px.x,ly=tq.y-m.px.y,ld=Math.hypot(lx,ly)||1;
-    m.h=Math.atan2(tv.y+ly/ld*R.msClose*HS-m.vy,tv.x+lx/ld*R.msClose*HS-m.vx);
+    /* Dec 3 (David): lead-intercept guidance. The old rule chased "target velocity + 36 hexes/turn of closing speed" along the line of sight: the missile built speed toward where the
+       ship WAS, passed several hexes wide and could not turn back (his Dec 3 record: 160 launched, 14 reached PD range, 0 hits). Now it works out how long until it reaches the target
+       at the present closing speed, predicts where it will be relative to the target at that moment if neither changes velocity (the predicted miss), and burns to cancel that miss,
+       with one hex of extra pull along the line of sight so a missile already on course keeps gaining speed. If it is barely closing (under R.msLeadV hexes/turn) there is no
+       intercept to predict yet, so it uses the old rule until it is. Same acceleration, same fuel. */
+    {const rvx=tv.x-m.vx,rvy=tv.y-m.vy,vc=-(rvx*lx+rvy*ly)/ld;
+      if(R.msLead&&vc>=R.msLeadV*HS){const tgo=Math.min(R.missileLife,ld/vc);m.h=Math.atan2(ly+rvy*tgo+ly/ld*R.msLeadB*HS,lx+rvx*tgo+lx/ld*R.msLeadB*HS)}
+      else m.h=Math.atan2(tv.y+ly/ld*R.msClose*HS-m.vy,tv.x+lx/ld*R.msClose*HS-m.vx)}
     {const A=R.msAcc*accTL(m.owner);m.vx+=Math.cos(m.h)*A*HS*dt;m.vy+=Math.sin(m.h)*A*HS*dt}   // Nov 28 (David): TL1–2 missiles accelerate 3 times per 2 impulses
     m.ppx={...m.px};m.px={x:m.px.x+m.vx*dt,y:m.px.y+m.vy*dt};m.age++;
     const tpp=m.target.ppx||tp;const a0x=m.ppx.x-tpp.x,a0y=m.ppx.y-tpp.y,a1x=m.px.x-tp.x,a1y=m.px.y-tp.y,ddx=a1x-a0x,ddy=a1y-a0y;
