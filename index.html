@@ -1726,7 +1726,8 @@ function dogWave(s,t,n,d){if(!n)return 0;const seen=scanWeapons(t,s.team);
   if(wave===0&&(!s.probeT||T-s.probeT>=IMP)){s.probeT=T;return Math.min(2,n)}   // probe: draws interceptors and PD shots
   return 0}
 /* Golthan AI (Nov 21): run dark while the enemy is off the bow and the guns are quiet; deploy missiles at range, light them close in */
-function aiDark(s,r){if(!s.d.runDark){if(s.ai)s.msDeploy=false;return}   /* Dec 5: an AI ship that can't run dark never drops missiles dark — it has no rule for lighting them */const t=s.target&&!s.target.dead?s.target:null;s.msDeploy=false;s.mslLight=false;if(!t){s.dark=false;return}const d=hexDist(s,t);
+function aiDark(s,r){if(!s.d.runDark){if(s.ai){s.msDeploy=false;   /* Dec 5 (David): …and if it inherits dark missiles (dropped while a player had the ship), it lights them as soon as it has a target */
+    const t=s.target&&!s.target.dead?s.target:null;if(t&&missiles.some(m=>!m.dead&&m.dorm&&m.owner===s))s.mslLight=true}return}   /* Dec 5: an AI ship that can't run dark never drops missiles dark — it has no rule for lighting them */const t=s.target&&!s.target.dead?s.target:null;s.msDeploy=false;s.mslLight=false;if(!t){s.dark=false;return}const d=hexDist(s,t);
   const firing=(r.fire||[]).some(k=>!(k[0]==='w'&&s.weapons[+k.slice(1)].T.kind==='missile'));
   s.dark=genLvl(s)>=1-1e-9&&d<=27&&inBow(s,t)&&!firing&&!darkBroken(s)&&s.E-upkeepCost(s)>=genCost(s)/IMP*2;
   const dm=missiles.filter(m=>!m.dead&&m.dorm&&m.owner===s),nf=(r.fire||[]).filter(k=>k[0]==='w'&&s.weapons[+k.slice(1)].T.kind==='missile').length;
