@@ -436,6 +436,20 @@ SHIPS.jackcl={faction:"Jacksa'an",cls:'Light Cruiser',weight:80,name:"Jacksa'an 
   shapeOff:[[11.7,-5],[11.7,5],[4.5,10.3],[-28,10.3],[-28,-10.3],[4.5,-10.3],null,[18.3,-1.5],[18.3,1.5],[21.3,1.5],[21.3,-1.5],null,[-2.6,14.2],[-2.6,17.2],[0.4,17.2],[0.4,14.2],null,[-2.6,-17.2],[-2.6,-14.2],[0.4,-14.2],[0.4,-17.2]],
   linesOff:[[18.3,-2.5,11.7,-2.5],[18.3,2.5,11.7,2.5],[1.5,10.3,1.5,14.2],[-3.7,10.3,-3.7,14.2],[1.5,-10.3,1.5,-14.2],[-3.7,-10.3,-3.7,-14.2],[-6.8,-5,-6.8,5],[-6.8,-5,-14.5,-8.3],[-6.8,5,-14.5,8.3]],dotsOff:[[0.6,0],[-17,-4.2],[-17,4.2]],
   weapons:[['ML','FH'],['ML','LS'],['ML','RS'],['ML','L240'],['ML','R240'],['HL','FX'],...rep(4,['MS','ALL'])],pd:['FX','FX','ALL']};
+/* Dec 5 (David): Jacksa'an Frigate — 1 FH, 1 LS, 1 RS Small Laser (the three on the outside of the shell), L240 and R240 Medium Lasers, two missile launchers.
+   Claude's picks for what he left open: 10 armor a facing (half the Light Cruiser's, as its hull is half), standard frigate hull / shields / reactor / PD, the CL's sprite at 75%.
+   In the shell it burns and pivots at light-cruiser cost and turns 30° an impulse; jettisoned it is an ordinary frigate. */
+{const J=SHIPS.jackcl,f=.75,N=L=>L.map(p=>p&&p.map(v=>+(v*f).toFixed(1)));
+SHIPS.jackff={faction:"Jacksa'an",cls:'Frigate',weight:55,name:"Jacksa'an Frigate",short:"Jacksa'an FF",color:'#8f8a80',laser:'#ff6fb5',torp:'#ff9fd0',hull:55,shield:24,big:false,frigate:true,reactor:20,genCost:5,genRegen:2,doctrine:'hunt',
+  plate:10,plateW:{F:0,L:1,R:2},shape:N(J.shape),lines:N(J.lines),dots:N(J.dots),shapeOff:N(J.shapeOff),linesOff:N(J.linesOff),dotsOff:N(J.dotsOff),
+  weapons:[['SL','FH'],['SL','LS'],['SL','RS'],['ML','L240'],['ML','R240'],['MS','ALL'],['MS','ALL']],pd:['FX','ALL']}}
+/* Dec 5 (David): Govorian Attack Cruiser — larger; 12 missile racks, 4 Miniature Energy Torpedoes, a Medium Laser to each side.
+   The torpedoes are Miniatures (David corrected 'light' to mini). Claude's picks: spinal like the Destroyer's; light-cruiser class (reactor, PD, points);
+   sleek like the Destroyer (5% harder to hit, 90% of a light cruiser's hull); the Destroyer's outline stretched 30% longer and 10% wider. */
+{const G=SHIPS.govdd,X=L=>L.map(p=>p.map((v,i)=>+(v*(i%2?1.1:1.3)).toFixed(1)));
+SHIPS.govatk={faction:'Govorian',cls:'Attack Cruiser',ptsCls:'Light Cruiser',weight:78,name:'Govorian Attack Cruiser',short:'Govorian Attack',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:81,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
+  shape:X(G.shape),lines:[...X(G.lines),[-6,-8.5,-6,8.5]],dots:[[17.8,0],[4,0]],
+  weapons:[...rep(4,['NT','S']),['ML','LS'],['ML','RS'],...rep(12,['MR','ALL'])],pd:['FX','FX','ALL']}}
 // ---- Chemantar (Nov 18, David): purple, fire light green. Placeholder outlines until David's sprites ----
 FACTIONS.Chemantar={color:'#7b2fd6',full:'Chemantar Empire',lore:'Venerable Alpha Quadrant empire. Controls a vast swath of territory between the galactic core and Earth. Imperialistic and expansionist, it conquers worlds and uses them to feed its war machine.',blurb:'Artillery cruisers: antiproton lances, laser batteries, light torpedoes'};
 const CHEM={faction:'Chemantar',color:'#7b2fd6',laser:'#9dff8a',torp:'#b8ff9e'};
@@ -687,7 +701,7 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
 {const set=(k,r)=>{SHIPS[k].reactor=r;if(SHIPS[k+'3'])SHIPS[k+'3'].reactor=r-(SHIPS[k].genCost||0)};
  for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,36);
- for(const k of ['lcruiser','dogart','jackcl','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
+ for(const k of ['lcruiser','dogart','jackcl','govatk','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
  set('baangraid',28);set('chemdbl',72)}   // Dec 1 (David): medium cruisers 36 (was 32), light cruisers 32 (was 30); the Raider keeps its -4, the Double is still two Artillery Cruisers
 /* Nov 26 (David): cruisers closer to heavy cruisers in durability. Medium cruisers 20 shields / 135 hull, light cruisers 20 / 120 (heavies 25 / 150).
    Sleek hulls (Hunibler, Hunifer, Si'gian, Billyon) keep 90% of their class hull; Blokai keep 1.5x shields; the Chemantar Double = two Artillery Cruisers. TL3/TL2 copies follow (no shields). */
@@ -695,7 +709,7 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
  for(const k of ['albatross','chemart','chemcru'])dur(k,135,20);
  for(const k of ['hunold','hunifer'])dur(k,Math.round(135*.9),20);
  for(const k of ['lcruiser','dogart','jackcl','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
- for(const k of ['sigcl','billcl'])dur(k,Math.round(120*.9),20);
+ for(const k of ['sigcl','billcl','govatk'])dur(k,Math.round(120*.9),20);
  dur('blokaicl',120,30);dur('chemdbl',270,40)}
 /* Nov 26 (David: 'two destroyers should beat a light cruiser most of the time'): small-ship ladder raised.
    Destroyers 15 / 70, frigates 12 / 60, heavy frigates 65 hull (shields 13), light frigates 55 hull (shields 11), corvettes 10 / 30.
@@ -704,7 +718,7 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
  for(const k of ['destroyer','patrol','mdestroyer','earthdd','chemdd','golthandd'])dur(k,70,15);
  for(const k of ['hundd','hunferdd','govdd'])dur(k,Math.round(70*.9),15);
  dur('blokaidd',70,Math.round(15*1.5));
- for(const k of ['earthff','golthanff'])dur(k,60,12);
+ for(const k of ['earthff','golthanff','jackff'])dur(k,60,12);
  for(const k of ['hunolddd','huniferdd'])dur(k,Math.round(60*.9),12);
  dur('blokaiff',60,18);
  dur('peregrine',65,null);
@@ -992,7 +1006,7 @@ const bigMove=s=>s.d.big&&!s.d.agile;   // maneuvering class: agile cruisers (Hu
 /* Dec 3 (David, later): medium cruisers (points class Cruiser — Albatross, Chemantar Cruiser and Artillery Cruiser, Early Cruiser) burn for 1.75 (reverse 3.5), pivot 0.875. Heavy cruisers and up keep 2 / 4 / 1. */
 const hullMv=d=>{if(d._hm===undefined){const k=Object.keys(SHIPS).find(k=>SHIPS[k]===d),c=k?ptsClass(k):'';d._hm=c==='Light Cruiser'?.75:c==='Cruiser'?.875:1}return d._hm};
 const plated=s=>!!(s.plate&&!s.plateOff);   // armor shell still on
-const mvSize=s=>!bigMove(s)?.5:plated(s)?1:hullMv(s.d);   /* Dec 5: in its armor shell a ship maneuvers at heavy-cruiser cost */
+const mvSize=s=>!bigMove(s)?(plated(s)?.75:.5):plated(s)?1:hullMv(s.d);   /* Dec 5: a small ship in its shell maneuvers at light-cruiser cost */   /* Dec 5: in its armor shell a ship maneuvers at heavy-cruiser cost */
 const pivotCost=(s,dir)=>R.pivot*mvSize(s)/2*(s.d.moveMul||1)*(dir?thrMul(s,dir):1);   // per 30° pivot: half the old 60° price (cruiser 1, small ship 0.5)   // small ships (frigates/destroyers) pay half
 const burnCost=(s,a)=>{const tn=BURNS[a].turn;const m=tn?thrMul(s,Math.sign(tn)):1;return (s.d.moveMul||1)*(a==='R'?R.reverse:R.burn)*mvSize(s)*(a==='R'?Math.min(foreMul(s),2):Math.min(engMul(s),2))*(isFinite(m)?m:1)};
 // turning with damaged thrusters: extra cost (for the warning on the buttons)
