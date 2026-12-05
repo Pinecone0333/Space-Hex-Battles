@@ -1423,7 +1423,8 @@ function jettison(s){if(!s.plate||s.plateOff||s.dead)return;s.plateOff=true;s.je
     w.alive=true;w.state='idle'}
   s.d=plateOffD(s.d);burst(s.px,26,'#c9c4b8',true);if(typeof sfxAt==='function')sfxAt('hitHull',.7);log(`${s.name} jettisons its armor`,s.isPlayer?'':'warn')}
 /* AI: drop the shell once it has done its job — a third or less of the armor left, or two of the three outside lasers shot off */
-const aiJett=s=>{const tot=s.plate.F+s.plate.L+s.plate.R,dead=Object.values(s.d.plateW||{}).filter(i=>s.weapons[i]&&!s.weapons[i].alive).length;return tot<=s.d.plate||dead>=2};
+const aiJett=s=>{const tot=s.plate.F+s.plate.L+s.plate.R,dead=Object.values(s.d.plateW||{}).filter(i=>s.weapons[i]&&!s.weapons[i].alive).length,t=tgt(s),fc=t&&t.px?plateFace(s,t.px):null;
+  return tot<=s.d.plate||dead>=2||!!(fc&&s.plate[fc]<=0)};   // ...or the side it is showing its target has been shot through (the AI does not yet turn a fresh flank toward the enemy)
 function applyDamage0(t,dmg,src,fromPt,sub){if(t.dead)return;let left=dmg;
   // reinforcement absorbs first, then base shields in proportion to generator level
   for(const x of t.reinf){const a=Math.min(x.amt,left);x.amt-=a;left-=a;if(!left)break}
