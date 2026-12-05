@@ -233,7 +233,7 @@ const MAXSLOTS=8;let SLOTS=[{kind:'human',owner:0,team:0,name:'You'},{kind:'ai',
 const isAI=s=>s.ai||s.owner==null;
 function net(){if(MP.role==='host'&&typeof mpSendState==='function')mpSendState()}
 const R={reactor:42, burn:2, reverse:4, pivot:2, genCost:10, genRegen:4, shieldRepairPerImp:2, startDist:20,
-  pdRange:2, pdReload:IMP/2, interceptP:.7, defRange:16, missileLife:3, msAcc:2*IMP, msClose:36, msLead:true, msLeadV:3, msLeadB:1, pdEarly:false, pdFar:.1, pdHit:.8,structW:2,   /* Nov 25 (David): 80% (was 75%) */ magReloadTurns:2};
+  pdRange:2, pdReload:IMP/2, interceptP:.7, defRange:16, missileLife:3, msAcc:2*IMP, msClose:36, msLead:true, msLeadV:3, msLeadB:1, plateLeak:.15, plateGun:.2, pdEarly:false, pdFar:.1, pdHit:.8,structW:2,   /* Nov 25 (David): 80% (was 75%) */ magReloadTurns:2};
 const income=s=>s.reactor/IMP;
 const genCost=s=>s.d.noShield?0:(s.d.genCost||R.genCost), genRegen=s=>s.d.genRegen||R.genRegen;
 
@@ -260,7 +260,7 @@ for(const k of ['laser','coil','torp','rail']){const fl=k==='laser'?.1:.05;
 const sixths=p=>Math.round(p*100)+'%';
 const TCR={laser:10,coil:6,torp:10,laser2:8,coil2:6,torp2:8,laser1:6,coil1:6,torp1:6,rail1:6};
 const accAt=(k,r)=>ACC[k][Math.min(Math.round(r),60)];
-const ARCS={RX:[30,90],LX:[-30,90],S:[0,15],F:[0,30],FX:[0,120],LS:[-90,90],RS:[90,90],FH:[0,90],RH:[180,90],ALL:[0,180],SR30:[15,30],SL30:[-15,30]};
+const ARCS={RX:[30,90],LX:[-30,90],S:[0,15],F:[0,30],FX:[0,120],LS:[-90,90],RS:[90,90],FH:[0,90],RH:[180,90],ALL:[0,180],SR30:[15,30],SL30:[-15,30],L240:[-90,120],R240:[90,120]};   /* Dec 5: L240 / R240 — 240° arcs centred on the left and right sides (Jacksa'an) */
 const WT={
   SL:{name:'Small Laser',ab:'LC(s)',grp:'lasers',kind:'beam',acc:'laser',dmg:4,cost:2},
   ML:{name:'Medium Laser',ab:'LC(m)',grp:'lasers',kind:'beam',acc:'laser',dmg:6,cost:3},
@@ -422,6 +422,20 @@ SHIPS.govdd={faction:'Govorian',cls:'Destroyer',weight:60,name:'Govorian Destroy
   shape:[[23.0,-5.0],[20.9,-7.6],[-2.9,-9.7],[-4.8,-10.4],[-4.8,-12.6],[-2.9,-14.3],[0.0,-15.5],[8.6,-16.9],[17.3,-18.2],[14.8,-20.9],[10.8,-22.0],[-3.6,-22.0],[-11.5,-20.9],[-14.0,-19.4],[-17.3,-15.1],[-19.4,-10.5],[-19.4,10.5],[-17.3,15.1],[-14.0,19.4],[-11.5,20.9],[-3.6,22.0],[10.8,22.0],[14.8,20.9],[17.3,18.2],[8.6,16.9],[0.0,15.5],[-2.9,14.3],[-4.8,12.6],[-4.8,10.4],[-2.9,9.7],[20.9,7.6],[23.0,5.0]],
   lines:[[-12.2,-6.5,-12.2,6.5]],dots:[[13.7,0]],
   weapons:[['NT','S'],['NT','S'],['SL','LS'],['SL','RS'],...rep(8,['MR','ALL'])],pd:['FX','ALL']};
+/* ---- Jacksa'an Duchy (Dec 5, David): a vassal state of the Dogahr. Grey. Their ships fight inside a jettisonable armor shell.
+   ARMOR (new mechanic; replaces the old unused Golthan front plate): d.plate points on each of three facings — front (within 60° of the bow), left and right (60°–150° off the bow);
+   the rear 60° is open. After shields, a weapon hit from an armored facing is soaked by that facing's armor. Each WEAPON HIT (not each damage point) has an R.plateLeak chance to
+   slip past whole and strike the hull instead. The lasers listed in d.plateW sit on the outside of the shell: a hit the armor soaks has an R.plateGun chance to knock out the laser on
+   that facing. While the shell is on the ship burns and pivots at heavy-cruiser cost and turns 30° an impulse. JETTISON (one-time order, can't be undone): all armor is gone,
+   handling drops to the hull's own class, the exterior lasers come back working on the spokes, and the sprite changes. ---- */
+FACTIONS["Jacksa'an"]={color:'#8f8a80',full:"Jacksa'an Duchy",lore:'Vassal state under the Dogahr.',blurb:'Armored ships: plating on the front and both flanks soaks hits until it is shot away or jettisoned. Slow and clumsy in the shell, ordinary without it'};
+SHIPS.jackcl={faction:"Jacksa'an",cls:'Light Cruiser',weight:80,name:"Jacksa'an Light Cruiser",short:"Jacksa'an CL",color:'#8f8a80',laser:'#b46bff',torp:'#d9a8ff',hull:90,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'hunt',
+  plate:20,plateW:{F:0,L:1,R:2},
+  shape:[[25.6,-4.5],[27.8,-3],[29,0],[27.8,3],[25.6,4.5],[25.6,6.3],[22.2,11.8],[16,16.2],[7.4,19.4],[4,19.4],[1.5,22.8],[-2.5,22.8],[-5,19.4],[-27,19.4],[-27,15],[3.7,15],[13.6,10],[19.1,2.5],[19.1,-2.5],[13.6,-10],[3.7,-15],[-27,-15],[-27,-19.4],[-5,-19.4],[-2.5,-22.8],[1.5,-22.8],[4,-19.4],[7.4,-19.4],[16,-16.2],[22.2,-11.8],[25.6,-6.3],null,[11.7,-5],[11.7,5],[4.5,10.3],[-28,10.3],[-28,-10.3],[4.5,-10.3]],
+  lines:[[19.1,-2.5,11.7,-2.5],[19.1,2.5,11.7,2.5],[1.5,10.3,1.5,15],[-3.7,10.3,-3.7,15],[1.5,-10.3,1.5,-15],[-3.7,-10.3,-3.7,-15],[-6.8,-5,-6.8,5],[-6.8,-5,-14.5,-8.3],[-6.8,5,-14.5,8.3]],dots:[[0.6,0],[-17,-4.2],[-17,4.2]],
+  shapeOff:[[11.7,-5],[11.7,5],[4.5,10.3],[-28,10.3],[-28,-10.3],[4.5,-10.3],null,[18.3,-1.5],[18.3,1.5],[21.3,1.5],[21.3,-1.5],null,[-2.6,14.2],[-2.6,17.2],[0.4,17.2],[0.4,14.2],null,[-2.6,-17.2],[-2.6,-14.2],[0.4,-14.2],[0.4,-17.2]],
+  linesOff:[[18.3,-2.5,11.7,-2.5],[18.3,2.5,11.7,2.5],[1.5,10.3,1.5,14.2],[-3.7,10.3,-3.7,14.2],[1.5,-10.3,1.5,-14.2],[-3.7,-10.3,-3.7,-14.2],[-6.8,-5,-6.8,5],[-6.8,-5,-14.5,-8.3],[-6.8,5,-14.5,8.3]],dotsOff:[[0.6,0],[-17,-4.2],[-17,4.2]],
+  weapons:[['ML','FH'],['ML','LS'],['ML','RS'],['ML','L240'],['ML','R240'],['HL','FX'],...rep(4,['MS','ALL'])],pd:['FX','FX','ALL']};
 // ---- Chemantar (Nov 18, David): purple, fire light green. Placeholder outlines until David's sprites ----
 FACTIONS.Chemantar={color:'#7b2fd6',full:'Chemantar Empire',lore:'Venerable Alpha Quadrant empire. Controls a vast swath of territory between the galactic core and Earth. Imperialistic and expansionist, it conquers worlds and uses them to feed its war machine.',blurb:'Artillery cruisers: antiproton lances, laser batteries, light torpedoes'};
 const CHEM={faction:'Chemantar',color:'#7b2fd6',laser:'#9dff8a',torp:'#b8ff9e'};
@@ -673,14 +687,14 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
 {const set=(k,r)=>{SHIPS[k].reactor=r;if(SHIPS[k+'3'])SHIPS[k+'3'].reactor=r-(SHIPS[k].genCost||0)};
  for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,36);
- for(const k of ['lcruiser','dogart','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
+ for(const k of ['lcruiser','dogart','jackcl','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
  set('baangraid',28);set('chemdbl',72)}   // Dec 1 (David): medium cruisers 36 (was 32), light cruisers 32 (was 30); the Raider keeps its -4, the Double is still two Artillery Cruisers
 /* Nov 26 (David): cruisers closer to heavy cruisers in durability. Medium cruisers 20 shields / 135 hull, light cruisers 20 / 120 (heavies 25 / 150).
    Sleek hulls (Hunibler, Hunifer, Si'gian, Billyon) keep 90% of their class hull; Blokai keep 1.5x shields; the Chemantar Double = two Artillery Cruisers. TL3/TL2 copies follow (no shields). */
 {const dur=(k,h,sh)=>{for(const v of [k,k+'3',k+'2'])if(SHIPS[v]){SHIPS[v].hull=h;if(!SHIPS[v].noShield)SHIPS[v].shield=sh}};
  for(const k of ['albatross','chemart','chemcru'])dur(k,135,20);
  for(const k of ['hunold','hunifer'])dur(k,Math.round(135*.9),20);
- for(const k of ['lcruiser','dogart','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
+ for(const k of ['lcruiser','dogart','jackcl','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
  for(const k of ['sigcl','billcl'])dur(k,Math.round(120*.9),20);
  dur('blokaicl',120,30);dur('chemdbl',270,40)}
 /* Nov 26 (David: 'two destroyers should beat a light cruiser most of the time'): small-ship ladder raised.
@@ -813,7 +827,7 @@ function boxValid(t,x,from,zone){const side=norm(Math.atan2(from.y-t.px.y,from.x
 const engMul=s=>[1,1.5,2,Infinity][s.dmgEng||0];
 // Nov 20 (David): max pivot per impulse, in 30° steps — cruisers 60°, small ships 90°; Hunibler/Hunifer cruisers 90°, their small ships 120°; Dreadnought 30°
 const rotQ=s=>s.queue.reduce((a,x)=>a+(x.type==='pivot'?x.dir:x.type==='burn'?(BURNS[x.a].turn||0):0),0);   // net rotation queued this impulse, in 30° steps
-const maxPiv=s=>s.d.pivotMax??(s.d.faction==='Hunibler'||s.d.faction==='Hunifer'||s.d.faction==='Billyon'||s.d.faction==="Si'gian"||s.d.faction==='Govorian'?(s.d.big?3:4):(s.d.big?2:3));   /* Dec 5 (David): Govorians turn better too — 120° an impulse for small ships, 90° for big ones */
+const maxPiv=s=>s.plate&&!s.plateOff?1:s.d.pivotMax??(s.d.faction==='Hunibler'||s.d.faction==='Hunifer'||s.d.faction==='Billyon'||s.d.faction==="Si'gian"||s.d.faction==='Govorian'?(s.d.big?3:4):(s.d.big?2:3));   /* Dec 5 (David): Govorians turn better too — 120° an impulse for small ships, 90° for big ones */
 const foreMul=s=>[1,1.5,2,Infinity][s.dmgThrF||0];   // Nov 20 (David): fore thrusters fire the reverse burn
 /* Nov 22 (David): evasive maneuvering — jerky port + starboard thruster jinks that leave the ship in its hex. Costs one 30° pivot each way (with thruster damage); not in an impulse with a pivot. That impulse, direct fire by AND against the ship is 30% less accurate. */
 const evadeCost=s=>pivotCost(s,1)+pivotCost(s,-1);
@@ -865,7 +879,7 @@ function dcFinish(s,job){const x=job.box;s.damaged=s.damaged.filter(b=>b!==x);
     s.boxes.push(x,...more);log(`${s.name}: damage control restored ${Math.round(100*n/REA_N(s))}% reactor output (now ${reaPct(s)}%)`,s.isPlayer?'good':'bad',{s:ships.indexOf(s),g:''});if(own(s)&&!s.ai&&(s.damaged||[]).length){dcEvt.push(s.name);dcHide=''}return}
   s.boxes.push(x);log(`${s.name}: damage control restored ${boxName(s,x)}`,s.isPlayer?'good':'bad',{s:ships.indexOf(s),g:''});if(own(s)&&!s.ai&&(s.damaged||[]).length){dcEvt.push(s.name);dcHide=''}}
 function makeShip(key,q,r,f,team,ai,name,owner=(team===0?0:null)){const d=SHIPS[key];const reactor=d.reactor||R.reactor;
-  const sh0={key,d,name,team,owner,ai,isPlayer:owner===ME,color:d.color,pq:q,pr:r,q,r,f,vq:0,vr:0,reactor,E:reactor,hull:d.hull,shield:d.shield,armor:d.armor||0,reinf:[],gen:d.noShield?{lvl:0,from:0}:{lvl:1,from:0},genLvl:d.noShield?0:1,
+  const sh0={key,d,name,team,owner,ai,isPlayer:owner===ME,color:d.color,pq:q,pr:r,q,r,f,vq:0,vr:0,reactor,E:reactor,hull:d.hull,shield:d.shield,plate:d.plate?{F:d.plate,L:d.plate,R:d.plate}:null,plateOff:false,reinf:[],gen:d.noShield?{lvl:0,from:0}:{lvl:1,from:0},genLvl:d.noShield?0:1,
     lastAdj:null,dead:false,msMode:'off',subMode:false,queue:[],fireSel:new Set(),flash:0,aiPD:true,hist:[],target:null,
     auto:{},
     weapons:d.weapons.map(([t,arc])=>({t,T:WT[t],arc,alive:true,state:'idle',readyT:0,ammo:WT[t].mag||0,stages:0,charging:false,paid:0,holding:false})),
@@ -977,7 +991,8 @@ const bigMove=s=>s.d.big&&!s.d.agile;   // maneuvering class: agile cruisers (Hu
    "Light cruiser" = everything on a light-cruiser hull (points class Light Cruiser: light cruisers, attack/artillery cruisers built on that hull, light carriers). */
 /* Dec 3 (David, later): medium cruisers (points class Cruiser — Albatross, Chemantar Cruiser and Artillery Cruiser, Early Cruiser) burn for 1.75 (reverse 3.5), pivot 0.875. Heavy cruisers and up keep 2 / 4 / 1. */
 const hullMv=d=>{if(d._hm===undefined){const k=Object.keys(SHIPS).find(k=>SHIPS[k]===d),c=k?ptsClass(k):'';d._hm=c==='Light Cruiser'?.75:c==='Cruiser'?.875:1}return d._hm};
-const mvSize=s=>!bigMove(s)?.5:hullMv(s.d);
+const plated=s=>!!(s.plate&&!s.plateOff);   // armor shell still on
+const mvSize=s=>!bigMove(s)?.5:plated(s)?1:hullMv(s.d);   /* Dec 5: in its armor shell a ship maneuvers at heavy-cruiser cost */
 const pivotCost=(s,dir)=>R.pivot*mvSize(s)/2*(s.d.moveMul||1)*(dir?thrMul(s,dir):1);   // per 30° pivot: half the old 60° price (cruiser 1, small ship 0.5)   // small ships (frigates/destroyers) pay half
 const burnCost=(s,a)=>{const tn=BURNS[a].turn;const m=tn?thrMul(s,Math.sign(tn)):1;return (s.d.moveMul||1)*(a==='R'?R.reverse:R.burn)*mvSize(s)*(a==='R'?Math.min(foreMul(s),2):Math.min(engMul(s),2))*(isFinite(m)?m:1)};
 // turning with damaged thrusters: extra cost (for the warning on the buttons)
@@ -1118,7 +1133,7 @@ function shouldStop(){
 // ---- battle record: every impulse's orders and ship state, for review after the battle ----
 const r1=x=>Math.round(x*10)/10;
 function wLabel(s,key){if(key.startsWith('pcrh'))return 'PCCG → hex';if(key.startsWith('pcr'))return 'PCCG (lance+coil)';if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];return 'PD '+(p.arc==='ALL'?'360':p.arc)}const w=s.weapons[+key.slice(1)];return w.T.ab+' '+w.arc}
-function recShip(s,i,orders){const t=s.target&&!s.target.dead&&s.target.n==null?s.target:null;const o={i,pos:[r1(s.pq??s.q),r1(s.pr??s.r)],v:[s.vq,s.vr],spd:vlen(s.vq,s.vr),f:s.f,E:r1(s.E),hull:Math.ceil(s.hull),ar:s.armor,sh:r1(s.shield),rf:r1(reinfAmt(s)),gen:s.d.noShield?null:genLvl(s),
+function recShip(s,i,orders){const t=s.target&&!s.target.dead&&s.target.n==null?s.target:null;const o={i,pos:[r1(s.pq??s.q),r1(s.pr??s.r)],v:[s.vq,s.vr],spd:vlen(s.vq,s.vr),f:s.f,E:r1(s.E),hull:Math.ceil(s.hull),ar:s.plate?(s.plateOff?'off':[r1(s.plate.F),r1(s.plate.L),r1(s.plate.R)]):0,sh:r1(s.shield),rf:r1(reinfAmt(s)),gen:s.d.noShield?null:genLvl(s),
     dmg:[s.dmgEng||0,s.dmgThrP||0,s.dmgThrS||0,s.dmgRea||0,s.dmgSen||0,s.dmgThrF||0],ai:!!isAI(s)};
   if(t){o.tgt=ships.indexOf(t);o.rng=hexDist(s,t);o.brg=Math.round(relBearing(s,t)/D2R)}
   o.wpn=s.weapons.map(w=>!w.alive?'X':w.T.kind==='torp'?'T'+w.stages+(w.charging?'c':''):w.T.kind==='missile'?w.state[0]+w.ammo:w.state[0]).join(' ');o.pd=s.pd.map(p=>p.alive?p.shots:'X').join('');
@@ -1399,6 +1414,16 @@ function hitP0(s,key,t){const d=hexDist(s,t),ev=t.d.evade||0;if(key.startsWith('
 // ---- damage ----
 /* Nov 26 (David): the damaged look changes when the hit is SHOWN, not when it is computed — missile hits are worked out first and animated afterwards */
 function applyDamage(t,dmg,src,fromPt,sub){if(t.dead)return;if(t.visHull==null)t.visHull=t.hull;applyDamage0(t,dmg,src,fromPt,sub);if(FXD>0)fx.push({type:'hvis',si:ships.indexOf(t),h:t.hull,t:.01,max:.01,d:FXD});   /* Nov 29 audit: carries the ship's number, not the ship — the whole ship object (with its cached sprite outline) could not be sent to guests, and the host froze on the first delayed hit of an online game */else t.visHull=t.hull}
+const PLATE_N={F:'front',L:'left',R:'right'};
+function plateFace(t,from){const b=norm(Math.atan2(from.y-t.px.y,from.x-t.px.x)-fAng(t.f)),a=Math.abs(b);return a<=60*D2R+1e-6?'F':a<=150*D2R+1e-6?(b<0?'L':'R'):null}
+const plateOffD=d=>{if(!d.shapeOff)return d;if(!d._off){hullMv(d);d._off={...d,shape:d.shapeOff,lines:d.linesOff,dots:d.dotsOff}}return d._off};   // the same ship drawn without its shell
+function jettison(s){if(!s.plate||s.plateOff||s.dead)return;s.plateOff=true;s.jetAsk=false;s.plate={F:0,L:0,R:0};
+  for(const wi of Object.values(s.d.plateW||{})){const w=s.weapons[wi];if(!w||w.alive)continue;const b=(s.damaged||[]).find(x=>x.k==='w'&&x.i===wi);   // new turrets rise on the spokes
+    if(b){s.damaged=s.damaged.filter(x=>x!==b);s.dc=(s.dc||[]).filter(j=>j.box!==b);s.queue=s.queue.filter(q=>!((q.type==='dc'||q.type==='dccancel')&&q.id===b.id));s.boxes.push(b)}
+    w.alive=true;w.state='idle'}
+  s.d=plateOffD(s.d);burst(s.px,26,'#c9c4b8',true);if(typeof sfxAt==='function')sfxAt('hitHull',.7);log(`${s.name} jettisons its armor`,s.isPlayer?'':'warn')}
+/* AI: drop the shell once it has done its job — a third or less of the armor left, or two of the three outside lasers shot off */
+const aiJett=s=>{const tot=s.plate.F+s.plate.L+s.plate.R,dead=Object.values(s.d.plateW||{}).filter(i=>s.weapons[i]&&!s.weapons[i].alive).length;return tot<=s.d.plate||dead>=2};
 function applyDamage0(t,dmg,src,fromPt,sub){if(t.dead)return;let left=dmg;
   // reinforcement absorbs first, then base shields in proportion to generator level
   for(const x of t.reinf){const a=Math.min(x.amt,left);x.amt-=a;left-=a;if(!left)break}
@@ -1406,9 +1431,13 @@ function applyDamage0(t,dmg,src,fromPt,sub){if(t.dead)return;let left=dmg;
   const absorbed=dmg-left;fx.push({type:'text',x:t.px.x+rnd(-20,20),y:t.px.y-rnd(26,50),text:'-'+dmg,t:1.4,max:1.4,color:left<=0?'#7fc8ff':'#ff6b6b',d:FXD});
   sfxAt(left<=0?'hitShield':'hitHull',.8);if(absorbed>0)t.flash=.4;
   if(t.shield<=0&&sp>0&&(fr(t)||scanStatus(t)))log(`${t.name} base shields DOWN`,t.isPlayer?'bad':'good');
-  if(left>0&&t.armor>0){const from=fromPt||(src&&src.px);   // front armor (Golthan): soaks hits from the front 180° after shields, before hull and systems; not repairable
-    if(from&&Math.abs(norm(Math.atan2(from.y-t.px.y,from.x-t.px.x)-fAng(t.f)))<=Math.PI/2+1e-6){const a=Math.min(t.armor,left);t.armor-=a;left-=a;
-      if(t.armor<=0&&(fr(t)||scanStatus(t)))log(`${t.name}: front armor breached`,t.isPlayer?'bad':'good')}}
+  /* Dec 5 (David): armor shell — see the Jacksa'an block. One roll per weapon hit: R.plateLeak to slip past whole; otherwise the facing's armor soaks what it can. */
+  if(left>0&&t.plate&&!t.plateOff){const from=fromPt||(src&&src.px),fc=from?plateFace(t,from):null;
+    if(fc&&t.plate[fc]>0){const see=fr(t)||scanStatus(t);
+      if(Math.random()<R.plateLeak){if(see)log(`${t.name}: a hit slips past the ${PLATE_N[fc]} armor`,t.isPlayer?'bad':'good')}
+      else{const a=Math.min(t.plate[fc],left);t.plate[fc]-=a;left-=a;fx.push({type:'text',x:t.px.x+rnd(-20,20),y:t.px.y-rnd(8,24),text:'⛨ -'+(+a.toFixed(1)),t:1.4,max:1.4,color:'#c9c4b8',d:FXD});
+        const wi=t.d.plateW&&t.d.plateW[fc];if(wi!=null&&t.weapons[wi]&&t.weapons[wi].alive&&Math.random()<R.plateGun){const bi=t.boxes.findIndex(x=>x.k==='w'&&x.i===wi);if(bi>=0){const b=t.boxes.splice(bi,1)[0];sysHit(t,b)}}
+        if(t.plate[fc]<=0&&see)log(`${t.name}: ${PLATE_N[fc]} armor destroyed`,t.isPlayer?'bad':'good')}}}
   /* Nov 26 (David): Aim: Systems (lasers and PD) — each system box the shot can reach is twice as likely to take a damage point as a point of plain
      structure (the reverse of the normal 2:1 toward structure), but every third point of hull damage that ship deals to that target is thrown away. */
   const subC=sub&&src?(src.subCnt||(src.subCnt={})):null;
@@ -1603,7 +1632,7 @@ function aiDecideOld(s){if(T>0&&impOf(T)===1&&!s.isPlayer)s.target=nearestEnemy(
     if(pp>=.35)fire.push(key)});
   const q=s.queue;s.queue=[];return{queue:q,fire}}
 
-function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const r=aiDecide0(s);if(SCEN&&SCENARIOS[SCEN.id].passive&&SCENARIOS[SCEN.id].passive(s))r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
+function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};if(s.plate&&!s.plateOff&&aiJett(s))jettison(s);const r=aiDecide0(s);if(SCEN&&SCENARIOS[SCEN.id].passive&&SCENARIOS[SCEN.id].passive(s))r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
 /* Nov 26 (David): don't massively overkill. The AI adds up the damage it can expect — missiles already flying at the target (after its point defense and
    interceptors), what allied AI ships committed this impulse, then its own shots in order (cheap guns first, missiles, lances, torpedoes last) — and stops once the
    expected damage reaches the target's shields + reinforcement + hull with a small margin (×1.2 + 4) — and, when one hit is enough to kill, once the chance
@@ -2067,7 +2096,7 @@ function scanPanel(s,t){if(t.dead)return `<div class="panel"><h2>Target: <span s
   const fri=t.team===s.team,rel=fri?(own(t)?'yours':'ally'):'';
   let h=`<div class="panel"><h2>${fri?'Inspecting':'Target'}: <span style="color:${t.color}">${t.name}</span> <span class="dim" style="text-transform:none">${t.d.name}${rel?` · <span style="color:${own(t)?'var(--good)':'#6fb8ff'}">${rel}</span>`:''}</span></h2>
    <div class="row dim sm">${d} hexes · v ${vlen(t.vq,t.vr)} · facing ${fName(t.f)}${fri?` · E ${t.E.toFixed(0)}/${+t.reactor.toFixed(1)}${t.ai&&ordText(t)?' · '+ordText(t):t.ai?' · AI':''}`:''}</div>${fri?`<div class="row sm" style="color:#ffd27a">⚠ Friendly ship — arming weapons against it asks you to confirm before they fire. Press T or click an enemy to target one.</div>`:''}`;
-  if(stOK)h+=`<div class="g2"><div class="row"><span class="lab s">Hull</span>${bar(t.hull,t.d.hull)}<span class="v2">${Math.ceil(t.hull)}/${t.d.hull}${t.d.armor?` <span class="dim" title="front armor">⛨${Math.ceil(t.armor)}</span>`:''}</span></div>
+  if(stOK)h+=`<div class="g2"><div class="row"><span class="lab s">Hull</span>${bar(t.hull,t.d.hull)}<span class="v2">${Math.ceil(t.hull)}/${t.d.hull}${t.plate&&!t.plateOff?` <span class="dim" title="armor: front / left / right">⛨${Math.ceil(t.plate.F)}/${Math.ceil(t.plate.L)}/${Math.ceil(t.plate.R)}</span>`:''}</span></div>
      <div class="row"><span class="lab s">Shld</span>${bar(t.shield,t.d.shield,'sh')}<span class="v2">${t.shield.toFixed(0)}/${t.d.shield}${reinfAmt(t)?`<span style="color:#a5d8ff">+${reinfAmt(t).toFixed(0)}</span>`:''}</span></div></div>
      <div class="row dim sm">generator ${genLvl(t)?Math.round(genLvl(t)*100)+'%':'<span class="bad">OFF</span>'}</div>`;
   else h+=`<div class="row bad sm">Sensors destroyed — shields and hull unknown</div>`;
@@ -2245,14 +2274,15 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
     const aiRowHTML=(()=>{let h='';h+=`<div style="margin:2px 0 6px">${own(s)&&!s.ai?`<div class="row aiw" style="gap:4px"><button class="btn ${s.aiE?'aion':''}" data-act="aie" title="Simplified command: the AI runs this ship's generator, weapon loading, torpedo charging/holding, PD reloads and shield reinforcement. You still maneuver, pick targets and fire.">⚡ Energy: ${s.aiE?'<b>AI</b>':'Manual'}</button><button class="btn ${s.aiDC?'aion':''}" data-act="aidc" title="Simplified command: the AI assigns this ship's damage-control teams.">🔧 Repairs: ${s.aiDC?'<b>AI</b>':'Manual'}</button>${s.pd.length?`<button class="btn ${s.aiPD||s.aiE?'aion':''}" data-act="aipd" ${s.aiE?'disabled':''} title="Reload every PD mount automatically whenever there's energy for it (the generator's upkeep is protected). Included when Energy is on AI.">🛡 PD: ${s.aiPD||s.aiE?'<b>Auto</b>':'Manual'}</button>`:''}</div>`:''}</div>`;return h})();   // Dec 1 (David): Energy / Repairs / PD hand-offs sit at the very top, right under AI all / Forfeit / Rematch — no scrolling to reach them
     h+=`<div id="topstat" class="panel"><h2 style="display:flex;align-items:center;gap:4px"><span style="color:${s.color};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.name}</span> <span class="dim" style="text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">${s.d.name}</span>${ffBtns}</h2>${aiRowHTML}
      <div class="row" id="enrow"><span class="lab">Energy</span>${bar(avail,s.reactor,avail<0?'over':'en')}<span class="val">${avail.toFixed(1)}/${+s.reactor.toFixed(1)} <span class="dim">+${income(s).toFixed(1)}</span></span></div>
-     <div class="g2"><div class="row"><span class="lab s">Hull</span>${bar(s.hull,s.d.hull)}<span class="v2">${Math.ceil(s.hull)}/${s.d.hull}${s.d.armor?` <span class="dim" title="front armor: soaks hits from the front 180° after shields">⛨${Math.ceil(s.armor)}</span>`:''}</span></div>
+     <div class="g2"><div class="row"><span class="lab s">Hull</span>${bar(s.hull,s.d.hull)}<span class="v2">${Math.ceil(s.hull)}/${s.d.hull}${s.plate&&!s.plateOff?` <span class="dim" title="armor: front / left / right">⛨${Math.ceil(s.plate.F)}/${Math.ceil(s.plate.L)}/${Math.ceil(s.plate.R)}</span>`:''}</span></div>
       <div class="row"><span class="lab s">Shld</span>${bar(s.shield,s.d.shield,'sh')}<span class="v2">${s.shield.toFixed(0)}/${s.d.shield}${reinfAmt(s)?`<span style="color:#a5d8ff">+${reinfAmt(s).toFixed(0)}</span>`:''}</span></div></div>
      ${upkeepRow(s)}
      <div class="row dim sm">v <b class="txt">${vlen(s.vq,s.vr)}</b> hex/turn · facing ${fName(s.f)}${t?` · range to ${t.name} <b class="txt">${d}</b>`:''}</div></div>`;
     /* Nov 29 (David): shield controls back where they used to be — always shown under the status strip (no Shielding tab) */
     if(!s.d.noShield&&!s.ai)h+=`<div class="panel">${s.d.noShield?`<div class="row dim sm">No shield generator (tech level ${tlN(s.d.tl)})</div>`:`     <div class="row"><span class="lab">Generator</span><b class="${g>=1?'good':g?'warn':'bad'}">${g?Math.round(g*100)+'%':'OFF'}</b>${sd?[0,.25,.5,.75,1].map(l=>btn('gen:'+l,l?Math.round(l*100)+'%':'Off',canQueue(s,{type:'gen',lvl:l,cost:0}),!l?'Turn the generator off: no drain, but shields collapse to 0.':(gc*l)+' energy per turn, drained '+(+(gc*l/IMP).toFixed(3))+' each impulse. '+(l<1?'Below 100%: shields capped at '+Math.round(s.d.shield*l)+', regen ×'+l+', no reinforcement or repair.':'Full strength: full shields and regen; reinforcement and repair allowed.')+' Shields collapse to 0 if the generator goes off.')).join(''):''}</div>
      
-     ${s.d.runDark?`<div class="row"><span class="lab">Run Dark</span><b class="${darkOn(s)?'good':s.dark?'warn':'dim'}">${darkOn(s)?'ACTIVE':s.dark?(darkBroken(s)?'broken by fire → '+when(s.darkFiredT+5):'no shields'):'off'}</b>${sd?`<button class="btn${s.dark?' aion':''}" data-act="rundark" ${s.dark||genLvl(s)>=1-1e-9?'':'disabled'} title="Costs ${genCost(s)} energy per turn (${+(genCost(s)/IMP).toFixed(3)} each impulse) on top of the generator; needs the generator at 100% and shields up. Cuts the hit chance of direct fire (not missiles) from ships within 60° of the bow by 30%. Firing any weapon or lighting missiles cancels the effect for 4 impulses.">${s.dark?'Go light':'Run dark'}</button>`:''}</div>`:''}
+     ${s.plate?`<div class="row" style="flex-wrap:wrap;gap:3px 6px"><span class="lab">Armor</span>${s.plateOff?'<b class="dim">jettisoned</b>':`<b title="Soaks weapon hits from that side after shields; each hit has a ${Math.round(R.plateLeak*100)}% chance to slip past. The rear is open.">F ${Math.ceil(s.plate.F)} · L ${Math.ceil(s.plate.L)} · R ${Math.ceil(s.plate.R)}</b>${sd?(s.jetAsk?`<button class="btn" data-act="jettison:go" style="border-color:var(--warn);color:var(--warn)" title="Cannot be undone">Confirm jettison</button><button class="btn" data-act="jettison:no">Keep it</button>`:`<button class="btn" data-act="jettison:ask" title="Drop the armor shell for good: all armor is lost, the ship burns and turns like a light cruiser, and the three outside lasers come back on the spokes">Jettison armor</button>`):''}`}</div>`:''}
+           ${s.d.runDark?`<div class="row"><span class="lab">Run Dark</span><b class="${darkOn(s)?'good':s.dark?'warn':'dim'}">${darkOn(s)?'ACTIVE':s.dark?(darkBroken(s)?'broken by fire → '+when(s.darkFiredT+5):'no shields'):'off'}</b>${sd?`<button class="btn${s.dark?' aion':''}" data-act="rundark" ${s.dark||genLvl(s)>=1-1e-9?'':'disabled'} title="Costs ${genCost(s)} energy per turn (${+(genCost(s)/IMP).toFixed(3)} each impulse) on top of the generator; needs the generator at 100% and shields up. Cuts the hit chance of direct fire (not missiles) from ships within 60° of the bow by 30%. Firing any weapon or lighting missiles cancels the effect for 4 impulses.">${s.dark?'Go light':'Run dark'}</button>`:''}</div>`:''}
      <div class="row dim sm">${s.gen.from>T?`online ${when(s.gen.from)} · `:''}${g?`cap ${Math.round(shieldCap(s))} · `:''}regen <b class="txt">+${regenRate(s).toFixed(1)}</b>/turn <span title="Hit within the last 4 impulses: no regeneration (repair only). Hit within 12: base rate. Not hit for 12+ impulses: double rate.">(${['undamaged ×2','hit recently','under fire'][regenTier(s)]})</span></div>
      ${sd?`<div class="row">${btn('reinf:1','Reinforce +1',canQueue(s,{type:'reinf',n:1,cost:2}),'2 energy per point, lasts one turn (8 impulses); max 2 shield points per impulse')}${btn('reinf:2','+2',canQueue(s,{type:'reinf',n:2,cost:4}))}
       ${btn('repair:1','Repair +1',canQueue(s,{type:'repair',n:1,cost:2}),'2 energy per base-shield point (generator must run); max 2 shield points per impulse')}${btn('repair:2','+2',canQueue(s,{type:'repair',n:2,cost:4}))}</div>`:''}`}
@@ -2423,6 +2453,7 @@ function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.spli
   else if(k==='msdeploy')s.msDeploy=!s.msDeploy;
   else if(k==='msdef'){const nL=s.weapons.filter(w=>w.alive&&w.T.kind==='missile').length;s.msDef=clamp((s.msDef||0)+(+v),0,nL);for(const w of defLaunchers(s))s.fireSel.delete('w'+s.weapons.indexOf(w))}
   else if(k==='mslight')s.mslLight=!s.mslLight;
+  else if(k==='jettison'){if(v==='go')jettison(s);else s.jetAsk=v==='ask'}
   else if(k==='rundark'){if(!s.dark&&genLvl(s)<1-1e-9){log('Run Dark needs the shield generator at 100%','bad')}else s.dark=!s.dark}
   else if(k==='gen')queue(s,{type:'gen',lvl:+v,cost:0});
   else if(k==='reinf')queue(s,{type:'reinf',n:+v,cost:+v*REINF_COST});
@@ -2705,7 +2736,7 @@ function shipSVG(d,W,H,col){const P=(d.shape||[]).filter(Boolean);let x0=1e9,x1=
   const lines=(d.lines||[]).map(l=>{const a=tp(l[0],l[1]),b=tp(l[2],l[3]);return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}88" stroke-width="1"/>`}).join('');
   const dots=(d.dots||[]).map(q=>{const a=tp(q[0],q[1]);return `<circle cx="${a[0]}" cy="${a[1]}" r="${Math.max(1.5,2*sc)}" fill="none" stroke="${col}88"/>`}).join('');
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${path}" fill="#0c1622" stroke="${col}" stroke-width="1.6" style="filter:drop-shadow(0 0 4px ${col})" fill-rule="nonzero"/>${inner}${lines}${dots}</svg>`}
-const arcName=a=>a==='ALL'?'360°':a==='S'?'spinal':a==='SR30'?'spinal+30° R':a==='SL30'?'spinal+30° L':a;
+const arcName=a=>a==='ALL'?'360°':a==='S'?'spinal':a==='SR30'?'spinal+30° R':a==='SL30'?'spinal+30° L':a==='L240'?'left 240°':a==='R240'?'right 240°':a;
 function shipTipHTML(k){const d=SHIPS[k],fc=FACTIONS[d.faction].color,g={};
   for(const [wk,arc] of d.weapons){const w=WT[wk];if(w.kind==='missile')continue;(g[wk]=g[wk]||[]).push(arcName(arc))}
   const tl2=d.tl<=2;
@@ -2714,7 +2745,7 @@ function shipTipHTML(k){const d=SHIPS[k],fc=FACTIONS[d.faction].color,g={};
     const cost=w.kind==='torp'?`${w.perTurn}/turn ×3`:w.kind==='ap'?`${w.cost} over 2 turns`:w.kind==='missile'?'free':`${w.cost}`;
     return `<tr><td><b>${arcs.length}× ${w.ab}</b></td><td class="dim">${w.name}</td><td>${Object.entries(cnt).map(([a,n])=>(n>1?n+' ':'')+a).join(' · ')}</td><td class="num">${dmg} dmg</td><td class="num dim">${cost} E</td></tr>`}).join('');
   const ms=d.weapons.filter(([wk])=>WT[wk].kind==='missile').length;const pdc={};d.pd.forEach(a=>pdc[arcName(a)]=(pdc[arcName(a)]||0)+1);
-  const traits=[d.noShield?'no shields':'',d.armor?`front armor ${d.armor}`:'',d.evade?`${Math.round(d.evade*100)}% harder to hit`:'',d.moveMul?`maneuvers ×${d.moveMul}`:'',d.runDark?'Run Dark (−30% to direct-fire hit chance from the bow arc)':'',d.pdKind==='chain'?'chain-gun PD (free)':''].filter(Boolean).join(' · ');
+  const traits=[d.noShield?'no shields':'',d.plate?`armor ${d.plate} on the front, left and right (jettisonable)`:'',d.evade?`${Math.round(d.evade*100)}% harder to hit`:'',d.moveMul?`maneuvers ×${d.moveMul}`:'',d.runDark?'Run Dark (−30% to direct-fire hit chance from the bow arc)':'',d.pdKind==='chain'?'chain-gun PD (free)':''].filter(Boolean).join(' · ');
   return `<div class="tip-h"><span style="color:${fc}">${d.name}</span> <span class="dim">TL${tlN(d.tl||4)}</span></div>
    <div class="tip-b"><div class="tip-s">${shipSVG(d,120,150)}</div><div class="tip-w">
    <div class="dim" style="margin-bottom:4px">Shields <b>${d.noShield?'—':d.shield}</b> · Hull <b>${d.hull}</b> · Reactor <b>${d.reactor}</b>${d.genCost&&!d.noShield?` · Generator ${d.genCost}`:''}</div>
@@ -3285,7 +3316,7 @@ function mpTryCommit(){if(phase!=='decide')return;
 // ---- guest side ----
 let mpBid=null;
 function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=$('start').style.display!=='none'||!ships.length||m.bid!==mpBid;mpBid=m.bid;const old=ships,pi=old.indexOf(P);
-  ships=m.ships.map(o=>{const s={...o};s.d=SHIPS[o.key];s.weapons=o.weapons.map(w=>({...w,T:WT[w.t]}));s.fireSel=new Set(o.fireSel);s.fireTgt={};s.isPlayer=s.owner===ME;s.hist=[];
+  ships=m.ships.map(o=>{const s={...o};s.d=SHIPS[o.key];if(s.plateOff&&typeof plateOffD==='function')s.d=plateOffD(s.d);s.weapons=o.weapons.map(w=>({...w,T:WT[w.t]}));s.fireSel=new Set(o.fireSel);s.fireTgt={};s.isPlayer=s.owner===ME;s.hist=[];
     const prev=old.find(x=>x.name===o.name&&x.key===o.key&&x.team===s.team);if(prev)s.drawAng=prev.drawAng;return s});
   ships.forEach((s,i)=>{const ti=m.ships[i].target;s.target=ti>=0?ships[ti]:null});
   for(const s of ships){s.damaged=s.damaged||[];s.dc=(s.dc||[]).map(j=>({...j,box:s.damaged.find(b=>b.id===j.box.id)||j.box}))}
@@ -4370,10 +4401,10 @@ const dbOne=w=>w.kind==='torp'?Math.round(w.perTurn*6*(w.dmgMul||1)):w.kind==='l
 const dbRate=(w,tl)=>w.kind==='torp'?1/3:w.kind==='ap'?.5:w.kind==='beam'&&!w.battery&&tl>=5?2:1;                                 // shots per turn
 const dbEnergy=(w,tl)=>w.kind==='torp'?w.perTurn:w.kind==='ap'?w.cost/2:w.battery||w.kind==='missile'?0:(w.cost||0)*dbRate(w,tl);  // energy per turn, firing flat out
 const dbBears=(arc,b)=>{const A=ARCS[arc]||[0,180];return Math.abs(((b-A[0])%360+540)%360-180)<=A[1]+1e-6};
-const dbArc=a=>({ALL:'360°',S:'spinal (dead ahead)',F:'forward 60°',FX:'forward 240°',FH:'forward 180°',RH:'rear 180°',LS:'left side',RS:'right side',LX:'forward-left',RX:'forward-right',SR30:'spinal, 30° right',SL30:'spinal, 30° left'})[a]||a;
+const dbArc=a=>({ALL:'360°',S:'spinal (dead ahead)',F:'forward 60°',FX:'forward 240°',FH:'forward 180°',RH:'rear 180°',LS:'left side',RS:'right side',LX:'forward-left',RX:'forward-right',L240:'left 240°',R240:'right 240°',SR30:'spinal, 30° right',SL30:'spinal, 30° left'})[a]||a;
 const dbFix=x=>x==null?'—':(Math.abs(x-Math.round(x))<.05?String(Math.round(x)):x.toFixed(1));
 
-function dbStats(k){const d=SHIPS[k],tl=d.tl||4,fake={d};
+function dbStats(k){const d=SHIPS[k],tl=d.tl||4,fake={d,plate:d.plate?{F:d.plate,L:d.plate,R:d.plate}:null,plateOff:false};
   const guns=d.weapons.map(([wk,arc])=>({w:WT[wk],arc})).filter(m=>m.w.kind!=='missile'),ms=d.weapons.map(([wk])=>WT[wk]).filter(w=>w.kind==='missile');
   let aAll=0,pAll=0,aBest=0,pBest=0,wE=0;
   for(const m of guns){aAll+=dbOne(m.w);pAll+=dbOne(m.w)*dbRate(m.w,tl);wE+=dbEnergy(m.w,tl)}
@@ -4383,7 +4414,7 @@ function dbStats(k){const d=SHIPS[k],tl=d.tl||4,fake={d};
   const gen=d.noShield?0:(d.genCost||R.genCost),small=!(d.big&&!d.agile),mm=d.moveMul||1;
   const pdc={};(d.pd||[]).forEach(a=>pdc[dbArc(a)]=(pdc[dbArc(a)]||0)+1);
   const g={};for(const m of d.weapons){const key=m[0]+'|'+dbArc(m[1]);g[key]=(g[key]||0)+1}
-  const traits=[d.noShield?'No shields':'',d.armor?`Front armor ${d.armor}`:'',d.evade?`${Math.round(d.evade*100)}% harder to hit`:'',d.agile?'Agile: handles like a destroyer':'',d.moveMul&&d.moveMul!==1?`Maneuver cost ×${d.moveMul}`:'',
+  const traits=[d.noShield?'No shields':'',d.plate?`Armor ${d.plate} on the front, left and right; each hit has a ${Math.round(R.plateLeak*100)}% chance to slip past. In the shell: burns and pivots at heavy-cruiser cost, turns 30° an impulse. Jettison it for light-cruiser handling (burn ${R.burn*hullMv(d)}, pivot ${R.pivot*hullMv(d)/2})`:'',d.evade?`${Math.round(d.evade*100)}% harder to hit`:'',d.agile?'Agile: handles like a destroyer':'',d.moveMul&&d.moveMul!==1?`Maneuver cost ×${d.moveMul}`:'',
     d.runDark?'Run Dark (−30% to direct fire against it from the bow arc)':'',d.pdKind==='chain'?'Chain-gun point defense (free)':'',d.accShift?`Targeting computer reaches ${d.accShift} hexes farther`:'',d.broadside?'Broadside ship':'',
     d.artillery?'Artillery: holds at range and fires from there':'',d.freighter?'Transport':'',d.dcTeams?`${d.dcTeams} damage-control teams`:''].filter(Boolean);
   return{k,d,tl,fc:FACTIONS[d.faction].color,pts:typeof shipPts==='function'?shipPts(k):null,
@@ -4464,6 +4495,7 @@ function openShipDB(){let el=$('shipdb');if(el)el.remove();el=document.createEle
       ${hd('Defense')}
       ${row('Hull',x=>x.hull,1)}
       ${row('Shields',x=>x.shield,1,{txt:(x,v)=>v?dbFix(v):'none'})}
+      ${S.some(x=>x.d.plate)?row('Armor (front / left / right)',x=>x.d.plate?3*x.d.plate:0,1,{txt:x=>x.d.plate?`${x.d.plate} / ${x.d.plate} / ${x.d.plate}`:'—'}):''}
       ${row('Shield regeneration per turn',x=>x.regen,1,{txt:(x,v)=>v?dbFix(v):'—'})}
       ${row('Point-defense mounts',x=>x.pd,1,{sub:x=>x.pdTxt})}
       ${hd('Energy')}
