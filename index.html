@@ -417,7 +417,7 @@ SHIPS.huniferdd={faction:'Hunifer',cls:'Frigate',weight:55,name:'Hunifer Frigate
    wings and a rounded stern shaved flat across the back.
    His spec: sleek (5% harder to hit, 90% of a destroyer's hull, like the Hunibler), 8 missile racks (2 missiles each, never reloaded), 2 Miniature Energy Torpedoes, one Small Laser
    to each side. Everything he didn't specify matches the other destroyers: shields, reactor, point defense, handling. ---- */
-FACTIONS.Govorian={color:'#2c46c9',full:'Govorian Resistance',blurb:'Scrappy, fast raiders: sleek hulls, one-shot missile racks, miniature torpedoes and light guns'};
+FACTIONS.Govorian={color:'#2c46c9',full:'Govorian Resistance',blurb:'Scrappy, fast raiders: sleek hulls that turn tighter than anyone their size, one-shot missile racks, miniature torpedoes and light guns'};
 SHIPS.govdd={faction:'Govorian',cls:'Destroyer',weight:60,name:'Govorian Destroyer',short:'Govorian DD',color:'#2c46c9',laser:'#7fa2ff',torp:'#a8c0ff',hull:58,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'alpha',evade:.05,
   shape:[[23.0,-5.0],[20.9,-7.6],[-2.9,-9.7],[-4.8,-10.4],[-4.8,-12.6],[-2.9,-14.3],[0.0,-15.5],[8.6,-16.9],[17.3,-18.2],[14.8,-20.9],[10.8,-22.0],[-3.6,-22.0],[-11.5,-20.9],[-14.0,-19.4],[-17.3,-15.1],[-19.4,-10.5],[-19.4,10.5],[-17.3,15.1],[-14.0,19.4],[-11.5,20.9],[-3.6,22.0],[10.8,22.0],[14.8,20.9],[17.3,18.2],[8.6,16.9],[0.0,15.5],[-2.9,14.3],[-4.8,12.6],[-4.8,10.4],[-2.9,9.7],[20.9,7.6],[23.0,5.0]],
   lines:[[-12.2,-6.5,-12.2,6.5]],dots:[[13.7,0]],
@@ -813,7 +813,7 @@ function boxValid(t,x,from,zone){const side=norm(Math.atan2(from.y-t.px.y,from.x
 const engMul=s=>[1,1.5,2,Infinity][s.dmgEng||0];
 // Nov 20 (David): max pivot per impulse, in 30° steps — cruisers 60°, small ships 90°; Hunibler/Hunifer cruisers 90°, their small ships 120°; Dreadnought 30°
 const rotQ=s=>s.queue.reduce((a,x)=>a+(x.type==='pivot'?x.dir:x.type==='burn'?(BURNS[x.a].turn||0):0),0);   // net rotation queued this impulse, in 30° steps
-const maxPiv=s=>s.d.pivotMax??(s.d.faction==='Hunibler'||s.d.faction==='Hunifer'||s.d.faction==='Billyon'||s.d.faction==="Si'gian"?(s.d.big?3:4):(s.d.big?2:3));
+const maxPiv=s=>s.d.pivotMax??(s.d.faction==='Hunibler'||s.d.faction==='Hunifer'||s.d.faction==='Billyon'||s.d.faction==="Si'gian"||s.d.faction==='Govorian'?(s.d.big?3:4):(s.d.big?2:3));   /* Dec 5 (David): Govorians turn better too — 120° an impulse for small ships, 90° for big ones */
 const foreMul=s=>[1,1.5,2,Infinity][s.dmgThrF||0];   // Nov 20 (David): fore thrusters fire the reverse burn
 /* Nov 22 (David): evasive maneuvering — jerky port + starboard thruster jinks that leave the ship in its hex. Costs one 30° pivot each way (with thruster damage); not in an impulse with a pivot. That impulse, direct fire by AND against the ship is 30% less accurate. */
 const evadeCost=s=>pivotCost(s,1)+pivotCost(s,-1);
