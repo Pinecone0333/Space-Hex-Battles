@@ -418,7 +418,7 @@ SHIPS.huniferdd={faction:'Hunifer',cls:'Frigate',weight:55,name:'Hunifer Frigate
    His spec: sleek (5% harder to hit, 90% of a destroyer's hull, like the Hunibler), 8 missile racks (2 missiles each, never reloaded), 2 Miniature Energy Torpedoes, one Small Laser
    to each side. Everything he didn't specify matches the other destroyers: shields, reactor, point defense, handling. ---- */
 FACTIONS.Govorian={color:'#2c46c9',full:'Govorian Resistance',lore:'Rebels who refused to accept the surrender of Govoria to the Dogahr Empire. They carry on the fight with hit-and-run raids throughout Dogahr space.',blurb:'Scrappy, fast raiders: sleek hulls that turn tighter than anyone their size, one-shot missile racks, miniature torpedoes and light guns'};
-SHIPS.govdd={faction:'Govorian',cls:'Destroyer',weight:60,name:'Govorian Destroyer',short:'Govorian DD',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:58,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'alpha',evade:.05,
+SHIPS.govdd={faction:'Govorian',cls:'Destroyer',weight:60,name:'Govorian Destroyer',short:'Govorian DD',color:'#2c46c9',laser:'#b4ff00',torp:'#c6ff3a',hull:58,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'alpha',evade:.05,
   shape:[[23.0,-5.0],[20.9,-7.6],[-2.9,-9.7],[-4.8,-10.4],[-4.8,-12.6],[-2.9,-14.3],[0.0,-15.5],[8.6,-16.9],[17.3,-18.2],[14.8,-20.9],[10.8,-22.0],[-3.6,-22.0],[-11.5,-20.9],[-14.0,-19.4],[-17.3,-15.1],[-19.4,-10.5],[-19.4,10.5],[-17.3,15.1],[-14.0,19.4],[-11.5,20.9],[-3.6,22.0],[10.8,22.0],[14.8,20.9],[17.3,18.2],[8.6,16.9],[0.0,15.5],[-2.9,14.3],[-4.8,12.6],[-4.8,10.4],[-2.9,9.7],[20.9,7.6],[23.0,5.0]],
   lines:[[-12.2,-6.5,-12.2,6.5]],dots:[[13.7,0]],
   weapons:[['NT','S'],['NT','S'],['SL','LS'],['SL','RS'],...rep(8,['MR','ALL'])],pd:['FX','ALL']};
@@ -447,14 +447,14 @@ SHIPS.jackff={faction:"Jacksa'an",cls:'Frigate',weight:55,name:"Jacksa'an Frigat
    The torpedoes are Miniatures (David corrected 'light' to mini). Claude's picks: spinal like the Destroyer's; light-cruiser class (reactor, PD, points);
    sleek like the Destroyer (5% harder to hit, 90% of a light cruiser's hull); the Destroyer's outline stretched 30% longer and 10% wider. */
 {const G=SHIPS.govdd,X=L=>L.map(p=>p.map((v,i)=>+(v*(i%2?1.1:1.3)).toFixed(1)));
-SHIPS.govatk={faction:'Govorian',cls:'Attack Cruiser',ptsCls:'Light Cruiser',weight:78,name:'Govorian Attack Cruiser',short:'Govorian Attack',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:81,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
+SHIPS.govatk={faction:'Govorian',cls:'Attack Cruiser',ptsCls:'Light Cruiser',weight:78,name:'Govorian Attack Cruiser',short:'Govorian Attack',color:'#2c46c9',laser:'#b4ff00',torp:'#c6ff3a',hull:81,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
   shape:X(G.shape),lines:[...X(G.lines),[-6,-8.5,-6,8.5]],dots:[[17.8,0],[4,0]],
   weapons:[...rep(4,['NT','S']),['ML','LS'],['ML','RS'],...rep(12,['MR','ALL'])],pd:['FX','FX','ALL']}}
 /* Dec 5 (David): Govorian Command Cruiser — a third wing above the ship; 18 racks, 6 Miniature Energy Torpedoes; the Attack Cruiser's (light-cruiser) reactor, hull only slightly higher.
    Claude's picks: hull 115 (Attack Cruiser 108); keeps the Attack Cruiser's two Medium Lasers, shields, PD, sleekness and class; the outline a little larger again, with the
    dorsal wing drawn as a slim fin down the centreline (seen from above, that is all of it that shows). */
 {const G=SHIPS.govdd,X=L=>L.map(p=>p.map((v,i)=>+(v*(i%2?1.2:1.4)).toFixed(1)));
-SHIPS.govcmd={faction:'Govorian',cls:'Command Cruiser',ptsCls:'Light Cruiser',weight:79,name:'Govorian Command Cruiser',short:'Govorian Command',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:86,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
+SHIPS.govcmd={faction:'Govorian',cls:'Command Cruiser',ptsCls:'Light Cruiser',weight:79,name:'Govorian Command Cruiser',short:'Govorian Command',color:'#2c46c9',laser:'#b4ff00',torp:'#c6ff3a',hull:86,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
   shape:X(G.shape),lines:[[12,0,-6,-4],[-6,-4,-27.2,-4],[-27.2,4,-6,4],[-6,4,12,0]],dots:[[20.5,0]],
   weapons:[...rep(6,['NT','S']),['ML','LS'],['ML','RS'],...rep(18,['MR','ALL'])],pd:['FX','FX','ALL']}}
 // ---- Chemantar (Nov 18, David): purple, fire light green. Placeholder outlines until David's sprites ----
