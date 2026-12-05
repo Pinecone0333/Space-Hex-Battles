@@ -450,6 +450,13 @@ SHIPS.jackff={faction:"Jacksa'an",cls:'Frigate',weight:55,name:"Jacksa'an Frigat
 SHIPS.govatk={faction:'Govorian',cls:'Attack Cruiser',ptsCls:'Light Cruiser',weight:78,name:'Govorian Attack Cruiser',short:'Govorian Attack',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:81,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
   shape:X(G.shape),lines:[...X(G.lines),[-6,-8.5,-6,8.5]],dots:[[17.8,0],[4,0]],
   weapons:[...rep(4,['NT','S']),['ML','LS'],['ML','RS'],...rep(12,['MR','ALL'])],pd:['FX','FX','ALL']}}
+/* Dec 5 (David): Govorian Command Cruiser — a third wing above the ship; 18 racks, 6 Miniature Energy Torpedoes; the Attack Cruiser's (light-cruiser) reactor, hull only slightly higher.
+   Claude's picks: hull 115 (Attack Cruiser 108); keeps the Attack Cruiser's two Medium Lasers, shields, PD, sleekness and class; the outline a little larger again, with the
+   dorsal wing drawn as a slim fin down the centreline (seen from above, that is all of it that shows). */
+{const G=SHIPS.govdd,X=L=>L.map(p=>p.map((v,i)=>+(v*(i%2?1.2:1.4)).toFixed(1)));
+SHIPS.govcmd={faction:'Govorian',cls:'Command Cruiser',ptsCls:'Light Cruiser',weight:79,name:'Govorian Command Cruiser',short:'Govorian Command',color:'#2c46c9',laser:'#46ff6e',torp:'#5dff7a',hull:86,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',evade:.05,
+  shape:X(G.shape),lines:[[12,0,-6,-4],[-6,-4,-27.2,-4],[-27.2,4,-6,4],[-6,4,12,0]],dots:[[20.5,0]],
+  weapons:[...rep(6,['NT','S']),['ML','LS'],['ML','RS'],...rep(18,['MR','ALL'])],pd:['FX','FX','ALL']}}
 // ---- Chemantar (Nov 18, David): purple, fire light green. Placeholder outlines until David's sprites ----
 FACTIONS.Chemantar={color:'#7b2fd6',full:'Chemantar Empire',lore:'Venerable Alpha Quadrant empire. Controls a vast swath of territory between the galactic core and Earth. Imperialistic and expansionist, it conquers worlds and uses them to feed its war machine.',blurb:'Artillery cruisers: antiproton lances, laser batteries, light torpedoes'};
 const CHEM={faction:'Chemantar',color:'#7b2fd6',laser:'#9dff8a',torp:'#b8ff9e'};
@@ -701,7 +708,7 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
 {const set=(k,r)=>{SHIPS[k].reactor=r;if(SHIPS[k+'3'])SHIPS[k+'3'].reactor=r-(SHIPS[k].genCost||0)};
  for(const k of ['albatross','hunold','hunifer','chemart','chemcru'])set(k,36);
- for(const k of ['lcruiser','dogart','jackcl','govatk','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
+ for(const k of ['lcruiser','dogart','jackcl','govatk','govcmd','earthcl','chematk','golthanart','sigcl','billcl'])set(k,32);
  set('baangraid',28);set('chemdbl',72)}   // Dec 1 (David): medium cruisers 36 (was 32), light cruisers 32 (was 30); the Raider keeps its -4, the Double is still two Artillery Cruisers
 /* Nov 26 (David): cruisers closer to heavy cruisers in durability. Medium cruisers 20 shields / 135 hull, light cruisers 20 / 120 (heavies 25 / 150).
    Sleek hulls (Hunibler, Hunifer, Si'gian, Billyon) keep 90% of their class hull; Blokai keep 1.5x shields; the Chemantar Double = two Artillery Cruisers. TL3/TL2 copies follow (no shields). */
@@ -710,6 +717,7 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
  for(const k of ['hunold','hunifer'])dur(k,Math.round(135*.9),20);
  for(const k of ['lcruiser','dogart','jackcl','earthcl','chematk','golthanart','baangraid'])dur(k,120,20);
  for(const k of ['sigcl','billcl','govatk'])dur(k,Math.round(120*.9),20);
+ dur('govcmd',115,20);
  dur('blokaicl',120,30);dur('chemdbl',270,40)}
 /* Nov 26 (David: 'two destroyers should beat a light cruiser most of the time'): small-ship ladder raised.
    Destroyers 15 / 70, frigates 12 / 60, heavy frigates 65 hull (shields 13), light frigates 55 hull (shields 11), corvettes 10 / 30.
