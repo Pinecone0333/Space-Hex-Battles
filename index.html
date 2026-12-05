@@ -1236,7 +1236,7 @@ function commit(){
       if(s.msDeploy===true||s.msDeploy>0){if(s.msDeploy!==true)s.msDeploy--;missiles.push(newMissile(s,t,{dmg:w.T.dmg,dorm:true,split:w.T.split||0}));if(own(s))sfx('missile',.35);continue}
       s.darkFiredT=T;fireRec(s,w.T.ab,K,0,t);missiles.push(newMissile(s,t,{dmg:w.T.dmg,split:w.T.split||0}));sfx('missile',fr(s)?1:.65);continue}
     let dmg=K==='lance'?lanceDmg(w.T,hexDist(s,t)):w.T.dmg;if(K==='torp'){dmg=torpDmg(w);w.cdT=T+IMP;w.stages=0;w.paid=0;w.charging=false;w.holding=false;w.state='idle';for(const o of ships)if(o.team!==s.team&&!s.weapons.some(v=>v!==w&&v.alive&&v.T.kind==='torp'&&v.stages>=3)){(o.torpMem||(o.torpMem={}))[s.name]=false;(o.torpSeen||(o.torpSeen={}))[s.name]=T}}else if(w.T.battery){w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else{w.state='empty';w.readyT=Infinity}}else w.state='idle';
-    const tE=K==='torp'?+(dmg/2).toFixed(2):undefined;fireRec(s,w.T.ab,K,dmg,t);shots.push({s,t,kind:K,fx:w.T.fx,bar:w.T.bar,bw:w.T.bw,dmg,tE,...shotRoll(s,key,t)})}};
+    const tE=K==='torp'?+(dmg/2).toFixed(2):undefined;fireRec(s,w.T.ab,K,dmg,t);shots.push({s,t,kind:K,fx:w.T.fx,bar:w.T.bar,bw:w.T.bw,mini:w.T===WT.NT,dmg,tE,...shotRoll(s,key,t)})}};
   for(const s of alive()){if(!s.mslLight)continue;s.mslLight=false;const t=tgt(s);if(!t)continue;let n=0;
     for(const m of missiles){if(m.dead||!m.dorm||m.owner!==s)continue;const a=Math.atan2(t.px.y-m.px.y,t.px.x-m.px.x);m.dorm=false;m.target=t;m.age=0;m.h=a;m.ld=Math.round(Math.hypot(t.px.x-m.px.x,t.px.y-m.px.y)/HS);m.vx+=Math.cos(a)*HS;m.vy+=Math.sin(a)*HS;n++}
     if(n){s.darkFiredT=T;fireRec(s,'MS','missile',0,t,n);sfx('missile',fr(s)?1:.65);if(own(s))log(`${s.name}: ${n} deployed missile${n>1?'s':''} lit → ${t.name}`,'good')}}
@@ -1268,7 +1268,7 @@ function commit(){
     else if(sh.fx==='rail')f={type:'rail',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.55,max:.55,color:'#d8ecff',snd:['rail',vol*.7]};   // railgun turret: a hypervelocity streak, sparks on impact
     else if(sh.kind==='slug'){const n=sh.hit?14+Math.round(sh.dmg/2):0;f={type:'rail',x1:A.x,y1:A.y,x2:tx,y2:ty,t:1.1,max:1.1,color:'#ffe066',core:'#fff6c8',spark:'#ffe066',chonk:1+Math.min(1,sh.dmg/16),hit:!!sh.hit,snd:['rail',vol],   /* Nov 25 (David): a chonky slug — thick glowing streak, and on a hit an explosive burst of sparks and debris off the target */
       sp:Array.from({length:n},(_,i)=>({a:Math.random()*Math.PI*2,v:.5+Math.random(),l:.4+Math.random()*.8,c:['#ffffff','#fff1a8','#ffd04d','#ff9a3c'][i%4],deb:i%5===0}))}}   // Nov 24 (David): coilguns use the railgun streak, in coilgun gold
-    else if(sh.kind==='torp')f={type:'etorp',x1:A.x,y1:A.y,x2:tx,y2:ty,t:1.6,max:1.6,col:sh.s.d.torp,r:2.2+sh.dmg/14,snd:['torp',vol]};   // Nov 24 (David): energy torpedo — a fast ball of light with a trail, flash on arrival
+    else if(sh.kind==='torp')f={type:'etorp',x1:A.x,y1:A.y,x2:tx,y2:ty,t:1.6,max:1.6,col:sh.s.d.torp,r:2.2+sh.dmg/14,mini:sh.mini,snd:['torp',vol]};   // Nov 24 (David): energy torpedo — a fast ball of light with a trail, flash on arrival
     else if(sh.kind==='pd'&&sh.s.d.pdKind==='chain')f={type:'chain',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.6,max:.6,color:'#ffd27a',snd:['chain',vol]};
     else if(sh.kind==='beam'||sh.kind==='pd')f={type:'beam',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.9,max:.9,color:sh.kind==='pd'?'#e8f6ff':sh.s.d.laser,w:sh.kind==='pd'?1:sh.bw?sh.bw:sh.bar?1.4:sh.dmg>=12?4.5:1.4,n:sh.kind==='pd'?1:sh.bar?sh.bar:sh.dmg>=12?1:sh.dmg>=8?3:sh.dmg>=6?2:1,   /* Nov 25 (David): no thick beams — small lasers fire from a one-barrel cannon, medium two, heavy three; the Titan Laser is one BEEG beam */
       snd:[sh.kind==='pd'?'pd':sh.dmg>8?'laserH':'laserM',vol]};
@@ -1438,7 +1438,7 @@ function hitP0(s,key,t){const d=hexDist(s,t),ev=t.d.evade||0;if(key.startsWith('
 function applyDamage(t,dmg,src,fromPt,sub){if(t.dead)return;if(t.visHull==null)t.visHull=t.hull;applyDamage0(t,dmg,src,fromPt,sub);if(FXD>0)fx.push({type:'hvis',si:ships.indexOf(t),h:t.hull,t:.01,max:.01,d:FXD});   /* Nov 29 audit: carries the ship's number, not the ship — the whole ship object (with its cached sprite outline) could not be sent to guests, and the host froze on the first delayed hit of an online game */else t.visHull=t.hull}
 const PLATE_N={F:'front',L:'left',R:'right'};
 function plateFace(t,from){const b=norm(Math.atan2(from.y-t.px.y,from.x-t.px.x)-fAng(t.f)),a=Math.abs(b);return a<=60*D2R+1e-6?'F':a<=150*D2R+1e-6?(b<0?'L':'R'):null}
-const plateOffD=d=>{if(!d.shapeOff)return d;if(!d._off){hullMv(d);d._off={...d,shape:d.shapeOff,lines:d.linesOff,dots:d.dotsOff}}return d._off};   // the same ship drawn without its shell
+const plateOffD=d=>{if(!d.shapeOff)return d;if(!d._off){hullMv(d);d._off={...d,shape:d.shapeOff,lines:d.linesOff,dots:d.dotsOff,_hp:undefined,_dm:undefined,_arD:undefined,_off:undefined}   /* Dec 5: don't carry the shell's cached outline over */}return d._off};   // the same ship drawn without its shell
 function jettison(s){if(!s.plate||s.plateOff||s.dead)return;s.plateOff=true;s.jetAsk=false;s.plate={F:0,L:0,R:0};
   for(const wi of Object.values(s.d.plateW||{})){const w=s.weapons[wi];if(!w||w.alive)continue;const b=(s.damaged||[]).find(x=>x.k==='w'&&x.i===wi);   // new turrets rise on the spokes
     if(b){s.damaged=s.damaged.filter(x=>x!==b);s.dc=(s.dc||[]).filter(j=>j.box!==b);s.queue=s.queue.filter(q=>!((q.type==='dc'||q.type==='dccancel')&&q.id===b.id));s.boxes.push(b)}
@@ -2630,11 +2630,14 @@ function render(){const dpr=devicePixelRatio;ctx.fillStyle='#04070c';ctx.fillRec
       ctx.restore()}
     if(f.type==='etorp'){const k=1-f.t/f.max,fl=Math.min(1,k/.65),   /* Nov 24 (David): ~1 s in flight so the ball is plainly visible before it hits */
       e=1-Math.pow(1-fl,2),X1=sx(f.x1),Y1=sy(f.y1),X2=sx(f.x2),Y2=sy(f.y2),hx=X1+(X2-X1)*e,hy=Y1+(Y2-Y1)*e,R=f.r*dpr*Math.max(1,cam.s*1.2);ctx.save();ctx.globalAlpha=1;   /* Nov 24 (David): fix — it was inheriting another effect's fading alpha, so torpedoes flickered in and out */
-      if(fl<1){const ang=Math.atan2(Y2-Y1,X2-X1),H=R*1.9,L=H*16;ctx.translate(hx,hy);ctx.rotate(ang);   /* Nov 24 (David's sketch): a symmetrical teardrop — round glowing head, a long body tapering to a point behind it */
+      if(f.mini&&fl<1){const ang=Math.atan2(Y2-Y1,X2-X1),H=R*1.9*.75;ctx.translate(hx,hy);ctx.rotate(ang);   /* Dec 5 (David): Miniature torpedoes are smaller and oval, not a round-headed teardrop */
+        const g=ctx.createRadialGradient(0,0,0,0,0,H*2.4);g.addColorStop(0,f.col);g.addColorStop(.7,f.col+'dd');g.addColorStop(1,f.col+'00');ctx.shadowColor=f.col;ctx.shadowBlur=10*dpr;ctx.fillStyle=g;ctx.save();ctx.scale(1,.4);ctx.beginPath();ctx.arc(0,0,H*2.4,0,7);ctx.fill();ctx.restore();
+        ctx.shadowBlur=0;ctx.fillStyle='#ffffffdd';ctx.beginPath();ctx.ellipse(0,0,H*1.2,H*.4,0,0,7);ctx.fill()}
+      else if(fl<1){const ang=Math.atan2(Y2-Y1,X2-X1),H=R*1.9,L=H*16;ctx.translate(hx,hy);ctx.rotate(ang);   /* Nov 24 (David's sketch): a symmetrical teardrop — round glowing head, a long body tapering to a point behind it */
         const g=ctx.createLinearGradient(-L,0,H,0);g.addColorStop(0,f.col+'00');g.addColorStop(.55,f.col+'aa');g.addColorStop(1,f.col);
         ctx.shadowColor=f.col;ctx.shadowBlur=16*dpr;ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-L,0);ctx.bezierCurveTo(-L*.5,-H*.4,-H*1.4,-H*1.05,0,-H);ctx.arc(0,0,H,-Math.PI/2,Math.PI/2);ctx.bezierCurveTo(-H*1.4,H*1.05,-L*.5,H*.4,-L,0);ctx.closePath();ctx.fill();
         ctx.shadowBlur=0;const c=ctx.createRadialGradient(H*.1,0,0,H*.1,0,H*.6);c.addColorStop(0,'#ffffff');c.addColorStop(.55,'#ffffffdd');c.addColorStop(1,'#ffffff00');ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,0,H*.7,H*.55,0,0,7);ctx.fill()}   // tighter white nucleus (Nov 24, David)
-      else{const q=(k-.65)/.35;ctx.globalAlpha=Math.max(0,1-q);ctx.shadowColor=f.col;ctx.shadowBlur=20*dpr;ctx.fillStyle=f.col;ctx.beginPath();ctx.arc(X2,Y2,R*(1.5+3*q),0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.globalAlpha=Math.max(0,1-q*1.6);ctx.beginPath();ctx.arc(X2,Y2,R*(1+q),0,7);ctx.fill()}   // flash on arrival
+      else{const q=(k-.65)/.35,R0=R;{const R=f.mini?R0*.6:R0;ctx.globalAlpha=Math.max(0,1-q);ctx.shadowColor=f.col;ctx.shadowBlur=20*dpr;ctx.fillStyle=f.col;ctx.beginPath();ctx.arc(X2,Y2,R*(1.5+3*q),0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.globalAlpha=Math.max(0,1-q*1.6);ctx.beginPath();ctx.arc(X2,Y2,R*(1+q),0,7);ctx.fill()}}   // flash on arrival
       ctx.restore()}
     if(f.type==='chain'){const k=1-f.t/f.max,x1=sx(f.x1),y1=sy(f.y1),X2=sx(f.x2),Y2=sy(f.y2);ctx.save();ctx.fillStyle=f.color;ctx.shadowColor=f.color;ctx.shadowBlur=4*dpr;   // chain gun: a stream of tracer rounds
       for(let i=0;i<7;i++){const u=k*1.6-i*.09;if(u<0||u>1)continue;ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(x1+(X2-x1)*u,y1+(Y2-y1)*u,1.4*dpr,0,7);ctx.fill()}
@@ -2679,10 +2682,10 @@ let _scr=null;
 /* Nov 26 (David): three different damage looks per ship design for each damage level (variant 0-2, seeded per design so each stays stable);
    each ship picks one at random whenever it reaches a new level. Hairline cracks are spidery: rays from an impact point that fork. */
 function dmgMarks(d,v=0){const C=d._dm||(d._dm=[]);if(C[v])return C[v];const P=d._hp||(d._hp=hullPath(d));_scr=_scr||document.createElement('canvas').getContext('2d');
-  let seed=v*7919+1;for(const p of d.shape)if(p)seed=(seed*31+Math.round(p[0]*7+p[1]*13))|0;const R=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  let seed=v*7919+1+(d.seedAdd||0);for(const p of d.shape)if(p)seed=(seed*31+Math.round(p[0]*7+p[1]*13))|0;const R=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
   for(let k=0;k<5;k++)R();
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of d.shape)if(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const sz=Math.max(x1-x0,y1-y0);
-  const pt=()=>{for(let i=0;i<60;i++){const x=x0+R()*(x1-x0),y=y0+R()*(y1-y0);if(_scr.isPointInPath(P,x,y))return[x,y]}return[(x0+x1)/2,(y0+y1)/2]};
+  const pt=()=>{for(let i=0;i<60;i++){const x=x0+R()*(x1-x0),y=y0+R()*(y1-y0);if(_scr.isPointInPath(P,x,y)&&(!d.sec||d.sec(x,y)))return[x,y]}return d.sec?d.secC:[(x0+x1)/2,(y0+y1)/2]};
   const scorch=[],cracks=[],holes=[];for(let i=0;i<9;i++){const [x,y]=pt();scorch.push({x,y,r:sz*(.06+R()*.07)})}
   // a spidery crack: 4-6 jittered rays out of an impact point; rays fork, and forks sometimes fork again
   const ray=(x,y,a,n,L,lines,depth)=>{const pts=[[x,y]];let cx=x,cy=y,ca=a;for(let k=0;k<n;k++){ca+=(R()-.5)*.9;const l=L*(.6+R()*.7);cx+=Math.cos(ca)*l;cy+=Math.sin(ca)*l;pts.push([cx,cy]);
@@ -2693,25 +2696,37 @@ function dmgMarks(d,v=0){const C=d._dm||(d._dm=[]);if(C[v])return C[v];const P=d
   return C[v]={scorch,cracks,holes,sz}}
 const DMG_VARIANTS=3;
 function dmgVar(s,L){const m=s.dmgV||(s.dmgV={});if(m[L]==null)m[L]=Math.floor(Math.random()*DMG_VARIANTS);return m[L]}
-function drawSprite(ctx,d,color,lvl,sc,dpr,v=0){const P=d._hp||(d._hp=hullPath(d));
-  ctx.fillStyle=d.fill||'#0c1622';ctx.fill(P);ctx.strokeStyle=color;ctx.lineWidth=2/sc*dpr;ctx.shadowColor=color;ctx.shadowBlur=(lvl>=3?6:10)*dpr;ctx.stroke(P);ctx.shadowBlur=0;
-  if(d.inner){ctx.beginPath();d.inner.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color+'26';ctx.fill();ctx.strokeStyle=color+'cc';ctx.lineWidth=1/sc*dpr;ctx.stroke()}   // aft hull block (Condor)
-  if(d.ink){ctx.strokeStyle=d.ink;ctx.fillStyle=d.ink;ctx.lineWidth=2.6;ctx.lineCap='round';ctx.beginPath();for(const l of d.lines){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3])}ctx.stroke();for(const q of d.dots){ctx.beginPath();ctx.arc(q[0],q[1],d.eyes||2,0,7);ctx.fill()}}   // Nov 26: the Smiley's face
-  else{ctx.strokeStyle=color+'88';ctx.lineWidth=1/sc*dpr;ctx.beginPath();for(const l of d.lines){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3])}ctx.stroke();for(const q of d.dots){ctx.beginPath();ctx.arc(q[0],q[1],2,0,7);ctx.stroke()}}
-  if(lvl>0){const M=dmgMarks(d,v),nS=[0,3,6,9][lvl],nC=[0,2,4,6][lvl],nH=[0,0,1,3][lvl];ctx.save();ctx.clip(P);
+/* Dec 5 (David): on armored (Jacksa'an) ships, damage to the armor shell and damage to the ship are drawn separately and can be mixed.
+   Hull marks sit on the inner hull only (same marks before and after jettison); each armor facing (front, left, right) gets its own marks on its part of the shell,
+   by how much of that facing's armor is gone (>25% lightly, >50% moderately, >75% or gone heavily). */
+const subPath=(sh,n)=>{const o=[];let i=0;for(const p of sh){if(!p){i++;continue}if(i===n)o.push(p)}return o};
+const hullD=d=>d.shapeOff?(d._inD||(d._inD={shape:subPath(d.shapeOff,0)})):d;   // the part of the sprite that shows hull damage
+const A60=Math.PI/3,A150=Math.PI*5/6;
+function plateD(d,fc){const C=d._arD||(d._arD={});if(C[fc])return C[fc];const sh=subPath(d.shape,0);let xm=-1e9,ym=0;for(const p of sh){xm=Math.max(xm,p[0]);ym=Math.max(ym,Math.abs(p[1]))}
+  return C[fc]={shape:sh,seedAdd:{F:101,L:211,R:307}[fc],secC:fc==='F'?[xm-2,0]:[0,(fc==='L'?-1:1)*(ym-3)],
+    sec:(x,y)=>{const b=Math.atan2(y,x),a=Math.abs(b);return fc==='F'?a<=A60:a>A60&&a<=A150&&(fc==='L'?b<0:b>0)}}}
+const plateLvls=s=>s.plate&&!s.plateOff&&s.d.plate?['F','L','R'].map(k=>{const f=s.plate[k]/s.d.plate;return f>.75?0:f>.5?1:f>.25?2:3}):null;
+function drawMarks(ctx,D,lvl,sc,dpr,v){const P=D._hp||(D._hp=hullPath(D)),M=dmgMarks(D,v),nS=[0,3,6,9][lvl],nC=[0,2,4,6][lvl],nH=[0,0,1,3][lvl];ctx.save();ctx.clip(P);
     for(let i=0;i<nS;i++){const m=M.scorch[i],g=ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,m.r*(lvl>=3?1.3:1));g.addColorStop(0,'rgba(8,6,4,.85)');g.addColorStop(.6,'rgba(40,28,18,.45)');g.addColorStop(1,'rgba(40,28,18,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(m.x,m.y,m.r*(lvl>=3?1.3:1),0,7);ctx.fill()}
     ctx.lineCap='round';ctx.lineJoin='round';for(let i=0;i<nC;i++){const c=M.cracks[i];ctx.strokeStyle=lvl>=2?'rgba(255,170,90,.75)':'rgba(220,230,240,.6)';ctx.lineWidth=(lvl>=3?1.3:lvl>=2?1:.8)/sc*dpr;ctx.beginPath();for(const l of c.lines)l.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()}
     for(let i=0;i<nH;i++){const h=M.holes[i];ctx.beginPath();h.poly.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle='#010203';ctx.fill();
       const fl=typeof performance!=='undefined'?.75+.25*Math.sin(performance.now()/140+i*2):1;ctx.strokeStyle=`rgba(255,${120+Math.round(60*fl)},40,${.9*fl})`;ctx.shadowColor='#ff8a2a';ctx.shadowBlur=6*dpr;ctx.lineWidth=1.3/sc*dpr;ctx.stroke();ctx.shadowBlur=0}
-    ctx.restore()}}
+    ctx.restore()}
+function drawSprite(ctx,d,color,lvl,sc,dpr,v=0,ar=null){const P=d._hp||(d._hp=hullPath(d));
+  ctx.fillStyle=d.fill||'#0c1622';ctx.fill(P);ctx.strokeStyle=color;ctx.lineWidth=2/sc*dpr;ctx.shadowColor=color;ctx.shadowBlur=(lvl>=3?6:10)*dpr;ctx.stroke(P);ctx.shadowBlur=0;
+  if(d.inner){ctx.beginPath();d.inner.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color+'26';ctx.fill();ctx.strokeStyle=color+'cc';ctx.lineWidth=1/sc*dpr;ctx.stroke()}   // aft hull block (Condor)
+  if(d.ink){ctx.strokeStyle=d.ink;ctx.fillStyle=d.ink;ctx.lineWidth=2.6;ctx.lineCap='round';ctx.beginPath();for(const l of d.lines){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3])}ctx.stroke();for(const q of d.dots){ctx.beginPath();ctx.arc(q[0],q[1],d.eyes||2,0,7);ctx.fill()}}   // Nov 26: the Smiley's face
+  else{ctx.strokeStyle=color+'88';ctx.lineWidth=1/sc*dpr;ctx.beginPath();for(const l of d.lines){ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3])}ctx.stroke();for(const q of d.dots){ctx.beginPath();ctx.arc(q[0],q[1],2,0,7);ctx.stroke()}}
+  if(lvl>0)drawMarks(ctx,hullD(d),lvl,sc,dpr,v);
+  if(ar)['F','L','R'].forEach((fc,i)=>{if(ar[i]>0)drawMarks(ctx,plateD(d,fc),ar[i],sc,dpr,0)})}
 /* debris leaking from moderately / heavily damaged ships (called every frame) */
 function leakDebris(dt){for(const s of ships){if(s.dead||!s.px)continue;const L=dmgLvlV(s);if(L<2)continue;const rate=L>=3?7:2.5;if(Math.random()>rate*dt)continue;
-  const M=dmgMarks(s.d,dmgVar(s,L)),src=L>=3&&Math.random()<.6?M.holes[Math.floor(Math.random()*3)]:M.cracks[Math.floor(Math.random()*4)].o;const lx=src.x??src[0],ly=src.y??src[1];
+  const M=dmgMarks(hullD(s.d),dmgVar(s,L)),src=L>=3&&Math.random()<.6?M.holes[Math.floor(Math.random()*3)]:M.cracks[Math.floor(Math.random()*4)].o;const lx=src.x??src[0],ly=src.y??src[1];
   const a=s.drawAng??fAng(s.f),k=.75,p=posOf(s),wx=p.x+(lx*Math.cos(a)-ly*Math.sin(a))*k,wy=p.y+(lx*Math.sin(a)+ly*Math.cos(a))*k;const ang=Math.random()*7,v=6+Math.random()*(L>=3?26:16),ember=Math.random()<(L>=3?.35:.2);
   fx.push({type:'deb',x:wx,y:wy,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:1.4+Math.random()*1.4,max:2.8,rot:Math.random()*7,vr:(Math.random()-.5)*6,sz:ember?1.2:1.4+Math.random()*1.6,color:ember?'#ffb060':['#8b9098','#6d727a','#a3a8b0'][Math.floor(Math.random()*3)],ember})}}
 function drawShip(s,pos,ang,alpha){const dpr=devicePixelRatio,X=sx(pos.x),Y=sy(pos.y),sc=Math.max(cam.s*.75,.35*dpr);const PT=P&&!P.dead?tgt(P):null;
   const g=genLvl(s),sh=s.shield+reinfAmt(s);if(g>0&&sh>0){ctx.beginPath();ctx.arc(X,Y,42*sc,0,7);ctx.strokeStyle=`rgba(88,184,255,${.12+.4*Math.min(1,sh/s.d.shield)*g+(s.flash||0)})`;ctx.lineWidth=(1.5+(reinfAmt(s)>0?2:0)+(s.flash||0)*8)*dpr;ctx.stroke()}
-  ctx.save();ctx.translate(X,Y);ctx.rotate(ang);ctx.scale(sc,sc);{const L=dmgLvlV(s);drawSprite(ctx,s.d,s.color,L,sc,dpr,L?dmgVar(s,L):0)}
+  ctx.save();ctx.translate(X,Y);ctx.rotate(ang);ctx.scale(sc,sc);{const L=dmgLvlV(s);drawSprite(ctx,s.d,s.color,L,sc,dpr,L?dmgVar(s,L):0,plateLvls(s))}
   if(s.burnFx>0){ctx.fillStyle=`rgba(255,180,90,${s.burnFx})`;ctx.beginPath();ctx.moveTo(-36,-5);ctx.lineTo(-52-Math.random()*8,0);ctx.lineTo(-36,5);ctx.closePath();ctx.fill()}
   ctx.restore();ctx.fillStyle=s.color;ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillStyle=REL[rel(s)];if(!CINE&&(cam.s/dpr>=.55||s===P||s===PT)){const nm=s.name+(own(s)?(s.ai?' (AI)':''):'')+(nTeams()>2&&!fr(s)?' ['+TLET[s.team]+']':'')+(fr(s)&&!own(s)?(s.owner!=null?' (P'+(s.owner+1)+')':' (ally)'):''),ly=Y+48*sc+8*dpr;
     {const vt=`  v ${vlen(s.vq,s.vr)}`;ctx.font=`bold ${12*dpr}px monospace`;const w1=ctx.measureText(nm).width,w2=ctx.measureText(vt).width,x0=X-(w1+w2)/2;ctx.textAlign='left';ctx.fillText(nm,x0,ly);ctx.fillStyle=REL2[rel(s)];ctx.fillText(vt,x0+w1,ly);ctx.textAlign='center'}}/* speed after every ship's name: enemies yellow, yours light blue (Nov 20, David) */if(PT===s&&!CINE){ctx.strokeStyle='#ffd24d';ctx.lineWidth=1.5*dpr;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(X,Y,52*sc,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1}}
