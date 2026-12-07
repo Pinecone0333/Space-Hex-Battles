@@ -187,6 +187,10 @@ body.cine #dcAlert,body.cine #mobnote,body.cine #mobready,body.cine .toast{displ
 #side .row.aiw{flex-wrap:nowrap}#side .row.aiw .btn{font-size:10.5px;padding:3px 3px;white-space:nowrap;flex:1 1 auto;min-width:0}.row.htabs .btn[disabled]{opacity:.35}
 #rmpop{z-index:60}
 </style>
+
+/* Dec 6: fleet order buttons show the order the wingmen hold */
+#side .btn.ordon,#rside .btn.ordon,.btn.ordon{background:#143a22;border-color:#3fbf6a;color:#c8ffd6}
+#side .btn.ordmix,#rside .btn.ordmix,.btn.ordmix{background:repeating-linear-gradient(135deg,#1c5a33 0 5px,#0d1a14 5px 10px);border-color:#3fbf6a;color:#c8ffd6}
 </head><body>
 <canvas id="c"></canvas>
 <div id="side"></div>
@@ -933,8 +937,10 @@ const flagship=()=>P&&!P.dead&&own(P)&&!P.ai?P:(mine()[0]||null);   // 'me' for 
 const ORD_LBL={free:'AI (own judgment)',follow:'Follow me',cover:'Cover me'};const FORM_STEP=4;
 const FORD={msl:['🚀','#ffb347','launch missiles'],guns:['✦','#f7e27a','fire weapons'],icpt:['🛡','#7fd8ff','launch interceptors']};
 const fOrds=x=>(x.fOrd||[]).filter(o=>o.T===T),fOrdN=k=>ships.filter(x=>own(x)&&!x.dead&&fOrds(x).some(o=>o.k===k)).length;   // a ship can hold one order of each kind at once
+const ORDM={follow:o=>!!o&&o.k==='follow',cover:(o,f)=>!!o&&o.k==='cover'&&o.a===f.name,covert:(o,f,t)=>!!o&&o.k==='cover'&&!!t&&o.a===t.name,attackt:(o,f,t)=>!!o&&o.k==='attack'&&!!t&&o.t===t.name,adv:o=>!!o&&o.k==='follow'&&(o.adv||0)>0,back:o=>!!o&&o.k==='follow'&&(o.adv||0)<0,free:o=>!o||o.k==='free'};
 function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,b=(v,l,tt)=>{const fk=v[0]==='f'&&FORD[v.slice(1)]?v.slice(1):null,n=fk?fOrdN(fk):0;   /* Nov 29 (David): an ordered fire button lights up with how many ships acknowledged */
-    return `<button class="btn ${n?'aion':''}" data-act="ordall:${v}" title="${tt}" ${n?`style="border-color:${FORD[fk][1]};color:${FORD[fk][1]}"`:''}>${l}${n?` ✓ ${n}`:''}</button>`};
+    const om=ORDM[v],on=om?L.filter(x=>om(x.order,f,t)).length:0,oc=!on?'':on===L.length?'ordon':'ordmix';   /* Dec 6 (David): the order the wingmen hold is lit green; striped green when they hold different orders */
+    return `<button class="btn ${n?'aion':''} ${oc}" data-act="ordall:${v}" title="${tt}${oc==='ordmix'?' — '+on+' of '+L.length+' wingmen hold this order':oc?' — current order':''}" ${n?`style="border-color:${FORD[fk][1]};color:${FORD[fk][1]}"`:''}>${l}${n?` ✓ ${n}`:''}</button>`};
   const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==f),nf=L.filter(x=>inForm(x,f)).length;
   return `<div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Orders to every AI ship you own (from ${f.name}) · ${nf}/${L.length} in formation:</span>
     ${b('follow','⇢ Follow me','Keep your formation slot on my ship, steering for where I will be after this impulse; fight my target')}${b('cover','⛨ Cover me','Stay about 2 hexes off my ship between it and the nearest threat, launchers on Defend (interceptors cover me), fight whatever enemy is closest to me')}
@@ -3839,7 +3845,7 @@ function tutShot(n,d){const s=tP();if(!s)return;d=d||TUT.drones.find(x=>!x.dead)
 function tutHit(n,from){const s=tP();if(!s)return;let d=TUT.drones.find(x=>!x.dead);if(!d){tutDrone(0,6,0,from||'Gunnery Drone');d=TUT.drones[TUT.drones.length-1]}applyDamage(s,n,d,d.px);buildHUD()}
 const myWings=()=>typeof wings==='undefined'?[]:wings.filter(w=>w.car===tP()&&wingAlive(w)&&w.type!=='S');
 Object.assign(TUTS,{
- sh:{name:'Shields and Damage Control',blurb:'Fly the Peregrine again: the status strip, the shield generator and its upkeep, reinforcing and repairing shields, regeneration, and sending damage-control teams when hits get through to the hull.',
+ sh:{name:'Shields and Damage Control',blurb:'Fly the Peregrine again: the status strip, the shield generator and its upkeep, reinforcing and repairing shields, regeneration, and sending damage-control teams when hits get through to the hull — then gunnery drones and a duel with an Earthling Frigate.',
  steps:[
  {id:'01',title:'Welcome',obj:'',setup(){tutDrone(0,6,0,'Gunnery Drone','gdrone');const d=TUT.drones[TUT.drones.length-1];if(d){d.tutHold=true;d.tutImmune=true}},pops:[
   ['Shields up, Captain.','This run is about staying alive: your shields, what they cost, and what to do when damage gets through them.','none'],
@@ -3881,11 +3887,15 @@ Object.assign(TUTS,{
  {id:'10',title:'Live fire',obj:'Three gunnery drones are attacking. Keep your shields up and destroy all three.',setup(){tutDrone(-35,13,0,'Gunnery Drone 1','gdrone');tutDrone(0,14,0,'Gunnery Drone 2','gdrone');tutDrone(35,13,0,'Gunnery Drone 3','gdrone');const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
   ['Live fire','Three more gunnery drones are coming in, and these fly and shoot for real: two medium lasers each. Use everything from this lesson — repair between hits, reinforce before they fire, keep your repair teams busy — and shoot them down. Press T to switch targets.','map'],
  ],prog:()=>`Drones destroyed: ${TUT.drones.filter(d=>/Gunnery Drone \d/.test(d.name)&&d.dead).length}/3`,goal:()=>['Gunnery Drone 1','Gunnery Drone 2','Gunnery Drone 3'].every(droneDead)},
- {id:'11',title:'Training complete',obj:'',pops:[
+ {id:'11',title:'The duel',obj:'Destroy the Earthling Frigate.',setup(){const s=tP();if(s){s.hull=s.d.hull;s.shield=s.d.shield;s.lastHitT=-99}tutDrone(0,20,0,'Earthling Frigate','earthff');const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+  ['One last test','Drones are target practice. An Earthling Frigate has just arrived 20 hexes ahead, and it fights like a real ship: shields, lasers, torpedoes and missiles of its own. Your hull and shields have been restored for the fight.','map'],
+  ['Fight it','This is a real duel. Manage your generator, repair between hits, reinforce when a torpedo or a missile wave is about to land, keep your repair teams working — and destroy it.','none'],
+ ],goal:()=>droneDead('Earthling Frigate')},
+ {id:'12',title:'Training complete',obj:'',pops:[
   ['Well done, Captain.','You know how to run your generator, repair after a hit, reinforce before the next one, and patch up systems when the shields fail — and you have done it under fire. Remember the 🔧 Repairs: AI button at the top of the panel if you would rather let the computer run your teams.\n\nPress Next to return to the game modes.','none'],
  ],end:true}]},
 
- fc:{name:'Fleet Command',blurb:'Command a Condor with two AI wingmen: the Fleet tab, fleet orders (follow, cover, attack, advance, fall back, rejoin), formations, orders for one ship, and taking direct command of a wingman.',
+ fc:{name:'Fleet Command',blurb:'Command a Condor with two AI wingmen: the Fleet tab, fleet orders (follow, cover, attack, advance, fall back, rejoin), formations, orders for one ship, taking over the Albatross and handing the Condor to the AI, then a battle against an Earthling heavy cruiser, destroyer and frigate.',
  fleet:[{key:'condor',ai:false},{key:'albatross',ai:true},{key:'peregrine',ai:true}],
  steps:[
  {id:'01',title:'Your squadron',obj:'',pops:[
@@ -3906,18 +3916,31 @@ Object.assign(TUTS,{
   ['Targets','Two drones have appeared ahead. Your target is Drone 1. With an enemy targeted, the Attack button appears: your wingmen go after that ship and stay on it even if you switch to another.','ordAtk'],
   ['Divide the work','Order Attack on Drone 1, then switch your own target to Drone 2 (click it or press T) and kill it yourself.','map'],
  ],goal:()=>TUT.drones.every(d=>d.dead)},
- {id:'06',title:'One ship at a time',obj:'Take direct command of a wingman: untick AI on its card.',pops:[
+ {id:'06',title:'One ship at a time',obj:'Take direct command of the Albatross: untick AI on its card.',pops:[
   ['Ship cards','Each card is one of your ships: hull, shields, energy, and its own order menu. A different order for one ship overrides the fleet order. Click a card to look at that ship.','cards'],
-  ['Taking command','Untick AI on a card and that ship is yours to fly directly; Tab switches between the ships you command. Command all / All → AI do it for the whole fleet. Most captains fly one ship and command the rest — that is the default.\n\nUntick AI on the Albatross or the Peregrine.','aiBox'],
- ],goal:()=>ships.some(x=>own(x)&&!x.dead&&x!==flagship()&&!x.ai)},
- {id:'07',title:'Training complete',obj:'',pops:[
-  ['Well done, Commodore.','You can open the Fleet tab, give orders to the whole squadron or one ship, keep a formation, split your fire, and take a wingman over when it matters.\n\nPress Next to return to the game modes.','none'],
+  ['Taking command','Untick AI on a card and that ship is yours to fly directly; Tab switches between the ships you command. Command all / All → AI do it for the whole fleet. Most captains fly one ship and command the rest — that is the default.\n\nUntick AI on the Albatross.','aiBox'],
+ ],goal:()=>ships.some(x=>own(x)&&!x.dead&&x.key==='albatross'&&!x.ai)},
+ {id:'07',title:'Handing off',obj:'Hand the Condor to the AI: tick AI on its card.',pops:[
+  ['Two ships at once','You now command both the Condor and the Albatross, and each needs its own orders every impulse. That is a lot of work in a fight.','cards'],
+  ['Hand off the Condor','Tick AI on the Condor\'s card. The AI takes it over, the Albatross becomes your ship, and fleet orders now come from the Albatross — the Condor is one of your wingmen.','aiBox'],
+ ],goal:()=>{const c=ships.find(x=>own(x)&&x.key==='condor'),a=ships.find(x=>own(x)&&x.key==='albatross');return !!c&&!!a&&(c.ai||c.dead)&&!a.ai&&P===a}},
+ {id:'08',title:'Fly the Albatross',obj:'Fly the Albatross: pivot, burn, and press Continue for a turn or two.',setup(){const s=tP();TUT.fly={f:s?s.f:0,v:s?[s.vq,s.vr]:[0,0],piv:false,burn:false};if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+  ['A different ship','The Albatross is a medium cruiser: lighter than the Condor, cheaper to maneuver, with its own weapons and arcs. Everything on the panel now shows the Albatross.','none'],
+  ['Take her out','Get a feel for her. Pivot to a new heading, accelerate, and press Continue for a turn or two. Your wingmen — the Condor now among them — keep following the orders you gave.','bar'],
+ ],prog:()=>{const f=TUT.fly||{};return `${f.piv?'✓':'·'} pivot  ${f.burn?'✓':'·'} burn  ${Math.min(12,T-TUT.T0)}/12 impulses`},goal:()=>{const s=tP(),f=TUT.fly;if(!s||!f)return false;if(s.f!==f.f)f.piv=true;if(Math.hypot(s.vq-f.v[0],s.vr-f.v[1])>.4)f.burn=true;return f.piv&&f.burn&&T-TUT.T0>=12}},
+ {id:'09',title:'Battle',obj:'Destroy the Earthling squadron: a heavy cruiser, a destroyer and a frigate.',setup(){for(const x of ships)if(own(x)&&!x.dead){x.shield=x.d.shield;x.lastHitT=-99}tutDrone(0,24,0,'Earthling Heavy Cruiser','earthling');tutDrone(-22,23,0,'Earthling Destroyer','earthdd');tutDrone(22,23,0,'Earthling Frigate','earthff');const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
+  ['Contact','An Earthling squadron has arrived ahead: a heavy cruiser, a destroyer and a frigate. These are real warships with real captains, and they are coming for you.','map'],
+  ['Command the fight','You fly the Albatross; the Condor and the Peregrine are yours to order. Pick a target and order ⚔ Attack to mass your squadron on it, or Cover me if you are the one in trouble — and use the fire orders to launch every missile in one wave. Destroy all three.','none'],
+ ],prog:()=>`Earthlings destroyed: ${['Earthling Heavy Cruiser','Earthling Destroyer','Earthling Frigate'].filter(droneDead).length}/3`,goal:()=>['Earthling Heavy Cruiser','Earthling Destroyer','Earthling Frigate'].every(droneDead)},
+ {id:'10',title:'Training complete',obj:'',pops:[
+  ['Well done, Commodore.','You can open the Fleet tab, give orders to the whole squadron or one ship, keep a formation, split your fire, hand a ship to the AI and take another over — and you have won a squadron action.\n\nPress Next to return to the game modes.','none'],
  ],end:true}]},
 
  fi:{name:'Fighter Command',blurb:'Command a Martian Light Starfighter Carrier: craft groups, launching, bomber strikes, recovery and rearming, and fighters intercepting incoming bombers while your PD helps.',
- fleet:[{key:'mcarrierl',ai:false,sq:['F','B']}],craft:true,
+ fleet:[{key:'mcarrierl',ai:false,sq:['F','B']}],craft:true,proto:true,
  steps:[
  {id:'01',title:'Carriers and hangars',obj:'',setup(){const s=tP();if(s)for(const w of wings)if(w.car===s&&w.type!=='S')w.ai=false},pops:[
+  ['Prototype mechanic','Fighters, bombers and carriers are still in prototype. This lesson teaches them as they work today; expect the rules to change.','none'],
   ['Your carrier','The Light Starfighter Carrier carries two squadrons: one of fighters, one of bombers. Each squadron flies as two groups of six craft. Cruisers carry small hangars (2 to 4 craft), carriers carry whole squadrons.','map'],
   ['Fighters and bombers','Fighters: two small missiles each, two PD guns, hard to hit — they hunt other craft and escort. Bombers: four small missiles each, fired all at once within 4 hexes of a ship, and they can\'t be intercepted. Every craft that dies is gone for the rest of the battle.','none'],
  ]},
@@ -3953,8 +3976,10 @@ function tutDrone(brg,dist,vel,name,key){const s=tP();if(!s)return;const a=fAng(
   ships.push(d);TUT.drones.push(d);if(!s.target||s.target.dead)s.target=d;buildHUD()}
 
 /* ---- running a tutorial ---- */
+let TUTSAVE=null;
 function startTutorial(id){const Tu=TUTS[id];if(!Tu)return;if(typeof setMobile==='function'&&typeof MOB!=='undefined'&&MOB)setMobile(false);
   if(typeof SCEN!=='undefined'&&SCEN)leaveScenario();COOP='';
+  TUTSAVE=JSON.stringify({SLOTS,fleet,fleetFaction,fleetTL,startSpeed,startMode,era});   // Dec 6: the skirmish setup comes back when the lesson ends
   SLOTS=[{kind:'human',owner:ME,team:0,name:'You'},{kind:'ai',owner:null,team:1,name:'Drones'},null,null,null,null,null,null];
   fleet[0]=(Tu.fleet||[{key:'peregrine',ai:false}]).map(x=>({...x}));fleet[1]=[{key:'drone',ai:true}];for(let i=2;i<MAXSLOTS;i++)fleet[i]=[];fleetFaction[0]='Martian';fleetFaction[1]='Nonaligned';fleetTL[0]=4;fleetTL[1]=4;startSpeed[0]=0;startSpeed[1]=0;startMode='stations';era='open';
   for(const x of ['modepick','facpick']){const o=$(x);if(o)o.remove()}
@@ -3968,7 +3993,7 @@ function startTutorial(id){const Tu=TUTS[id];if(!Tu)return;if(typeof setMobile==
 function tutNext(){const Tu=TUTS[TUT.id];TUT.step++;const st=Tu.steps[TUT.step];if(!st){tutExit();return}if(TUT.id==='mw'&&typeof dgTab!=='undefined'&&dgTab!=='fire'){dgTab='fire';buildHUD()}   // Nov 28: the weapons lessons happen in the Fire tab
   TUT.T0=T;const s=tP();TUT.v0=s?[s.vq,s.vr]:[0,0];if(st.setup)st.setup();TUT.pop=0;tutObj();tutShowPop()}
 function tutObj(){let el=$('tutobj');if(!el){el=document.createElement('div');el.id='tutobj';document.body.appendChild(el)}const Tu=TUTS[TUT.id],st=Tu.steps[TUT.step];
-  el.innerHTML=`<b>🎓 ${Tu.name}</b> · <span class="dim">${TUT.step+1}/${Tu.steps.length} ${st.title}</span>${st.obj?`<div class="to-obj">${st.obj}</div>`:''}${st.prog?'<div class="to-prog dim" id="tutprog"></div>':''}<div class="to-b"><button class="btn" id="tutagain">↺ Show again</button>${st.goal?'<button class="btn" id="tutskip">Skip ▸</button>':''}<button class="btn" id="tutquit">✕ Quit</button></div>`;
+  el.innerHTML=`<b>🎓 ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;font-size:11px;font-weight:700">PROTOTYPE</span>':''} · <span class="dim">${TUT.step+1}/${Tu.steps.length} ${st.title}</span>${st.obj?`<div class="to-obj">${st.obj}</div>`:''}${st.prog?'<div class="to-prog dim" id="tutprog"></div>':''}<div class="to-b"><button class="btn" id="tutagain">↺ Show again</button>${st.goal?'<button class="btn" id="tutskip">Skip ▸</button>':''}<button class="btn" id="tutquit">✕ Quit</button></div>`;
   $('tutagain').onclick=()=>{TUT.pop=0;tutShowPop()};if($('tutskip'))$('tutskip').onclick=()=>tutNext();$('tutquit').onclick=()=>tutExit()}
 function tutRect(els){let L=1e9,Tt=1e9,Rr=-1e9,B=-1e9;for(const e of els){const r=e.getBoundingClientRect();if(!r||r.width===0&&r.height===0)continue;L=Math.min(L,r.left);Tt=Math.min(Tt,r.top);Rr=Math.max(Rr,r.right);B=Math.max(B,r.bottom)}return L<1e9?{left:L-4,top:Tt-4,right:Rr+4,bottom:B+4}:null}
 let tutVO=null;
@@ -3997,7 +4022,7 @@ function tutHidePop(){for(const x of ['tutpop','tutring','tutblock']){const e=$(
 function tutDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('shtTutDone')||'[]'))}catch(e){return new Set()}}
 function tutDone(id){const S=tutDoneSet();S.add(id);try{localStorage.setItem('shtTutDone',JSON.stringify([...S]))}catch(e){}}
 const tutPopOpen=()=>{const c=$('tutpop');return !!c&&c.style.display!=='none'};
-function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;if(TUT&&TUT.sd)R.startDist=TUT.sd;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';buildHUD();
+function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;if(TUT&&TUT.sd)R.startDist=TUT.sd;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';if(TUTSAVE){try{const o=JSON.parse(TUTSAVE);SLOTS=o.SLOTS;for(let i=0;i<MAXSLOTS;i++){fleet[i]=o.fleet[i]||[];fleetFaction[i]=o.fleetFaction[i];fleetTL[i]=o.fleetTL[i];startSpeed[i]=o.startSpeed[i]}startMode=o.startMode;era=o.era}catch(e){}TUTSAVE=null}buildHUD();
   $('end').style.display='none';$('start').style.display='flex';try{menuWant=true;if(AC){if(musicSrc)stopMusic();startMenuMusic()}}catch(e){}renderBuilder();openModePicker()}
 // goal checks and keeping highlights on target while the HUD redraws
 setInterval(()=>{if(!TUT)return;if(P&&P.dead&&!ships.some(x=>own(x)&&!x.dead)){const nm=TUTS[TUT.id].name;tutExit();if(typeof toast==='function')toast('Your ship was destroyed — training over. Start "'+nm+'" again from Game modes.','warnt');return}{const st=TUTS[TUT.id].steps[TUT.step],pe=$('tutprog');if(st&&st.prog&&pe)pe.textContent=st.prog()}if(tutPopOpen()){tutPlace();return}const st=TUTS[TUT.id].steps[TUT.step];if(st&&st.goal&&phase!=='over'&&st.goal())tutNext()},250);
@@ -4025,7 +4050,7 @@ addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();
   const orig=openModePicker;openModePicker=function(){orig();const el=$('modepick');if(!el)return;const add=()=>{const g=el.querySelector('.fp-g');if(!g||g.querySelector('[data-tut]'))return;
       const b=document.createElement('button');b.className='faccard';b.dataset.tut='1';b.style.setProperty('--fc','#4da6ff');
       b.innerHTML=`<div class="fc-t"><b style="color:#4da6ff;font-size:16px">🎓 Tutorial</b><span class="dim">Learn to fly and fight, step by step. Desktop only.</span>${(()=>{const n=Object.keys(TUTS).filter(i=>tutDoneSet().has(i)).length;return n?`<span class="tutdone">✓ ${n}/${Object.keys(TUTS).length} completed</span>`:''})()}</div>`;g.prepend(b);
-      b.onclick=e=>{e.stopPropagation();const g2=el.querySelector('.fp-in');g2.innerHTML=`<div class="fp-h"><button class="btn" id="tutback" style="margin:0">◂</button><b style="font-size:17px">Tutorials</b></div>`+Object.entries(TUTS).map(([id,Tu],k)=>`<div class="faccard" style="--fc:#4da6ff;display:block;cursor:default;margin-bottom:8px"><b style="color:#4da6ff;font-size:16px">${k+1}. ${Tu.name}</b>${tutDoneSet().has(id)?' <span class="tutdone">✓ Completed</span>':''}<div style="margin:6px 0">${Tu.blurb}</div><button class="btn big" data-tutgo="${id}" style="min-width:200px;border-color:#4da6ff;color:#4da6ff">Start ▶</button>${MP.on?' <span class="dim sm">(offline only — you are hosting or joined)</span>':''}</div>`).join('')+'<div class="dim sm">Nov 27 drafts: Shields and damage control, Fleet command, Fighter command — David will review them.</div>';
+      b.onclick=e=>{e.stopPropagation();const g2=el.querySelector('.fp-in');g2.innerHTML=`<div class="fp-h"><button class="btn" id="tutback" style="margin:0">◂</button><b style="font-size:17px">Tutorials</b></div>`+Object.entries(TUTS).map(([id,Tu],k)=>`<div class="faccard" style="--fc:#4da6ff;display:block;cursor:default;margin-bottom:8px"><b style="color:#4da6ff;font-size:16px">${k+1}. ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;border:1px solid #ffb347;border-radius:4px;padding:0 5px;font-size:11px;font-weight:700">PROTOTYPE</span>':''}${tutDoneSet().has(id)?' <span class="tutdone">✓ Completed</span>':''}<div style="margin:6px 0">${Tu.blurb}${Tu.proto?'<div style="color:#ffb347;margin-top:4px">Fighter mechanics are still in prototype: this lesson teaches rules that may change.</div>':''}</div><button class="btn big" data-tutgo="${id}" style="min-width:200px;border-color:#4da6ff;color:#4da6ff">Start ▶</button>${MP.on?' <span class="dim sm">(offline only — you are hosting or joined)</span>':''}</div>`).join('')+'<div class="dim sm">Nov 27 drafts: Shields and damage control, Fleet command, Fighter command — David will review them.</div>';
         $('tutback').onclick=ev=>{ev.stopPropagation();openModePicker()};g2.querySelectorAll('[data-tutgo]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();if(MP.on)return;startTutorial(x.dataset.tutgo)})}};
     add();new MutationObserver(add).observe(el,{childList:true,subtree:true})}})();
 
