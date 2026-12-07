@@ -492,7 +492,7 @@ SHIPS.chemff={...CHEM,cls:'Attack Frigate',weight:40,name:'Chemantar Attack Frig
 SHIPS.chemdd={...SHIPS.chemff,cls:'Destroyer',weight:60,name:'Chemantar Destroyer',short:'Chem Destroyer',hull:64,shield:28,reactor:22,genCost:5,genRegen:2,
     shape:SHIPS.chemff.shape.map(p=>[p[0]*1.3,p[1]]),lines:[[-20.8,0,19.5,0]],dots:[[17,0],[-5,-5],[-5,5]],
     weapons:[['ST','S'],['ST','S'],['SL','LS'],['SL','RS'],...rep(4,['MS','ALL'])],pd:['FX','ALL']};
-SHIPS.dread={faction:'Dogahr',cls:'Dreadnought',weight:120,name:'Dogahr Dreadnought',short:'Dreadnought',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:300,shield:100,big:true,pivotMax:1,dcTeams:3,reactor:82,genCost:20,genRegen:8,doctrine:'hunt',
+SHIPS.dread={spr:2,faction:'Dogahr',cls:'Dreadnought',weight:120,name:'Dogahr Dreadnought',short:'Dreadnought',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:300,shield:100,big:true,pivotMax:1,dcTeams:3,reactor:82,genCost:20,genRegen:8,doctrine:'hunt',
     shape:[[-41.6,-26],[2.6,-26],[5.2,-20.8],[7.8,-15.6],[10.4,-10.4],[44.2,-10.4],[44.2,10.4],[10.4,10.4],[7.8,15.6],[5.2,20.8],[2.6,26],[-41.6,26],[-41.6,10.4],[-31.2,10.4],[-31.2,7.8],[-41.6,7.8],[-41.6,-7.8],[-31.2,-7.8],[-31.2,-10.4],[-41.6,-10.4]],lines:[[-41.6,-6.5,0,-6.5],[-41.6,6.5,0,6.5]],dots:[[32,0],[32,-14],[32,14],[0,-20],[0,20]],
     weapons:[['TC','S'],['TC','S'],['HL','FX'],['HL','FX'],['HL','FX'],['HL','FX'],['HL','RS'],['HL','RS'],['HL','LS'],['HL','LS'],...rep(16,['MS','ALL'])],pd:['FX','FX','FX','ALL','ALL']};   // Nov 18 (David). Durability 1.5× a heavy cruiser; reactor at the Dogahr CA demand ratio (75/1.095)
 // ---- Golthan (Nov 18, David): brown, fire red. Heavy front armor makes them sluggish. Placeholder outline: large oval bow, smaller rectangular stern ----
@@ -2752,7 +2752,7 @@ function leakDebris(dt){for(const s of ships){if(s.dead||!s.px)continue;const L=
   const M=dmgMarks(hullD(s.d),dmgVar(s,L)),src=L>=3&&Math.random()<.6?M.holes[Math.floor(Math.random()*3)]:M.cracks[Math.floor(Math.random()*4)].o;const lx=src.x??src[0],ly=src.y??src[1];
   const a=s.drawAng??fAng(s.f),k=.75,p=posOf(s),wx=p.x+(lx*Math.cos(a)-ly*Math.sin(a))*k,wy=p.y+(lx*Math.sin(a)+ly*Math.cos(a))*k;const ang=Math.random()*7,v=6+Math.random()*(L>=3?26:16),ember=Math.random()<(L>=3?.35:.2);
   fx.push({type:'deb',x:wx,y:wy,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:1.4+Math.random()*1.4,max:2.8,rot:Math.random()*7,vr:(Math.random()-.5)*6,sz:ember?1.2:1.4+Math.random()*1.6,color:ember?'#ffb060':['#8b9098','#6d727a','#a3a8b0'][Math.floor(Math.random()*3)],ember})}}
-function drawShip(s,pos,ang,alpha){const dpr=devicePixelRatio,X=sx(pos.x),Y=sy(pos.y),sc=Math.max(cam.s*.75,.35*dpr);const PT=P&&!P.dead?tgt(P):null;
+function drawShip(s,pos,ang,alpha){const dpr=devicePixelRatio,X=sx(pos.x),Y=sy(pos.y),sc=Math.max(cam.s*.75,.35*dpr)*(s.d.spr||1);const PT=P&&!P.dead?tgt(P):null;
   const g=genLvl(s),sh=s.shield+reinfAmt(s);if(g>0&&sh>0){ctx.beginPath();ctx.arc(X,Y,42*sc,0,7);ctx.strokeStyle=`rgba(88,184,255,${.12+.4*Math.min(1,sh/s.d.shield)*g+(s.flash||0)})`;ctx.lineWidth=(1.5+(reinfAmt(s)>0?2:0)+(s.flash||0)*8)*dpr;ctx.stroke()}
   ctx.save();ctx.translate(X,Y);ctx.rotate(ang);ctx.scale(sc,sc);{const L=dmgLvlV(s);drawSprite(ctx,s.d,s.color,L,sc,dpr,L?dmgVar(s,L):0,plateLvls(s))}
   if(s.burnFx>0){ctx.fillStyle=`rgba(255,180,90,${s.burnFx})`;ctx.beginPath();ctx.moveTo(-36,-5);ctx.lineTo(-52-Math.random()*8,0);ctx.lineTo(-36,5);ctx.closePath();ctx.fill()}
@@ -2780,7 +2780,7 @@ const FORM_ALIAS={wedge:'wedgeT',column:'columnT',echelon:'echR'};
    geo = every fleet on its own corner of a triangle / square / pentagon / hexagon…, neighbours the chosen distance apart;
    random = each fleet on one of nine spots (an inner triangle and a larger hexagon beyond it), kept at least the chosen distance apart when possible.
    deploySide (on by default): allies start next to each other; off = which fleet gets which spot is random. Random mode always scatters. */
-let deployMode='line',deploySide=true,DEPLOYED='line';
+let deployMode='random',deploySide=true,DEPLOYED='line';
 const fleetForm=['lineT','lineT','lineT','lineT','lineT','lineT','lineT','lineT'];const formManual=[false,false,false,false,false,false,false,false];   /* Nov 27 (David): auto formation — line abreast tight up to 4 ships, screens forward (tight) for 5+, until a formation is picked */let startMode='stations',startSpeed=[4,4,4,4,4,4,4,4],chargeMode='time';   // starting speed (hexes/turn, toward the enemy) chosen per side   // 'stations' = every weapon loaded, torpedoes full, PD loaded; 'cold' = everything empty
 // formation slot offsets in hexes: x = lateral, y = depth behind the front rank (heaviest ships get the first slots)
 function formSlots(form,list){form=FORM_ALIAS[form]||form;const n=list.length,tight=/T$|^ech/.test(form),sp=tight?2:4,rs=tight?2:3;const out=[];const base=form.replace(/T$/,'');
