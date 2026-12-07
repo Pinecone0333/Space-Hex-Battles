@@ -1684,11 +1684,14 @@ const STY={
     return{ang,d:hexDist(s,t),closing:-((W.x-V.x)*ux+(W.y-V.y)*uy)/HS}},
   toward(x,y){const A=x.px||hp(x.q,x.r),B=y.px||hp(y.q,y.r),V=hp(x.vq,x.vr),a=Math.atan2(B.y-A.y,B.x-A.x);return (V.x*Math.cos(a)+V.y*Math.sin(a))/HS},   // x's speed toward y, hexes/turn
   facing:a=>((Math.round((a+Math.PI/2)/(Math.PI/6))%12)+12)%12,
+  // the heading that runs a target down: along the line of sight, plus enough sideways thrust to cancel its drift across that line (8 hexes/turn of drift = 45 degrees of lead)
+  lead(s,t){const A=s.px||hp(s.q,s.r),B=t.px||hp(t.q,t.r),V=hp(s.vq,s.vr),W=hp(t.vq,t.vr),dx=B.x-A.x,dy=B.y-A.y,r=Math.hypot(dx,dy)||1,ux=dx/r,uy=dy/r,rx=(W.x-V.x)/HS,ry=(W.y-V.y)/HS,al=rx*ux+ry*uy,px=rx-al*ux,py=ry-al*uy,G=AIV.sprG??8;
+    return Math.atan2(uy*G+py,ux*G+px)},
   // turn to face `face`, then burn (forward, or reverse when o.rev) once lined up within 30°
   steer(s,r,o){r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&(q.type!=='evade'||AIV.styEvKeep));let E=s.E-r.queue.reduce((a,q)=>a+(q.cost||0),0);   // a ship flying a plan does not jink: jinking won the standing-off stock Dogahr 31 points, but cost a closing Condor 15 and halved the kiter's wins (styEvKeep=1 keeps it, for testing)
    const mv=[];let f=s.f;const wf=STY.facing(o.face),df=((wf-f+18)%12)-6;
     for(let i=0;i<Math.min(Math.abs(df),maxPiv(s));i++){const dir=Math.sign(df),c=pivotCost(s,dir);if(isFinite(c)&&E>=c){mv.push({type:'pivot',dir,cost:c});E-=c;f=(f+dir+12)%12}}
-    if(Math.abs(((wf-f+18)%12)-6)<=1)for(let i=0;i<(o.burns||0);i++){const a=o.rev?'R':'F',c=burnCost(s,a);if(isFinite(c)&&E>=c){mv.push({type:'burn',a,cost:c});E-=c}}
+    if(Math.abs(((wf-f+18)%12)-6)<=(o.tol??1))for(let i=0;i<(o.burns||0);i++){const a=o.rev?'R':'F',c=burnCost(s,a);if(isFinite(c)&&E>=c){mv.push({type:'burn',a,cost:c});E-=c}}
     r.queue=mv.concat(r.queue);return r},
   // hold range R, closing at up to V hexes/turn; open 'rev' backs off with reverse burns, 'none' never backs off
   rb(s,r,t,p){const g=STY.geo(s,t),want=Math.max(-p.V,Math.min(p.V,g.d-p.R)),e=want-g.closing,o={face:g.ang,burns:0};
@@ -1726,8 +1729,19 @@ const STYLES={
   _mhard(s,r,t,K){const v=STY.toward(t,s);s._n=(s._n||0)+1;if(s._n<=K&&!s._in)return STYLES.wave19(s,r,t);
     const m=s._in?'wave':v<=-.5?'ai':v>=3.5?'wave':'slow';s._md=m;return m==='ai'?r:STYLES[m==='wave'?'wave19':'slow4'](s,r,t)},
   // Martian hard: adapt3, and when the enemy backs away the stock AI flies with its intercept settings on (s._ic), the best answer found to a runner
-  mhard(s,r,t){const tv=STY.toward(t,s);s._tv=s._tv==null?tv:s._tv*.7+tv*.3;const v=s._tv,m=v<-1?'ai':v>2.5?'pass':'slow';
-    if(s._md!==m){s._mc=s._md2===m?(s._mc||0)+1:1;s._md2=m;if(s._md==null||s._mc>=2)s._md=m}s._ic=s._md==='ai';return s._md==='ai'?r:STYLES[s._md==='pass'?'pass14':'slow4'](s,r,t)},
+  // is the target running? Its smoothed speed toward us says so after two impulses; its nose says so at once (Dec 7, David: 'pursue it immediately once it starts pivoting away, as I did'):
+  // beyond 6 hexes, not coming at us, nose 120 degrees or more off us — or 60 and still swinging away.
+  _read(s,t){const tv=STY.toward(t,s);s._tv=s._tv==null?tv:s._tv*.7+tv*.3;const v=s._tv,m=v<-1?'ai':v>2.5?'pass':'slow';
+    if(s._md!==m){s._mc=s._md2===m?(s._mc||0)+1:1;s._md2=m;if(s._md==null||s._mc>=2)s._md=m}
+    const off=Math.abs(norm(fAng(t.f)-STY.geo(t,s).ang))/D2R,was=s._offT===t?s._off:off;s._off=off;s._offT=t;
+    if(AIV.spr&&STY.geo(s,t).d>6&&tv<=2.5&&(off>=120-1e-6||off>=60-1e-6&&off>was+1)){s._md='ai';s._md2='ai';s._mc=2;s._tv=Math.min(s._tv,-1.5)}
+    return s._md},
+  // run it down (Dec 7, David: 'You should sprint IF the enemy is attempting to evade'): lead it, two burns every impulse, burning even while still swinging onto the heading
+  _sprint(s,r,t){s._ic=false;s._sprint=T;return STY.steer(s,r,{face:STY.lead(s,t),burns:2,tol:2})},
+  // torpedo ship against a gun ship: fast pass if it is coming, slow close to 4 hexes if it stands off, run it down if it turns away
+  mhard(s,r,t){const m=STYLES._read(s,t);if(m==='ai'){if(AIV.spr)return STYLES._sprint(s,r,t);s._ic=true;return r}s._ic=false;return STYLES[m==='pass'?'pass14':'slow4'](s,r,t)},
+  // any other torpedo ship: the stock flying, except that an enemy that turns away is run down
+  chase(s,r,t){const m=STYLES._read(s,t);s._ic=false;return m==='ai'&&AIV.spr?STYLES._sprint(s,r,t):r},
   // C: hover K impulses, decide once from the enemy's speed toward us; afterwards only a fleeing enemy changes the plan (to the stock AI, which chases)
   mhardC3:(s,r,t)=>STYLES._mhardC(s,r,t,3),mhardC4:(s,r,t)=>STYLES._mhardC(s,r,t,4),
   _mhardC(s,r,t,K){const v=STY.toward(t,s);s._n=(s._n||0)+1;if(s._n<K)return STYLES.wave19(s,r,t);
@@ -1754,17 +1768,18 @@ STY.accel=s=>s.reactor/Math.max(.1,burnCost(s,'F'));   // burns a turn of reacto
 // (3) A gun ship flies the stock AI, which already stands off and jinks. Advancing styles for gun ships tested worse against the Easy AI (Dogahr CL: 39-46 wins of 100, against 43-46 on the stock AI).
 STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload).length;if(!n)return 0;const rem=Math.max(0,n-.7*STY.launchers(b));return rem-.8*Math.min(rem,STY.pdGuns(b))};
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
-  /* Dec 7 (David ran the kiter down: full burn from the start, alpha at 9 hexes): with equal thrust a ship that has to turn round first gets caught, so it kites only when the range
-     would not close after the turn (closing speed plus what the chaser gains during the pivots <= kiteC), and it gives the kite up for good once a chaser is inside 15 hexes and still gaining. */
-  const g=STY.geo(s,t),turnImp=Math.ceil(6/Math.max(1,maxPiv(s)));
-  if(!s._noKite){
-    if(s._stPlan==='kite26'&&my>=K*.4&&alone){if(g.d<=15&&g.closing>(AIV.kiteQuit??99))s._noKite=1;else return 'kite26'}
-    else if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95&&g.closing+2*turnImp<=(AIV.kiteC??99))return 'kite26'}
-  if(shipPts(s.key)<shipPts(t.key)*(AIV.outPts??.8))return 'ai';   // (4) outmatched on points: do not force the range against a stronger ship (Peregrine v Destroyer: 5% closing in, 17% on the stock AI)
-  if(aiRole(s)==='close')return 'mhard';
-  // (3b) a gun ship that has the missile edge and is not the weaker ship advances to launch from 10 hexes (stock AI against a fast-closing enemy); otherwise the stock AI
-  return AIV.gunAdv!==0&&STY.leak(s,t)>STY.leak(t,s)+.3&&shipPts(s.key)>=shipPts(t.key)?'dadapt6':'ai'};
-function aiStyle(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel,forced=AIV.style&&AIV['sty'+F];
+  /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
+     tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
+  if(AIV.kite){if(s._stPlan==='kite26'&&my>=K*.4&&alone)return 'kite26';if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95)return 'kite26'}
+  const close=aiRole(s)==='close';
+  if(shipPts(s.key)<shipPts(t.key)*(AIV.outPts??.8))return close?'chase':'ai';   // outmatched on points: do not force the range against a stronger ship (Peregrine v Destroyer: 5% closing in, 17% on the stock flying)
+  /* a torpedo ship flies the close-in plan against everything. Against gun ships it is simply better (Condor v Dogahr CA +8 to +10 points, Albatross v Dogahr CL +4).
+     Torpedo ship against torpedo ship is a cycle (each side's best answer depends on the other's), so the plan with the best worst case is used: for the Condor 39% v 19%, the Albatross 47% v 36%,
+     the Earthling Heavy Cruiser 55% v 38% (200 games a cell). AIV.mhGun=1 limits it to gun-ship targets. */
+  if(close)return AIV.mhGun&&aiRole(t)!=='gun'?'chase':'mhard';
+  // a gun ship that has the missile edge and is not the weaker ship advances to launch from 10 hexes (stock flying against a fast-closing enemy); otherwise the stock flying
+  return AIV.gunAdv&&STY.leak(s,t)>STY.leak(t,s)+.3&&shipPts(s.key)>=shipPts(t.key)?'dadapt6':'ai'};
+function aiStyle(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;if(AIV.noSty)return r;const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel,forced=AIV.style&&AIV['sty'+F];
   if(!forced&&!lvl)return r;const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(!t||t.n!=null)return r;
   if(s.order&&s.order.k&&s.order.k!=='free')return r;   // a wingman under orders flies its orders
   if(!forced&&!noFighters&&typeof isCarrierCls==='function'&&ships.some(x=>!x.dead&&x.team===s.team&&isCarrierCls(x.d)))return r;   // escorting a real carrier with fighters on: the stock AI. (Dec 7 fix: this used isCarrier, which is true for any ship with a hangar, so the styles never ran.)
@@ -1784,7 +1799,13 @@ function aiEnergy(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;co
   if(en.includes('n')&&g.d>10)r.queue=r.queue.filter(q=>!(q.type==='start'&&s.weapons[q.i].T.kind==='torp'));   // no new torpedo charging beyond 10 hexes
   if(en.includes('L')&&s.weapons.some((w,i)=>w.alive&&isGun(w)&&w.state==='idle'&&!r.queue.some(q=>q.type==='start'&&q.i===i)))r.queue=r.queue.filter(q=>!(q.type==='start'&&s.weapons[q.i].T.kind==='torp'));   // guns load before torpedoes
   return r}
-function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};if(s.plate&&!s.plateOff&&aiJett(s))jettison(s);const _ic=s._ic&&!AIV.icCap;if(_ic){AIV.icCap=18;AIV.icE=12;AIV.icBrake=5}let r=aiDecide0(s);if(_ic){AIV.icCap=0;AIV.icE=0;AIV.icBrake=0}r=aiStyle(s,r);r=aiEnergy(s,r);if(AIV.noRev)r.queue=r.queue.filter(q=>!(q.type==='burn'&&q.a==='R'));if(SCEN&&SCENARIOS[SCEN.id].passive&&SCENARIOS[SCEN.id].passive(s))r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.gf)aiGunFirst(s,r);if(!(AIV.b7&&aiBudget7(s,r))&&AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
+/* The Dec 7 AI's gunnery and energy rules. They switch on for a ship flying on that level; a test can still set any of them explicitly through AIV.
+   b7 = the gun-range budget, noRev = no reverse burns, tf = torpedoes fire once waiting stops paying, spr = run down an enemy that turns away. */
+const AIHARD={b7:1,noRev:1,tf:2,spr:1};
+function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
+  const sv=[];for(const k in AIHARD)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD[k]}try{return aiDecide1(s)}finally{for(const k of sv)delete AIV[k]}}
+function aiDecide1(s){if(s.d.drone)return{queue:[],fire:[]};if(s.plate&&!s.plateOff&&aiJett(s))jettison(s);const _ic=s._ic&&!AIV.icCap;if(_ic){AIV.icCap=18;AIV.icE=12;AIV.icBrake=5}let r=aiDecide0(s);if(_ic){AIV.icCap=0;AIV.icE=0;AIV.icBrake=0}r=aiStyle(s,r);r=aiEnergy(s,r);const stn=s.order&&(s.order.k==='follow'||s.order.k==='cover');   /* a wingman holding station (Follow / Cover) keeps the stock thrust rules: it needs its reverse burns to keep its place */
+  if(AIV.noRev&&!stn)r.queue=r.queue.filter(q=>!(q.type==='burn'&&q.a==='R'));if(SCEN&&SCENARIOS[SCEN.id].passive&&SCENARIOS[SCEN.id].passive(s))r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.gf)aiGunFirst(s,r);if(!(AIV.b7&&aiBudget7(s,r))&&AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);return r}
 /* Nov 26 (David): don't massively overkill. The AI adds up the damage it can expect — missiles already flying at the target (after its point defense and
    interceptors), what allied AI ships committed this impulse, then its own shots in order (cheap guns first, missiles, lances, torpedoes last) — and stops once the
    expected damage reaches the target's shields + reinforcement + hull with a small margin (×1.2 + 4) — and, when one hit is enough to kill, once the chance
@@ -1846,9 +1867,9 @@ function aiGunFirst(s,r){const t=s.target;if(!t||t.dead||!r.queue||s.d.artillery
      1 point defense for missiles about to arrive   2 pivots   3 guns that bear   4 torpedoes   5 thrust and jinking   6 point-defense top-up, reinforcement, repair.
    A lower step gets only what the steps above it leave. Torpedoes that cannot be paid for are put on hold (charge kept), not left to starve the guns.
    Outside gun range the stock budget runs unchanged. Returns true when it handled the impulse. */
-function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;const q=r.queue||[];
+function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;if(s.order&&(s.order.k==='follow'||s.order.k==='cover'))return false;const q=r.queue||[];
   const gunW=w=>w.alive&&!w.T.battery&&(w.T.kind==='beam'||w.T.kind==='slug');const G=s.weapons.filter(gunW);if(!G.length)return false;
-  const d=hexDist(s,t),Rg=Math.round(rangeAt(s,G,AIV.b7P||.5))||12;if(d>Rg)return false;
+  const d=hexDist(s,t),Rg=Math.round(rangeAt(s,G,AIV.b7P||.5))||12,sprint=s._sprint===T;if(d>Rg&&!sprint)return false;
   const dist=m=>Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS,inb=missiles.filter(m=>!m.dead&&!m.dorm&&!m.intercept&&m.target===s),soon=inb.filter(m=>dist(m)<=(AIV.b7M||10)).length;
   const pdLive=s.d.pdKind?0:s.pd.filter(p=>p.alive).length,pdHave=s.d.pdKind?0:s.pd.reduce((a,p)=>a+(p.alive?p.shots+p.pending.length:0),0);
   let E=s.E;const out=[];const take=x=>{out.push(x);E-=x.cost||0};
@@ -1858,23 +1879,27 @@ function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;c
   if(!s.d.pdKind){s.queue=out.slice();pdEach(s,(p,i)=>{while(pdNow>0&&E>=1&&p.shots+p.pending.length+s.queue.filter(x=>x.type==='pd'&&x.i===i).length<PDCAP){s.queue.push({type:'pd',i,cost:1});E-=1;pdNow--}});out.length=0;out.push(...s.queue);s.queue=[]}
   // 2 pivots
   for(const x of q)if(x.type==='pivot'&&E>=(x.cost||0))take(x);
+  /* sprinting outside gun range (David's run at the kiter: 40 energy into thrust by the second turn, weapons already loaded): thrust comes straight after point defense and pivots */
+  if(sprint&&STY.geo(s,t).closing<(AIV.sprV??4))for(const x of q)if(x.type==='burn'&&x.a!=='R'&&E-(x.cost||0)>=Math.max(0,Math.min(pdLive,inb.length)-pdHave))take(x);   // until the range is closing at 4 hexes a turn
   // what this impulse's upkeep can carry: stored energy after the orders above, plus the reactor, less the generator and torpedoes already held
   const fixed=upkeepList(s).filter(u=>u.lab==='Gen'||u.lab==='Dark'||/hold/.test(u.lab)).reduce((a,u)=>a+u.c,0);
   const pdRes=s.d.pdKind||AIV.b7Res===0?0:Math.max(0,Math.min(pdLive,inb.length)-(pdHave+out.filter(x=>x.type==='pd').length));   // keep back exactly the point-defense shots the wave in flight will still need
   let avail=E+income(s)-fixed-pdRes;
   // 3 guns: the ones charging keep charging, the ones that bear and wait are started
   const bears=w=>inArc(s,w.arc,t);
+  /* chasing: a gun or torpedo that would sit loaded for more than a turn before the range closes waits, and its energy goes into thrust (David arrived with everything loaded, having spent nothing on the way) */
+  const gg=STY.geo(s,t),eta=sprint&&d>Rg?(d-Rg)/Math.max(1,gg.closing):0,holdLoads=sprint&&eta>(AIV.sprEta??1.2);
   s.weapons.forEach((w,i)=>{if(!gunW(w))return;const dr=w.T.cost/cycleImp(s,w);
     if(w.charging){avail-=dr;return}
-    if((w.state==='idle'||w.state==='paused')&&(bears(w)||q.some(x=>x.type==='start'&&x.i===i))&&avail>=dr){out.push({type:'start',i,cost:0});avail-=dr}});
+    if(!holdLoads&&(w.state==='idle'||w.state==='paused')&&(bears(w)||q.some(x=>x.type==='start'&&x.i===i))&&avail>=dr){out.push({type:'start',i,cost:0});avail-=dr}});
   for(const x of q)if(x.type==='start'){const w=s.weapons[x.i];if(w&&!gunW(w)&&w.T.kind!=='torp'&&!out.includes(x)){const c=w.T.kind==='ap'?w.T.cost/AP_IMP:w.T.kind==='lance'?w.T.cost/cycleImp(s,w):0;if(avail>=c){out.push(x);avail-=c}}}   // lances, missiles and the rest as the stock AI asked
   // 4 torpedoes from what the guns leave
   s.weapons.forEach((w,i)=>{if(!w.alive||w.T.kind!=='torp')return;const c=w.T.perTurn/IMP;
     if(w.charging){if(avail>=c)avail-=c;else if(torpStored(w)>0&&!out.some(x=>x.type==='hold'&&x.i===i))out.push({type:'hold',i,cost:0})}
-    else if(!s.torpQuit&&q.some(x=>x.type==='start'&&x.i===i)&&avail>=c){out.push({type:'start',i,cost:0});avail-=c}});
+    else if(!holdLoads&&!s.torpQuit&&q.some(x=>x.type==='start'&&x.i===i)&&avail>=c){out.push({type:'start',i,cost:0});avail-=c}});
   // 5 thrust and jinking, from what is left over once every gun and torpedo is paid for (and never a reverse burn)
   const waiting=s.weapons.some(w=>gunW(w)&&(w.state==='idle'||w.state==='paused')&&bears(w)&&!out.some(x=>x.type==='start'&&s.weapons[x.i]===w));
-  for(const x of q){if(x.type!=='burn'&&x.type!=='evade')continue;const c=x.cost||0;
+  for(const x of q){if(x.type!=='burn'&&x.type!=='evade')continue;if(out.includes(x))continue;const c=x.cost||0;
     if(x.type==='burn'&&x.a==='R'&&AIV.b7R!==0)continue;if(waiting&&AIV.b7W!==0)continue;
     if(avail-c>=(AIV.b7F??0)&&E>=c){take(x);avail-=c}}
   // 6 the rest: point-defense top-up, reinforcement, shield repair
@@ -2248,9 +2273,11 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
     if(K==='torp'){if(U(s)&&!s.killing&&s.d.artillery&&!s.torpQuit){if(w.stages>=3){if(w.artT!==T){w.artH=w.artT===T-1?(w.artH||0)+1:1;w.artT=T}if(pp>=.65-1e-6||pp>=.45&&w.artH>=8)fire.push(key)}return}   /* artillery: full torpedoes, from its standing range — a 65% shot, or a fair one (45%+) once the target has sat in its sights for a turn */
       /* Dec 7 (David): torpedo fire by what waiting would buy (flag tf). A held heavy torpedo costs a sixth of its charge every turn and delays the next one, so a full torpedo fires
          at point-blank, or as soon as the coming turn will not improve the shot by 20 points; a part-charged one fires at point-blank, or at the closest point of a pass with a 65% shot. */
-      if(AIV.tf&&U(s)&&!s.killing&&!s.torpQuit){const base=r=>accAt(accK(s,w.T.acc),Math.max(0,Math.round(r)));if(s._cpT!==T){s._cp=coastMin(s,t);s._cpT=T}
+      if(AIV.tf&&U(s)&&!s.killing&&!s.torpQuit){const base=r=>accAt(accK(s,w.T.acc),Math.max(0,Math.round(r)));if(s._cpT!==T){s._cp=s._sprint===T?Math.min(coastMin(s,t),passMin(s,t)):coastMin(s,t);s._cpT=T}   // a ship that is sprinting counts its own thrust
         const pN=pp*base(Math.min(d,s._cp))/(base(d)||1e-6),full=w.stages>=3;
-        if(w.stages>=1&&(pp>=.85-1e-6||full&&pp>=(AIV.tfMin??.4)-1e-6&&pN<=pp+(AIV.tfD??.2)||!full&&pp>=(AIV.tfPart??.65)-1e-6&&pN<=pp+.05))fire.push(key);return}
+        /* tf=2: only when point-blank is out of reach — a turn of full thrust would still leave it outside strike range. If the pass can be made, it is made and the torpedo waits for it (Condor v Dogahr: firing early cost 9-15 points; Albatross v Earthling CL, where the pass never comes: firing early gained 23). */
+        if(s._pmT!==T){s._pm=passMin(s,t);s._pmT=T}const far=AIV.tf!==2||s._pm>strikeRange(s)+.5||(s.holdImp||0)>=(AIV.tfHold??16);
+        if(w.stages>=1&&(pp>=.85-1e-6||far&&full&&pp>=(AIV.tfMin??.4)-1e-6&&pN<=pp+(AIV.tfD??.1)||far&&!full&&pp>=(AIV.tfPart??.65)-1e-6&&pN<=pp+.05))fire.push(key);return}
       if(U(s)&&!s.killing){if(AIV.gfPart&&w.stages>=1&&w.stages<3&&pp>=(AIV.gfPartP||.85)-1e-6){fire.push(key);return}if(AIV.uniP&&w.stages>=AIV.uniP&&w.stages<3&&pp>=.85-1e-6&&s.mode==='charge'){fire.push(key);return}if(AIV.pass){if(s._pmT!==T){s._pm=passMin(s,t);s._pmT=T}const Rs=strikeRange(s);   /* fire at point-blank; or, if the range is not going to close, now — once it is as short as it will get */
           if(w.stages>=3&&(pp>=(AIV.uniT||.85)-1e-6||s._pm>Rs+.5&&s._pm>=d-1&&pp>=.3||(s.mode==='brace'||s.noPass)&&pp>=.65-1e-6))fire.push(key);return}
         if(w.stages>=3&&(pp>=(AIV.uniT||.85)-1e-6||pp>=.65-1e-6&&(sepRate>.25||(s.holdImp||0)>=6||s.mode==='brace')))fire.push(key);return}   // uni: charge in, fire at close range with a high chance (or a good one when the range is opening / it has waited)
