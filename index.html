@@ -138,6 +138,9 @@ body.mob .cards{flex-direction:column}
 body.mob .box{padding:12px 10px;max-width:100%!important}
 body.mob #start h1{font-size:18px;flex-wrap:wrap}
 body.mob .fp-g{grid-template-columns:1fr}
+/* Dec 6 (David): the settings box (Simplified / Mobile / Master / Music) wraps on any narrow screen, mobile mode or not — the Mobile switch was pushed off the left edge of a phone */
+#musicbox{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px);box-sizing:border-box}
+@media(max-width:640px){#musicbox input[type=range]{width:74px!important}#musicbox span.dim{min-width:30px!important}}
 body.mob #musicbox{flex-wrap:wrap;max-width:calc(100vw - 24px)}
 body.mob #musicbox input[type=range]{width:74px!important}
 body.mob #musicbox span.dim{min-width:30px!important}
