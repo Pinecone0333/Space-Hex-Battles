@@ -767,9 +767,13 @@ FACTIONS.Smiley={color:'#ffd23f',full:'Smiley Federation',lore:'A big yellow smi
 const APRIL_FOOLS=(()=>{const d=new Date();return d.getMonth()===3&&d.getDate()===1||/aprilfools/i.test(typeof location!=='undefined'?location.search:'')})();
 if(!APRIL_FOOLS){for(const k of ['smiley','smiley3','golthan3x'])delete SHIPS[k];delete FACTIONS.Smiley}
 /* Nov 26 (David): practice drone — unarmed, 1 hull, no shields, no PD, does nothing. Used by the tutorial; selectable under the Nonaligned faction. */
-FACTIONS.Nonaligned={color:'#9aa3ad',full:'Nonaligned',lore:'Craft that answer to no empire, republic or kingdom.',blurb:'Unaffiliated craft — for now, unarmed training drones for target practice'};
+FACTIONS.Nonaligned={color:'#9aa3ad',full:'Nonaligned',lore:'Craft that answer to no empire, republic or kingdom.',blurb:'Unaffiliated craft — for now, unarmed training drones for target practice, and armed gunnery drones that shoot back'};
 SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',short:'Drone',color:'#9aa3ad',laser:'#ffffff',torp:'#ffffff',hull:1,shield:0,noShield:true,reactor:0,genCost:0,genRegen:0,
   tl:4,drone:true,doctrine:'hunt',weapons:[],pd:[],pdSplit:true,shape:[[9,0],[0,7],[-7,0],[0,-7]],lines:[[-3,0,5,0]],dots:[]};
+/* Dec 6 (David): Gunnery Drone — a drone that shoots: two Medium Lasers on 360° mounts (red beams), 8 hull so it survives one hit from a Peregrine's laser, no shields, no PD.
+   It flies and fights on its own. Used by the Shields and Damage Control lesson; selectable under Nonaligned. Claude's picks: reactor 8, 20 points. */
+SHIPS.gdrone={faction:'Nonaligned',cls:'Gunnery Drone',ptsCls:'Light Corvette',weight:6,name:'Gunnery Drone',short:'Gunnery Drone',color:'#b9a3a3',laser:'#ff3b3b',torp:'#ff3b3b',hull:8,shield:0,noShield:true,big:false,reactor:8,genCost:0,genRegen:0,
+  tl:4,doctrine:'hunt',weapons:[['ML','ALL'],['ML','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-4,0,7,0]],dots:[[1,-4],[1,4]]};
 /* Nov 22 (David): tech-level reactor ladder measured from the final TL3 reactor (after the −2): TL2 = TL3 −15%, TL1 = TL3 −30%, rounded to the nearest half point.
    TL1 ships are their own designs, so each is measured from the TL3 ship of its class (corvettes left as David set them: deliberately underpowered). */
 {const h=x=>Math.round(x*2)/2;
@@ -3698,7 +3702,7 @@ const HL={
   arcLabels:()=>tq('[data-act^="arcone:w"]'),
   arc0:()=>tq('[data-act="arcone:w0"]'),
   name0:()=>wr(0).map(r=>r.querySelector('.wn')||r),
-  state0:()=>wr(0).map(r=>r.querySelector('.ws')||r),
+  state0:()=>wr(0).map(r=>{const e=r.querySelector('.ws')||r;try{const g=document.createRange();g.selectNodeContents(e);const b=g.getBoundingClientRect();if(b.width>0)return{getBoundingClientRect:()=>{const q=document.createRange();q.selectNodeContents(e);return q.getBoundingClientRect()}}}catch(x){}return e}),   /* Dec 6: ring just the word, not the whole empty cell */
   fireBtns:()=>tq('[data-fire^="w"]'),
   fire0:()=>tq('[data-fire="w0"]'),
   loadBtns:()=>tq('#side .wrow button',{text:'Load'}),
@@ -3707,6 +3711,7 @@ const HL={
   msl:()=>tq('.mslrow'),
   mslCtl:()=>tq('.mslctl'),
   msmode:()=>tq('[data-act="msmode"]'),
+  msdef:()=>tq('[data-act^="msdef:"]').slice(0,1).map(e=>e.closest('.chip')||e),
   msdef:()=>tq('[data-act="msdef:1"]',{up:'.chip'}),
   msdeploy:()=>tq('[data-act="msdeploy"]'),
   mslLaunch:()=>tq('[data-act="mslone"],[data-act="mslall"]'),
@@ -3780,14 +3785,15 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
   ['Hit chance and range','Every weapon is less accurate the farther the target is. Your targeting computer is good out to 18 hexes; beyond that you will almost never hit. Damage does not drop with range — a hit is a hit — except for plasma lances, which fade.','fire0'],
   ['Firing and turning in the same impulse','A shot uses the way your ship was pointing when you gave the order. So you can fire and then pivot away in the same impulse — the shot still goes.','fire0'],
   ['Lasers','Laser cannons are turret guns: wide arcs, good accuracy, quick to reload. Small, medium, heavy and titan lasers do 4, 6, 8 and 12 damage. Your Peregrine has three: a medium laser facing forward and a small one on each side.','lasers'],
-  ['Coilguns','Coilguns are magnetic cannons built along the spine. They hit hard for their energy but only fire nearly straight ahead, and their accuracy falls off faster with range than lasers.','coil'],
+  ['Coilguns','Coilguns are magnetic cannons built along the spine. They hit harder than lasers, but they only fire nearly straight ahead, and their accuracy falls off faster with range.','coil'],
   ['Energy torpedoes','The energy torpedo is your big punch. It charges in stages over three turns; each stage adds damage (this medium torpedo does 29 at full charge). You can fire it at any charge, or hold it — but holding a charge costs a little energy every turn. After it fires it needs one full turn before it can fire again. Like coilguns, it is spinal: point your nose at the target.','torp'],
   ['Other weapons','You will meet others: plasma lances (huge damage up close that fades with range), antiproton lances (huge damage at any range, but slow to charge), railgun turrets on older ships, and the pirates\' disposable battery cannons.','none'],
   ['Loading','Loading costs energy, and the cost is spread over the reload: the Load button shows the energy per impulse. A charging weapon can be paused to free up power and resumed later. The ⚡ Charge button loads everything you can afford at once.','chargeall'],
   ['Missiles','This row is your missile launchers. Each launcher holds 4 missiles. It fires one, then needs a turn to cycle before the next; after the 4th it needs two turns to reload the magazine. Missiles cost no energy.\n\nA missile starts with your ship\'s velocity, then accelerates hard and steers itself to the target for three turns. Each hit does 10 damage.','msl'],
   ['Missile controls','Launch 1 fires one missile, All fires every ready launcher. The Fire/Deploy switch decides whether missiles light at once, or leave the rack dark and drift silently until you press Light — a hidden wave the enemy may not see coming.','mslCtl'],
-  ['Attack or defend','This button sets what your launchers do. Attack: they fire at your target. Defend: they hold fire and launch interceptors the moment a missile comes at you — each interceptor has a 70% chance to kill one missile. The shield stepper sets aside just some launchers for defense and lets the rest attack.','msmode'],
-  ['Point defense','These are your point-defense guns. They fire automatically at missiles that come within 2 hexes, 80% to hit, each gun once per impulse, and only one gun fires at each missile per impulse — a missile still in range next impulse can be shot at again. A fired gun must be reloaded (1 energy, instantly) — the PD helper does that for you. You can also fire PD at a ship for 1 damage.','pd'],
+  ['Attack or defend','This button sets what your launchers do. Attack: they fire at your target. Defend: they hold fire and launch interceptors the moment a missile comes at you — each interceptor has a 70% chance to kill one missile.','msmode'],
+  ['The shield stepper','You do not have to choose all or nothing. This stepper sets aside just some of your launchers for defense: + puts one more launcher on interceptor duty, − gives one back. The number shows how many are held for defense out of how many you have; the rest keep attacking your target.','msdef'],
+  ['Point defense','These are your point-defense guns. They fire automatically at missiles that come within 2 hexes, 80% to hit, each gun once per impulse, and only one gun fires at each missile per impulse — a missile still in range next impulse can be shot at again. A fired gun must be reloaded (1 energy, instantly). Automatic PD reloading is on by default — that is the green PD: Auto button at the top of the panel — so you do not have to reload them yourself. You can also fire PD at a ship for 1 damage.','pd'],
   ['Aim: Hull or Systems','Lasers and point defense can aim for systems. Normally damage that gets through is twice as likely to hit plain structure as a system. Aiming for systems flips that — systems become twice as likely — but every third point of that damage is lost. Use it to knock out guns and engines; use Hull to kill faster.','submode'],
   ['Your target','The right panel shows your target. Click a ship on the map to target it, or press T to cycle through targets. Within sensor range you can see its shields, hull and which of its weapons are loaded.','target'],
   ['The log','Everything that happens is written here: hits, misses, damage, systems knocked out.','log'],
@@ -3825,13 +3831,19 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
 
 /* ===== Nov 27 night (David): three more tutorials — first drafts for David to review ===== */
 const tSelf=()=>tP();
+/* Dec 6 (David): the gunnery drone visibly fires — a red laser from the drone to your ship — and a drone can be held passive and immune until the lesson lets you shoot back */
+function tutShot(n,d){const s=tP();if(!s)return;d=d||TUT.drones.find(x=>!x.dead);if(d){try{fx.push({type:'beam',x1:d.px.x,y1:d.px.y,x2:s.px.x,y2:s.px.y,t:.9,max:.9,color:'#ff3b3b',w:1.4,n:2});if(typeof sfx==='function')sfx('laser',.5)}catch(e){}}tutHit(n)}
+{const _ad=aiDecide;aiDecide=function(s){if(TUT&&s&&s.tutHold)return{queue:[],fire:[]};return _ad(s)}}
+{const _ap=applyDamage;applyDamage=function(t,...a){if(TUT&&t&&t.tutImmune)return;return _ap(t,...a)}}
+{const _da=doAct;doAct=function(a){if(TUT&&typeof a==='string'&&a.indexOf('repair:')===0)TUT.didRep=true;return _da(a)}}   // the lesson needs to know the Repair button was really used
 function tutHit(n,from){const s=tP();if(!s)return;let d=TUT.drones.find(x=>!x.dead);if(!d){tutDrone(0,6,0,from||'Gunnery Drone');d=TUT.drones[TUT.drones.length-1]}applyDamage(s,n,d,d.px);buildHUD()}
 const myWings=()=>typeof wings==='undefined'?[]:wings.filter(w=>w.car===tP()&&wingAlive(w)&&w.type!=='S');
 Object.assign(TUTS,{
  sh:{name:'Shields and Damage Control',blurb:'Fly the Peregrine again: the status strip, the shield generator and its upkeep, reinforcing and repairing shields, regeneration, and sending damage-control teams when hits get through to the hull.',
  steps:[
- {id:'01',title:'Welcome',obj:'',pops:[
+ {id:'01',title:'Welcome',obj:'',setup(){tutDrone(0,6,0,'Gunnery Drone','gdrone');const d=TUT.drones[TUT.drones.length-1];if(d){d.tutHold=true;d.tutImmune=true}},pops:[
   ['Shields up, Captain.','This run is about staying alive: your shields, what they cost, and what to do when damage gets through them.','none'],
+  ['The gunnery drone','That is a gunnery drone, 6 hexes dead ahead. It carries two medium lasers and it is going to shoot at you during this lesson. Nothing you fire can hurt it yet — you get to shoot back near the end.','map'],
   ['Always in view','The strip at the top of the left panel never scrolls away: your energy, hull and shields, your upkeep (what you spend every impulse just to keep things running) and your net energy after upkeep. Forfeit and Rematch live here too.','topstat'],
   ['The tabs','Your shield controls sit right under it. Everything else is in these tabs: Fire control, Damage control, Fleet and Fighters. Tabs your ship can\'t use are greyed out.','htabs'],
  ]},
@@ -3843,26 +3855,34 @@ Object.assign(TUTS,{
   ['Try it','Set the generator to 50% and press Continue. Watch your shield cap and your upkeep in the strip at the top.','gen'],
  ],goal:()=>{const s=tP();return !!s&&T>TUT.T0&&Math.abs(genLvl(s)-.5)<.01}},
  {id:'04',title:'Full power',obj:'Set the generator back to 100% and press Continue.',pops:[
-  ['Capped','See the cap: half your shields are gone while the generator runs at half. In a quiet moment that energy might be worth more in your guns. In a fight, you want 100%.\n\nPut it back to 100% and press Continue.','gen'],
+  ['Upkeep went down','Look at your upkeep. With the generator at 50% its share (Gen) has halved, so your total upkeep is lower and your net energy is higher than it was a moment ago. That is the trade: weaker shields for more energy every impulse.','upkeep'],
+  ['Capped','And here is the price: half your shields are gone while the generator runs at half. In a quiet moment that energy might be worth more in your guns. In a fight, you want 100%.\n\nPut it back to 100% and press Continue.','gen'],
  ],goal:()=>{const s=tP();return !!s&&T>TUT.T0&&genLvl(s)>=1-1e-9}},
- {id:'05',title:'Under fire',obj:'Reinforce your shields (+1 or +2), then press Continue.',setup(){tutDrone(0,6,0,'Gunnery Drone');tutHit(8)},pops:[
-  ['Hit!','A gunnery drone just hit you for 8. Shields soak damage first — your hull is untouched — but your shields are lower now.','topstat'],
-  ['Reinforcement','Reinforce adds temporary shield points on top of your shields: 2 energy per point, at most 2 points per impulse, and they last one turn (8 impulses). Use it when you know a big hit is coming — a torpedo, a missile wave.\n\nClick Reinforce +2, then press Continue.','reinf'],
- ],goal:()=>{const s=tP();return !!s&&T>TUT.T0&&reinfAmt(s)>0}},
- {id:'06',title:'Repair and regeneration',obj:'Repair your shields (+1 or +2) and press Continue until they are back above where they started.',setup(){tutHit(10);TUT.sh0=tP()?tP().shield:0},pops:[
-  ['Another hit','Your shields took another 10. Repair rebuilds base shields: 2 energy per point, at most 2 per impulse, and only with the generator at 100%. Unlike reinforcement, it lasts.','reinf'],
+ {id:'05',title:'Under fire',obj:'Repair your shields (Repair +1 or +2) and press Continue until they are full again.',setup(){TUT.didRep=false;const s=tP();if(s){s.shield=s.d.shield;s.lastHitT=-99}tutShot(8)},pops:[
+  ['Hit!','The gunnery drone just fired — that red beam — and hit you for 8. Shields soak damage first, so your hull is untouched, but your shields are lower now.','topstat'],
+  ['Repair','Repair rebuilds your shields: 2 energy per point, at most 2 points per impulse, and only with the generator at 100%. Repaired shields stay.','reinf'],
   ['Regeneration','Shields also regenerate on their own. This line shows the rate: no regeneration if you were hit within the last 4 impulses (repair only), the base rate if hit within 12, and double rate if you have not been hit for 12 impulses or more.','regen'],
-  ['Try it','Click Repair +2 and press Continue a few times until your shields are higher than they are now.','reinf'],
- ],goal:()=>{const s=tP();return !!s&&T>TUT.T0&&s.shield>TUT.sh0+1}},
- {id:'07',title:'Running dark',obj:'',pops:[
-  ['Running dark','Some ships (the Golthan) can run dark from the shield controls: it costs extra energy and needs full shields, but cuts the hit chance of direct fire from ships ahead of you by 30%. Any fire of your own — guns, missiles, even point defense — breaks it for 4 impulses. Your Peregrine can\'t, so you won\'t see the button.','none'],
+  ['Try it','Click Repair +2 and press Continue. Do it again each impulse until your shields are back to full.','reinf'],
+ ],prog:()=>{const s=tP();return s?`Shields ${Math.floor(s.shield)}/${s.d.shield}${TUT.didRep?'':' — use Repair'}`:''},goal:()=>{const s=tP();if(!s)return false;if(s.queue.some(q=>q.type==='repair'))TUT.didRep=true;return TUT.didRep&&T>TUT.T0&&s.shield>=s.d.shield-1e-6}},
+ {id:'06',title:'Brace',obj:'Reinforce your shields (Reinforce +1 or +2), then press Continue.',pops:[
+  ['Shields full','Your shields are rebuilt — and the gunnery drone is about to fire again.','topstat'],
+  ['Reinforcement','Reinforce adds temporary shield points on top of your shields: 2 energy per point, at most 2 points per impulse, and they last one turn (8 impulses). Use it when you know a hit is coming — a torpedo, a missile wave, or a drone lining up its next shot.\n\nClick Reinforce +2, then press Continue.','reinf'],
+ ],goal:()=>{const s=tP();return !!s&&T>TUT.T0&&reinfAmt(s)>0}},
+ {id:'07',title:'The second shot',obj:'',setup(){tutShot(10)},pops:[
+  ['Soaked','The drone fired again, for 10. Your reinforcement took the hit first and your own shields only the rest. Reinforcement you do not use fades after one turn, so time it for when the hit is coming.','topstat'],
  ]},
- {id:'08',title:'Through the shields',obj:'Open the 🔧 Damage tab and send a damage-control team to a damaged system (click it on the diagram).',setup(){const s=tP();if(!s)return;tutHit(Math.ceil(s.shield+reinfAmt(s))+1);let k=0;while(s&&!(s.damaged||[]).length&&s.hull>30&&k++<20)tutHit(3)},pops:[
+ {id:'08',title:'Through the shields',obj:'Open the 🔧 Damage tab and send a damage-control team to a damaged system (click it on the diagram).',setup(){const s=tP();if(!s)return;tutShot(Math.ceil(s.shield+reinfAmt(s))+1);let k=0;while(s&&!(s.damaged||[]).length&&s.hull>30&&k++<20)tutHit(3);TUT.dc0=(s.dc||[]).length},pops:[
   ['Shields down','A heavy volley took your shields down, and hits are reaching the hull. Every point of hull damage can also knock out a system: a weapon, a PD gun, thrusters, the reactor, sensors.','topstat'],
-  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and takes a while; the number on the tab shows how many systems are down.\n\nOpen the Damage tab and send a team.','tabDC'],
- ],goal:()=>{const s=tP();return !!s&&((s.dc||[]).length>0||s.queue.some(q=>q.type==='dc'))}},
- {id:'09',title:'Training complete',obj:'',pops:[
-  ['Well done, Captain.','You know how to run your generator, reinforce before a big hit, repair after one, and patch up systems when the shields fail. Remember the 🔧 Repairs: AI button at the bottom of the panel if you would rather let the computer run your teams.\n\nPress Next to return to the game modes.','none'],
+  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and needs two turns to finish; it keeps working while you fight. The number on the tab shows how many systems are down.\n\nOpen the Damage tab and send a team.','tabDC'],
+ ],goal:()=>{const s=tP();return !!s&&((s.dc||[]).length>(TUT.dc0||0)||s.queue.some(q=>q.type==='dc'))}},
+ {id:'09',title:'Return fire',obj:'Destroy the gunnery drone: arm your weapons on the 🎯 Fire tab and press Continue.',setup(){const s=tP();for(const d of TUT.drones)d.tutImmune=false;const d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+  ['Your turn','Enough of that. The gunnery drone can be hurt now. It has no shields but a tough little hull — 8 points, enough to survive one hit from a laser. Open the Fire tab, arm your weapons and destroy it.','none'],
+ ],goal:()=>droneDead('Gunnery Drone')},
+ {id:'10',title:'Live fire',obj:'Three gunnery drones are attacking. Keep your shields up and destroy all three.',setup(){tutDrone(-35,13,0,'Gunnery Drone 1','gdrone');tutDrone(0,14,0,'Gunnery Drone 2','gdrone');tutDrone(35,13,0,'Gunnery Drone 3','gdrone');const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
+  ['Live fire','Three more gunnery drones are coming in, and these fly and shoot for real: two medium lasers each. Use everything from this lesson — repair between hits, reinforce before they fire, keep your repair teams busy — and shoot them down. Press T to switch targets.','map'],
+ ],prog:()=>`Drones destroyed: ${TUT.drones.filter(d=>/Gunnery Drone \d/.test(d.name)&&d.dead).length}/3`,goal:()=>['Gunnery Drone 1','Gunnery Drone 2','Gunnery Drone 3'].every(droneDead)},
+ {id:'11',title:'Training complete',obj:'',pops:[
+  ['Well done, Captain.','You know how to run your generator, repair after a hit, reinforce before the next one, and patch up systems when the shields fail — and you have done it under fire. Remember the 🔧 Repairs: AI button at the top of the panel if you would rather let the computer run your teams.\n\nPress Next to return to the game modes.','none'],
  ],end:true}]},
 
  fc:{name:'Fleet Command',blurb:'Command a Condor with two AI wingmen: the Fleet tab, fleet orders (follow, cover, attack, advance, fall back, rejoin), formations, orders for one ship, and taking direct command of a wingman.',
@@ -3927,8 +3947,8 @@ Object.assign(TUTS,{
  ],end:true}]}});
 
 /* ---- drones ---- */
-function tutDrone(brg,dist,vel,name){const s=tP();if(!s)return;const a=fAng(s.f)+brg*D2R,X=s.px.x+Math.cos(a)*dist*HX*SQ3,Y=s.px.y+Math.sin(a)*dist*HX*SQ3,h=pixToHex(X,Y);
-  const n=TUT.drones.length,d=makeShip('drone',h.q,h.r,s.f,1,true,name||'Drone '+(n+1),null);d.slot=1;d.px=hp(d.pq,d.pr);d.ppx=null;
+function tutDrone(brg,dist,vel,name,key){const s=tP();if(!s)return;const a=fAng(s.f)+brg*D2R,X=s.px.x+Math.cos(a)*dist*HX*SQ3,Y=s.px.y+Math.sin(a)*dist*HX*SQ3,h=pixToHex(X,Y);
+  const n=TUT.drones.length,d=makeShip(key||'drone',h.q,h.r,s.f,1,true,name||'Drone '+(n+1),null);d.slot=1;d.px=hp(d.pq,d.pr);d.ppx=null;
   if(vel===0){d.vq=s.vq;d.vr=s.vr}else{const [sp,deg]=vel,va=deg*D2R;let bf=0,bd=9;for(let f=0;f<NF;f++){const dd=Math.abs(norm(fAng(f)-va));if(dd<bd){bd=dd;bf=f}}d.f=bf;const v=fdir(bf);d.vq=v[0]*sp;d.vr=v[1]*sp}
   ships.push(d);TUT.drones.push(d);if(!s.target||s.target.dead)s.target=d;buildHUD()}
 
@@ -3980,7 +4000,7 @@ const tutPopOpen=()=>{const c=$('tutpop');return !!c&&c.style.display!=='none'};
 function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;if(TUT&&TUT.sd)R.startDist=TUT.sd;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';buildHUD();
   $('end').style.display='none';$('start').style.display='flex';try{menuWant=true;if(AC){if(musicSrc)stopMusic();startMenuMusic()}}catch(e){}renderBuilder();openModePicker()}
 // goal checks and keeping highlights on target while the HUD redraws
-setInterval(()=>{if(!TUT)return;{const st=TUTS[TUT.id].steps[TUT.step],pe=$('tutprog');if(st&&st.prog&&pe)pe.textContent=st.prog()}if(tutPopOpen()){tutPlace();return}const st=TUTS[TUT.id].steps[TUT.step];if(st&&st.goal&&phase!=='over'&&st.goal())tutNext()},250);
+setInterval(()=>{if(!TUT)return;if(P&&P.dead&&!ships.some(x=>own(x)&&!x.dead)){const nm=TUTS[TUT.id].name;tutExit();if(typeof toast==='function')toast('Your ship was destroyed — training over. Start "'+nm+'" again from Game modes.','warnt');return}{const st=TUTS[TUT.id].steps[TUT.step],pe=$('tutprog');if(st&&st.prog&&pe)pe.textContent=st.prog()}if(tutPopOpen()){tutPlace();return}const st=TUTS[TUT.id].steps[TUT.step];if(st&&st.goal&&phase!=='over'&&st.goal())tutNext()},250);
 addEventListener('resize',()=>{if(TUT)tutPlace()});
 // while a pop-up is open: clicks only reach the pop-up, the objective bar, and the controls the pop-up highlights; scrolling and zooming still work
 for(const ev of ['pointerdown','mousedown','mouseup','click','dblclick','contextmenu']){addEventListener(ev,e=>{if(!TUT||!tutPopOpen())return;const el=e.target;if(!(el instanceof Element))return;
