@@ -3899,9 +3899,10 @@ Object.assign(TUTS,{
  ],end:true}]},
 
  fc:{name:'Fleet Command',blurb:'Command a Condor with two AI wingmen: the Fleet tab, fleet orders (follow, cover, attack, advance, fall back, rejoin), formations, orders for one ship, taking over the Albatross and handing the Condor to the AI, then a battle against an Earthling light cruiser, destroyer and frigate.',
- fleet:[{key:'condor',ai:false},{key:'albatross',ai:true},{key:'peregrine',ai:true}],
+ fleet:[{key:'condor',ai:false},{key:'albatross',ai:true},{key:'peregrine',ai:true}],proto:'Fleet command mechanics are',
  steps:[
  {id:'01',title:'Your squadron',obj:'',pops:[
+  ['Prototype mechanic','Fleet command — wingman orders, formations and handing ships to the AI — is still in prototype. This lesson teaches it as it works today; expect the rules to change.','none'],
   ['Squadron command','You command the Condor. The Albatross and the Peregrine flying with you are your wingmen: the AI flies them, and you give them orders.\n\nIn a skirmish you always fly one ship yourself; the rest of your fleet is under AI command unless you choose to take a ship over.','map'],
  ]},
  {id:'02',title:'The Fleet tab',obj:'Open the ⚑ Fleet tab.',pops:[
@@ -3940,7 +3941,7 @@ Object.assign(TUTS,{
  ],end:true}]},
 
  fi:{name:'Fighter Command',blurb:'Command a Martian Light Starfighter Carrier: craft groups, launching, bomber strikes, recovery and rearming, and fighters intercepting incoming bombers while your PD helps.',
- fleet:[{key:'mcarrierl',ai:false,sq:['F','B']}],craft:true,proto:true,
+ fleet:[{key:'mcarrierl',ai:false,sq:['F','B']}],craft:true,proto:'Fighter mechanics are',
  steps:[
  {id:'01',title:'Carriers and hangars',obj:'',setup(){const s=tP();if(s)for(const w of wings)if(w.car===s&&w.type!=='S')w.ai=false},pops:[
   ['Prototype mechanic','Fighters, bombers and carriers are still in prototype. This lesson teaches them as they work today; expect the rules to change.','none'],
@@ -4058,7 +4059,7 @@ addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();
   const orig=openModePicker;openModePicker=function(){orig();const el=$('modepick');if(!el)return;const add=()=>{const g=el.querySelector('.fp-g');if(!g||g.querySelector('[data-tut]'))return;
       const b=document.createElement('button');b.className='faccard';b.dataset.tut='1';b.style.setProperty('--fc','#4da6ff');
       b.innerHTML=`<div class="fc-t"><b style="color:#4da6ff;font-size:16px">🎓 Tutorial</b><span class="dim">Learn to fly and fight, step by step. Desktop only.</span>${(()=>{const n=Object.keys(TUTS).filter(i=>tutDoneSet().has(i)).length;return n?`<span class="tutdone">✓ ${n}/${Object.keys(TUTS).length} completed</span>`:''})()}</div>`;g.prepend(b);
-      b.onclick=e=>{e.stopPropagation();const g2=el.querySelector('.fp-in');g2.innerHTML=`<div class="fp-h"><button class="btn" id="tutback" style="margin:0">◂</button><b style="font-size:17px">Tutorials</b></div>`+Object.entries(TUTS).map(([id,Tu],k)=>`<div class="faccard" style="--fc:#4da6ff;display:block;cursor:default;margin-bottom:8px"><b style="color:#4da6ff;font-size:16px">${k+1}. ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;border:1px solid #ffb347;border-radius:4px;padding:0 5px;font-size:11px;font-weight:700">PROTOTYPE</span>':''}${tutDoneSet().has(id)?' <span class="tutdone">✓ Completed</span>':''}<div style="margin:6px 0">${Tu.blurb}${Tu.proto?'<div style="color:#ffb347;margin-top:4px">Fighter mechanics are still in prototype: this lesson teaches rules that may change.</div>':''}</div><button class="btn big" data-tutgo="${id}" style="min-width:200px;border-color:#4da6ff;color:#4da6ff">Start ▶</button>${MP.on?' <span class="dim sm">(offline only — you are hosting or joined)</span>':''}</div>`).join('')+'<div class="dim sm">Nov 27 drafts: Shields and damage control, Fleet command, Fighter command — David will review them.</div>';
+      b.onclick=e=>{e.stopPropagation();const g2=el.querySelector('.fp-in');g2.innerHTML=`<div class="fp-h"><button class="btn" id="tutback" style="margin:0">◂</button><b style="font-size:17px">Tutorials</b></div>`+Object.entries(TUTS).map(([id,Tu],k)=>`<div class="faccard" style="--fc:#4da6ff;display:block;cursor:default;margin-bottom:8px"><b style="color:#4da6ff;font-size:16px">${k+1}. ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;border:1px solid #ffb347;border-radius:4px;padding:0 5px;font-size:11px;font-weight:700">PROTOTYPE</span>':''}${tutDoneSet().has(id)?' <span class="tutdone">✓ Completed</span>':''}<div style="margin:6px 0">${Tu.blurb}${Tu.proto?`<div style="color:#ffb347;margin-top:4px">${Tu.proto} still in prototype: this lesson teaches rules that may change.</div>`:''}</div><button class="btn big" data-tutgo="${id}" style="min-width:200px;border-color:#4da6ff;color:#4da6ff">Start ▶</button>${MP.on?' <span class="dim sm">(offline only — you are hosting or joined)</span>':''}</div>`).join('')+'<div class="dim sm">Nov 27 drafts: Shields and damage control, Fleet command, Fighter command — David will review them.</div>';
         $('tutback').onclick=ev=>{ev.stopPropagation();openModePicker()};g2.querySelectorAll('[data-tutgo]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();if(MP.on)return;startTutorial(x.dataset.tutgo)})}};
     add();new MutationObserver(add).observe(el,{childList:true,subtree:true})}})();
 
