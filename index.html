@@ -3022,6 +3022,18 @@ const distAuto=()=>{if(noFighters)return 20;for(let i=0;i<MAXSLOTS;i++){if(fleet
    /* Nov 27 (David): No fighters (on by default — David, Nov 27 night) — cruisers and the Dreadnought launch nothing, carriers can't be picked */
    /* Nov 26 (David): skirmish Tech level setter at the top — only works in the Open era; picking an era clears it */
 const facListed=f=>!!(ERAS[era]&&ERAS[era].allow&&ERAS[era].allow[f]);
+/* Dec 6 (David): changing a tech level on the skirmish screen offers to switch the ships already picked to that tech level.
+   A ship's counterpart is the same faction's ship of the same name at the new level; ships with no version there stay as they are. */
+const tlTwin=(k,tl)=>{const d=SHIPS[k];if(!d||d.tl===tl)return null;return Object.keys(SHIPS).find(q=>SHIPS[q].faction===d.faction&&SHIPS[q].name===d.name&&SHIPS[q].tl===tl)||null};
+function tlOffer(slots){const L=slots.map(i=>{const tl=fleetTL[i],F=fleet[i]||[];return{i,tl,sw:F.filter(x=>tlTwin(x.key,tl)).length,stay:F.filter(x=>SHIPS[x.key]&&SHIPS[x.key].tl!==tl&&!tlTwin(x.key,tl)).length}}).filter(o=>o.sw);if(!L.length)return;
+  let el=$('critbox');if(!el){el=document.createElement('div');el.id='critbox';document.body.appendChild(el)}
+  const n=L.reduce((a,o)=>a+o.sw,0),st=L.reduce((a,o)=>a+o.stay,0),one=L.length===1;
+  const lines=L.map(o=>`<li><b>${slotLabel(o.i)}</b>: ${o.sw} ship${o.sw>1?'s':''} → TL${tlN(o.tl)}${o.stay?` <span class="dim">(${o.stay} with no TL${tlN(o.tl)} version stay${o.stay>1?'':'s'} as ${o.stay>1?'they are':'it is'})</span>`:''}</li>`).join('');
+  el.innerHTML=`<div class="critcard" style="border-color:#4da6ff;background:#0d1621;box-shadow:0 0 24px #4da6ff55;color:#d8e6f2"><div class="crith" style="color:#8fd0ff">TECH LEVEL CHANGED</div><div>${one?`This fleet is now set to <b>TL${tlN(L[0].tl)}</b>, but ${n>1?`${n} ships already in it are`:'a ship already in it is'} from another tech level.`:`${n} ship${n>1?'s':''} already picked ${n>1?'are':'is'} from another tech level.`} Switch ${n>1?'them':'it'} to the new tech level?</div><ul style="margin:6px 0 8px 18px;padding:0">${lines}</ul><div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn" id="tloyes" style="border-color:#4da6ff">Switch ${n>1?'them':'it'} (Enter)</button><button class="btn" id="tlono">Keep ${n>1?'them':'it'} as ${n>1?'they are':'it is'} (Esc)</button></div></div>`;
+  el.style.display='flex';const close=()=>{el.style.display='none';removeEventListener('keydown',kh,true)};
+  const go=()=>{close();for(const o of L)fleet[o.i]=fleet[o.i].map(x=>{const q=tlTwin(x.key,o.tl);return q?{...x,key:q}:x});renderBuilder();if(typeof lobbyChanged==='function')lobbyChanged()};
+  const kh=ev=>{ev.stopPropagation();if(ev.key==='Escape'){ev.preventDefault();close()}else if(ev.key==='Enter'){ev.preventDefault();go()}};
+  addEventListener('keydown',kh,true);$('tloyes').onclick=go;$('tlono').onclick=close}
 const shipOK=k=>{const E=ERAS[era],d=SHIPS[k];if(!d)return false;if(!E||!E.allow||!E.allow[d.faction])return true;return E.allow[d.faction].includes(d.tl)||(E.extra||[]).includes(k)};   /* Nov 22 (David): factions not in the era are allowed at any tech level, picked by hand */
 const tlManual=[false,false,false,false,false,false,false,false];
 const facTLs=f=>[...new Set(Object.keys(SHIPS).filter(k=>SHIPS[k].faction===f&&shipOK(k)).map(k=>SHIPS[k].tl))].sort((a,b)=>b-a);
@@ -3094,7 +3106,7 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   $('skfmt').onchange=e=>{skFormat=e.target.value;renderBuilder();lobbyChanged()};
   $('sdist').onchange=e=>{R.startDist=distPick=+e.target.value;distManual=R.startDist!==distAuto();renderBuilder();lobbyChanged()};
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
-  {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged()}}
+  {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged();if(globalTL)tlOffer([...Array(MAXSLOTS).keys()].filter(i=>SLOTS[i]&&canEditSlot(i)&&fleetTL[i]))}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} or starfighter skiff${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
   $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);
     /* Nov 28 (David): the Third Human Interplanetary War is Mars against Earth — the other side becomes whichever of the two you aren't (random if you're neither);
@@ -3128,7 +3140,7 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   box.querySelectorAll('[data-rndeq]').forEach(b=>b.onclick=()=>{const t=+b.dataset.rndeq;if(!randomEquivalent(t,selSlot))toast('Add ships to your fleet first — the random enemy is matched to its strength');renderBuilder();lobbyChanged()});
   box.querySelectorAll('[data-fai]').forEach(b=>b.onchange=()=>{const [t,i]=b.dataset.fai.split(':');fleet[+t][+i].ai=b.checked;lobbyChanged()});
   box.querySelectorAll('[data-facpick]').forEach(b=>b.onclick=()=>openFactionPicker(+b.dataset.facpick));bindShipTips(box);const tipEl=$('shiptip');if(tipEl)tipEl.style.display='none';
-  box.querySelectorAll('[data-tl]').forEach(b=>b.onchange=()=>{const i=+b.dataset.tl;fleetTL[i]=+b.value;tlManual[i]=+b.value>0;if(tlBreaks(fleetFaction[i],fleetTL[i]))toast(`⚠ ${fleetFaction[i]} TL${tlN(fleetTL[i])} breaks the rules of the ${ERAS[era].name}`,'warnt');renderBuilder();lobbyChanged()});
+  box.querySelectorAll('[data-tl]').forEach(b=>b.onchange=()=>{const i=+b.dataset.tl;fleetTL[i]=+b.value;tlManual[i]=+b.value>0;if(tlBreaks(fleetFaction[i],fleetTL[i]))toast(`⚠ ${fleetFaction[i]} TL${tlN(fleetTL[i])} breaks the rules of the ${ERAS[era].name}`,'warnt');renderBuilder();lobbyChanged();if(fleetTL[i])tlOffer([i])});
   const teamsWithShips=new Set(SLOTS.map((s,i)=>s&&fleet[i].length?s.team:null).filter(x=>x!=null));
   const coopOK=COOP&&coopPlayers().length>0;$('go').disabled=!coopOK&&teamsWithShips.size<2||MP.role==='guest';$('go').textContent=MP.role==='guest'?'Waiting for host to launch…':coopOK?'Launch “'+COOPS[COOP].name+'” ▶':teamsWithShips.size<2?'Need fleets on at least two teams':'Launch battle ▶'}
 let BID=0;
