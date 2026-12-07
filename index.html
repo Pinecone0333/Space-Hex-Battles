@@ -1754,7 +1754,7 @@ const STYLES={
 };
 /* Dec 7 (David): two AI settings, one AI. Easy = the stock AI. Hard = the stock AI plus the piloting and energy principles below.
    No faction or hull tables: a ship works out its plan from its own numbers against its target's. */
-let aiLevel=0;try{aiLevel=+localStorage.getItem('shtAiLvl')?1:0}catch(e){}
+let aiLevel=1;try{aiLevel=localStorage.getItem('shtAiLvl2')==='0'?0:1}catch(e){}   // Dec 7 (David): Dec 7 is the default; a choice of Dec 6 is remembered (new storage key, so earlier choices do not carry over)
 const AILVL=['Dec 6','Dec 7'];   // Dec 7 (David): the two AIs are named by date for his playtesting — 'Dec 6' is the AI as it stood that day, 'Dec 7' is the new one
 STY.launchers=s=>s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!(w.T.noReload&&w.ammo<=0)).length;
 STY.pdGuns=s=>s.pd.filter(p=>p.alive).length;
@@ -3339,7 +3339,7 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   $('sdist').onchange=e=>{R.startDist=distPick=+e.target.value;distManual=R.startDist!==distAuto();renderBuilder();lobbyChanged()};
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
   {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged();if(globalTL)tlOffer([...Array(MAXSLOTS).keys()].filter(i=>SLOTS[i]&&canEditSlot(i)&&fleetTL[i]))}}
-  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=aiLevel?0:1;try{localStorage.setItem('shtAiLvl',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
+  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=aiLevel?0:1;try{localStorage.setItem('shtAiLvl2',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
   {const ab=$('alphab');if(ab)ab.onclick=()=>{alphaMode=!alphaMode;try{localStorage.setItem('shtAlpha',alphaMode?'1':'0')}catch(e){}const n=alphaApply();if(alphaMode&&globalTL&&globalTL!==3&&globalTL!==4)globalTL=0;toast(alphaMode?`Alpha: playtested ships only${n?` — removed ${n} prototype ship${n>1?'s':''} from the fleets`:''}`:'Prototype: every ship and faction is available');renderBuilder();lobbyChanged()}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} or starfighter skiff${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
   $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);
