@@ -691,7 +691,7 @@ function inArc(s,arc,t){if(s.q===t.q&&s.r===t.r)return true;const [c,hw]=ARCS[ar
 const vlen=(q,r)=>hexDist({q:0,r:0},{q:Math.round(q),r:Math.round(r)});
 
 // ---- state ----
-let AIV={pass:1,rfFc:1,sns:1,pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1};   // AI variants (for testing)
+let AIV={pass:1,rfFc:1,sns:1,pdGap:1,torpQuit:1,ovk:1,killAlpha:1,outrange:1,brake:1,uni:1,uniN:1,uniC:1,uniA:1,pdPri:1,faceKeep:1,rfMs:1,msDef2:1,torpCoil:1,bank:1,tmem:1,rfFloor:1,lastGasp:1,strip:1,reinf2:1,brace:1,msHold:0,hotReinf:1,genKeep:1,pdBudget:0,msClose:0,crip:0,fireReady:1,extend:1,trig65:1,pdFirst:1,fast:0,mhold:1,dStand:0,salvo:0,align:1,avoid:1,wfirst:1,focus:1,triage:1,kill:1,nowob:1,apfix:1,agile:1,hangback:1,mbr:1,r5:1,r6:1,r7:1,dogHold:0,r8:1,dbl:1,r9:1,evade:1,icCap:0,icE:0,icBrake:0,icPM:0,icNose:0};   /* SWITCHED OFF pending David's go-ahead; the tested values are icCap:18, icE:12, icBrake:5 */   // AI variants (for testing)   /* Dec 6 (David): torpedo ships intercept — icCap: close on / chase a moving target at up to 18 hexes a turn (was 14); icE: while still closing, keep 12 energy back for burns before reloading lasers and coilguns; icBrake: come in no faster than it can use — closing speed tapers to 5 hexes a turn at strike range. icPM / icNose: tried, not adopted. */
 let FXD=0,msHold=0,dcEvt=[],dcHide='',REC=null;
 let P=null,ships=[],missiles=[],fx=[],T=0,phase='select',logLines=[],over=false,pauseReq=false,animT=0,ANIM=170,resolveT=0,pending=[];
 const cam={x:0,y:0,s:.6},pan={x:0,y:0};let zoomMul=1;const mouse={x:null,y:null,pan:false};let showArcs=false,arcSel=null,arcHover=null;   /* arcSel: null | 'w3' | 'pd1' — one mount's arc (Nov 22, David) */
@@ -1976,12 +1976,14 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
         if(nd<keep+4){if(soon&&nd>eR-(AIV.snsIn??3)){s.kite=false;face=a}else{s.kite=true;face=a-side*(AIV.kiteA??110)*Math.PI/180}}}
       else if(nd<keep+4){s.kite=true;face=a-side*Math.PI*5/6}}}}   // being closed on: kite — turn ~110° off the enemy (side guns still bear) and burn away; forward burns open the range far faster than reverse thrust
   const u={x:Math.cos(a),y:Math.sin(a)},p={x:-u.y*side,y:u.x*side};const mc=want.maxClose||6;let radial=clamp((d-want.range)*want.radial,-mc,mc),orb=want.orbit||0;
+  if(AIV.icBrake&&want.ic&&radial>0)radial=Math.min(radial,AIV.icBrake+Math.sqrt(2*6*Math.max(0,d-strikeRange(s))));
   if(AIV.brake&&radial>0&&!s.killing&&s.mode!=='attack'&&s.mode!=='brawl'&&s.mode!=='dive'&&s.mode!=='strike'&&s.mode!=='run')radial=Math.min(radial,Math.sqrt(2*4*Math.max(0,d-want.range)));
   // only partly match the target's velocity, so two AIs chasing each other don't escalate speed without limit
   const Vt=hp(t.vq,t.vr),V=hp(s.vq,s.vr),VR=Vt;let Vd={x:VR.x+(u.x*radial+p.x*orb)*HS,y:VR.y+(u.y*radial+p.y*orb)*HS};let ordNav=false;if(isAI(s)){const ov=orderVd(s);if(ov){Vd=ov;ordNav=true}}{const vm=Math.hypot(Vd.x-VR.x,Vd.y-VR.y)/HS,cap=want.ic&&AIV.icCap?AIV.icCap:want.chase?18:14;if(vm>cap){Vd.x=VR.x+(Vd.x-VR.x)*cap/vm;Vd.y=VR.y+(Vd.y-VR.y)*cap/vm}}   /* Nov 29 (David): the AI never aims for a velocity of its own — only for a position relative to its target (the range its doctrine wants, plus any orbit). Velocity is worked out in the target's frame: match the target, plus the closing / opening / orbiting it needs; the 14–18 hexes/turn cap limits how fast it closes on or circles the target, not how fast it moves */const e={x:Vd.x-V.x,y:Vd.y-V.y};const em=Math.hypot(e.x,e.y)/HS;if(AIV.icE&&want.ic&&em>3&&d>strikeRange(s)+2)reserve=Math.max(reserve,AIV.icE);
   const urgent=s.kite||s.mode==='flee'||AIV.r6&&s.mode==='brace'||s.mode==='run'||s.mode==='attack'||s.mode==='brawl'&&d>3||(s.mode==='hunt'||s.mode==='standoff')&&d<4||s.mode==='standoff'&&d<(AIV.dStand?5:13)||s.mode==='hunt'&&d>(s.d.prefRange||6)*1.5+6||s.mode==='snipe'&&(d<12||d>22)||s.mode==='dive'&&d>3||s.evadeUntil>T||s.killing&&d>4||ordNav&&em>1;
   const pen0=posPen(V,s.f);const navOK=!starved||d<3;
-  if(navOK&&(em>=(urgent?.75:1.5)||pen0>.35)&&s.E-qCost(s)-genReserve(s)>burnCost(s,'F')+(urgent||pen0>.6?0:Math.min(8,s.reactor/4))){let best=null,bv=em+pen0;
+  const icHold=AIV.icNose&&want.ic&&d<=strikeRange(s)+AIV.icNose&&Math.abs(norm(a-fAng(s.f)))>20*D2R;   // final approach: line the nose up before anything else
+  if(navOK&&!icHold&&(em>=(urgent?.75:1.5)||pen0>.35)&&s.E-qCost(s)-genReserve(s)>burnCost(s,'F')+(urgent||pen0>.6?0:Math.min(8,s.reactor/4))){let best=null,bv=em+pen0;
     // Nov 20: agile ships can pivot first and then burn along the new facing (all within the ship's rotation limit per impulse)
     const PM=AIV.agile?maxPiv(s):0,av=s.E-qCost(s)-genReserve(s);let bestP=0;const SG=(AIV.preAim===false||AIV.preAimTeam!=null&&s.team!==AIV.preAimTeam)?[]:soonGuns(s,3),sgTot=SG.reduce((a,x)=>a+x.dm,0)||1,sg0=SG.length?arcScore(s,t,s.f,SG):0;
     for(const k of Object.keys(BURNS)){if(!burnAllowed(s,k))continue;const tk=BURNS[k].turn||0;
@@ -3047,7 +3049,7 @@ function tlOffer(slots){const L=slots.map(i=>{const tl=fleetTL[i],F=fleet[i]||[]
 /* Dec 6 (David): Alpha / Prototype switch on the skirmish screen. Alpha = only the ships David is happy with; Prototype = everything.
    ALPHA lists the hulls; their TL3.5 and TL3 versions count (the two he has tested). He will say when a ship graduates. Scenarios, the campaign and the Ship Tactical Database are not affected. */
 const ALPHA=new Set(['condor','albatross','peregrine','dogahr','lcruiser','destroyer','patrol','dfrigate']);
-let alphaMode=true;try{if(localStorage.getItem('shtAlpha')==='0')alphaMode=false}catch(e){}
+let alphaMode=false;try{if(localStorage.getItem('shtAlpha')==='1')alphaMode=true}catch(e){}   /* Dec 6 (David, later): off by default */
 const alphaOK=k=>{if(!alphaMode)return true;const d=SHIPS[k];if(!d)return false;return (d.tl===4&&ALPHA.has(k))||(d.tl===3&&k.endsWith('3')&&ALPHA.has(k.slice(0,-1)))};
 function alphaApply(){if(!alphaMode)return 0;let n=0;for(let i=0;i<MAXSLOTS;i++){if(!SLOTS[i]||!fleet[i])continue;const L=fleet[i].filter(x=>alphaOK(x.key));n+=fleet[i].length-L.length;fleet[i]=L;
     if(!Object.keys(SHIPS).some(k=>SHIPS[k].faction===fleetFaction[i]&&alphaOK(k))){fleetFaction[i]=i===0?'Martian':'Dogahr';fleetTL[i]=4}else if(fleetTL[i]!==4&&fleetTL[i]!==3)fleetTL[i]=4}return n}
