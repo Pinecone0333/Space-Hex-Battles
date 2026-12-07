@@ -771,13 +771,16 @@ FACTIONS.Smiley={color:'#ffd23f',full:'Smiley Federation',lore:'A big yellow smi
 const APRIL_FOOLS=(()=>{const d=new Date();return d.getMonth()===3&&d.getDate()===1||/aprilfools/i.test(typeof location!=='undefined'?location.search:'')})();
 if(!APRIL_FOOLS){for(const k of ['smiley','smiley3','golthan3x'])delete SHIPS[k];delete FACTIONS.Smiley}
 /* Nov 26 (David): practice drone — unarmed, 1 hull, no shields, no PD, does nothing. Used by the tutorial; selectable under the Nonaligned faction. */
-FACTIONS.Nonaligned={color:'#9aa3ad',full:'Nonaligned',lore:'Craft that answer to no empire, republic or kingdom.',blurb:'Unaffiliated craft — for now, unarmed training drones for target practice, and armed gunnery drones that shoot back'};
+FACTIONS.Nonaligned={color:'#9aa3ad',full:'Nonaligned',lore:'Craft that answer to no empire, republic or kingdom.',blurb:'Unaffiliated craft — for now, unarmed training drones for target practice, armed gunnery drones that shoot back, and missile drones that launch missile waves'};
 SHIPS.drone={faction:'Nonaligned',cls:'Drone',weight:1,name:'Training Drone',short:'Drone',color:'#9aa3ad',laser:'#ffffff',torp:'#ffffff',hull:1,shield:0,noShield:true,reactor:0,genCost:0,genRegen:0,
   tl:4,drone:true,doctrine:'hunt',weapons:[],pd:[],pdSplit:true,shape:[[9,0],[0,7],[-7,0],[0,-7]],lines:[[-3,0,5,0]],dots:[]};
 /* Dec 6 (David): Gunnery Drone — a drone that shoots: two Medium Lasers on 360° mounts (red beams), 8 hull so it survives one hit from a Peregrine's laser, no shields, no PD.
    It flies and fights on its own. Used by the Shields and Damage Control lesson; selectable under Nonaligned. Claude's picks: reactor 8, 20 points. */
 SHIPS.gdrone={faction:'Nonaligned',cls:'Gunnery Drone',ptsCls:'Light Corvette',weight:6,name:'Gunnery Drone',short:'Gunnery Drone',color:'#b9a3a3',laser:'#ff3b3b',torp:'#ff3b3b',hull:8,shield:0,noShield:true,big:false,reactor:8,genCost:0,genRegen:0,
   tl:4,doctrine:'hunt',weapons:[['ML','ALL'],['ML','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-4,0,7,0]],dots:[[1,-4],[1,4]]};
+/* Dec 6 (David): the Missile Drone — the Gunnery Drone's hull with two missile launchers instead of lasers */
+SHIPS.mdrone={faction:'Nonaligned',cls:'Missile Drone',ptsCls:'Light Corvette',weight:6,name:'Missile Drone',short:'Missile Drone',color:'#b9b3a0',laser:'#ff3b3b',torp:'#ff3b3b',hull:8,shield:0,noShield:true,big:false,reactor:8,genCost:0,genRegen:0,
+  tl:4,doctrine:'hunt',weapons:[['MS','ALL'],['MS','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-8,0,-2,0]],dots:[[4,-3.5],[4,3.5]]};
 /* Nov 22 (David): tech-level reactor ladder measured from the final TL3 reactor (after the −2): TL2 = TL3 −15%, TL1 = TL3 −30%, rounded to the nearest half point.
    TL1 ships are their own designs, so each is measured from the TL3 ship of its class (corvettes left as David set them: deliberately underpowered). */
 {const h=x=>Math.round(x*2)/2;
@@ -3898,6 +3901,52 @@ Object.assign(TUTS,{
   ['Well done, Captain.','You know how to run your generator, repair after a hit, reinforce before the next one, and patch up systems when the shields fail — and you have done it under fire. Remember the 🔧 Repairs: AI button at the top of the panel if you would rather let the computer run your teams.\n\nPress Next to return to the game modes.','none'],
  ],end:true}]},
 
+ md:{name:'Missile Defense',blurb:'Fly a Martian Albatross against missile drones: point defense and keeping it loaded, interceptors, splitting your launchers between attack and defense, bracing your shields for what leaks through — then live drones and a duel with an Earthling Light Cruiser.',
+ fleet:[{key:'albatross',ai:false}],
+ steps:[
+ {id:'01',title:'Incoming',obj:'',setup(){tutDrone(0,14,0,'Missile Drone','mdrone',true);const d=TUT.drones[TUT.drones.length-1];if(d){d.tutHold=true;d.tutImmune=true}const s=tP();if(s){s.msMode='hold';s.msDef=0;s.aiPD=true}buildHUD()},pops:[
+  ['Missiles, Captain.','This run is about stopping missiles. You are flying the Albatross, a medium cruiser with four missile launchers and eight point-defense guns.','none'],
+  ['The missile drone','That is a missile drone, 14 hexes ahead. It carries two launchers and will fire waves of missiles at you during this lesson. Each missile that hits does 10 damage. You cannot hurt the drone yet — you get to shoot back near the end.','map'],
+  ['Three layers','You have three layers of defense. Interceptors kill missiles far out. Point defense shoots what gets within 2 hexes. Your shields take whatever is left. This lesson walks through all three.','none'],
+ ]},
+ {id:'02',title:'Point defense',obj:'Press Continue and watch your point defense shoot down the wave.',setup(){tutWave(2)},pops:[
+  ['Point defense','These are your point-defense guns. Each one fires automatically at a missile that comes within 2 hexes: 80% to hit, one shot per gun per impulse, and only one gun at each missile per impulse. The arc label says where each gun can shoot.','pd'],
+  ['PD: Auto','A gun that has fired is empty and must be reloaded: 1 energy, instantly. The green PD: Auto button means the ship reloads them for you whenever it has the energy. It is on by default.','aipd'],
+  ['First wave','The drone has just launched two missiles. Press Continue until the wave is dealt with, and watch the guns fire and reload.','map'],
+ ],prog:()=>tutWaveTxt(),goal:()=>T>TUT.T0&&tutWaveDone()},
+ {id:'03',title:'Keeping PD loaded',obj:'Turn PD: Auto off, press Continue until the wave is gone, then reload every PD gun yourself (⚡ Charge, or Load on each gun).',setup(){tutWave(2)},pops:[
+  ['By hand','Auto-reload spends energy the moment a gun fires, whether or not you wanted to. In a tight fight you may want that energy for something else, so you can run point defense by hand.\n\nClick PD: Auto to turn it off.','aipd'],
+  ['Empty guns','Two more missiles are coming. This time the guns that fire will stay empty. An empty gun stops nothing, so once the wave is gone, reload them: ⚡ Charge loads everything at once, or use Load on each gun. Then press Continue.','pd'],
+ ],prog:()=>{const s=tP();return s?`PD: Auto ${s.aiPD?'ON — turn it off':'off'} · ${tutWaveTxt()} · guns loaded ${s.pd.filter(p=>p.alive&&p.shots>=PDCAP).length}/${s.pd.filter(p=>p.alive).length}`:''},goal:()=>{const s=tP();return !!s&&!s.aiPD&&T>TUT.T0&&tutWaveDone()&&s.pd.filter(p=>p.alive).every(p=>p.shots>=PDCAP)}},
+ {id:'04',title:'Auto again',obj:'Turn PD: Auto back on.',pops:[
+  ['Back to auto','Good. Most of the time you will leave this on, and so will this lesson. Click PD: Auto to turn it back on.','aipd'],
+ ],goal:()=>{const s=tP();return !!s&&s.aiPD}},
+ {id:'05',title:'Interceptors',obj:'Set your launchers to Msl: Defend, then press Continue until the wave is gone.',setup(){TUT.ic0=TUT.icN||0;tutWave(4)},pops:[
+  ['A bigger wave','Four missiles this time. Point defense only gets its shots in the last 2 hexes, and each gun fires once per impulse — a big wave can swamp it.','map'],
+  ['Interceptors','Your missile launchers can defend as well as attack. Set to Defend, they hold fire and launch an interceptor at each missile coming for you: one launcher, one interceptor, a 70% chance to kill. Interceptors meet the wave far out, before point defense has to.\n\nClick the Msl button until it reads Defend, then press Continue.','msmode'],
+ ],prog:()=>`Interceptors launched: ${(TUT.icN||0)-(TUT.ic0||0)} · ${tutWaveTxt()}`,goal:()=>{const s=tP();return !!s&&T>TUT.T0&&(TUT.icN||0)>(TUT.ic0||0)&&tutWaveDone()}},
+ {id:'06',title:'Split your launchers',obj:'Put 2 launchers on defense with the shield stepper (Msl stays on Attack). Then press Continue until the wave is gone.',setup(){TUT.ic0=TUT.icN||0;const s=tP();if(s){s.msDef=0;s.msMode='off'}tutWave(3);buildHUD()},pops:[
+  ['The cost','A launcher that fires an interceptor has to cycle for a turn like any other shot, and every launcher on Defend is one that is not attacking. You do not have to choose all or nothing.','msl'],
+  ['The shield stepper','Your launchers are back on Attack. Now use this stepper: + holds one more launcher back for interceptors, − gives one back. Hold 2 for defense; the other two stay free to attack.\n\nThree missiles are on the way. Press Continue once you are set.','msdef'],
+ ],prog:()=>{const s=tP();return s?`Held for defense: ${s.msMode==='off'?s.msDef||0:s.msMode==='def'?'all (set Msl: Attack)':'0 (set Msl: Attack)'} · ${tutWaveTxt()}`:''},goal:()=>{const s=tP();return !!s&&T>TUT.T0&&s.msMode==='off'&&(s.msDef||0)>=1&&tutWaveDone()}},
+ {id:'07',title:'Brace for leakers',obj:'Reinforce your shields (Reinforce +2) and press Continue until the wave is gone.',setup(){tutWave(8)},pops:[
+  ['Too many','Eight missiles. Even with interceptors and point defense, some of a wave this size will get through. Each one that does hits your shields first, then your hull.','map'],
+  ['Brace','When you can see that something will leak, reinforce your shields before it lands: 2 energy per point, lasting one turn. A missile wave is slow enough to see coming, so you have time.\n\nClick Reinforce +2 each impulse as the wave closes, and press Continue.','reinf'],
+ ],prog:()=>tutWaveTxt(),goal:()=>T>TUT.T0&&tutWaveDone()},
+ {id:'08',title:'Return fire',obj:'Destroy the missile drone.',setup(){const s=tP();for(const d of TUT.drones)d.tutImmune=false;const d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+  ['Your turn','The best missile defense is a dead launcher. The drone can be hurt now: 8 hull, no shields. Destroy it — your free launchers work on it too.','none'],
+ ],goal:()=>droneDead('Missile Drone')},
+ {id:'09',title:'Live fire',obj:'Three missile drones are attacking. Stop their missiles and destroy all three.',setup(){tutRefit(tP());tutDrone(-35,18,0,'Missile Drone 1','mdrone',true);tutDrone(0,19,0,'Missile Drone 2','mdrone',true);tutDrone(35,18,0,'Missile Drone 3','mdrone',true);const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
+  ['Live fire','Three more missile drones, and these fly and launch on their own: two launchers each. Your ship has been restored. Decide how many launchers to hold for defense, keep your point defense loaded, reinforce when a wave is about to land — and shoot them down. Press T to switch targets.','map'],
+ ],prog:()=>`Drones destroyed: ${TUT.drones.filter(d=>/Missile Drone \d/.test(d.name)&&d.dead).length}/3`,goal:()=>['Missile Drone 1','Missile Drone 2','Missile Drone 3'].every(droneDead)},
+ {id:'10',title:'The duel',obj:'Destroy the Earthling Light Cruiser.',setup(){const s=tP();tutRefit(s);for(const m of missiles)m.dead=true;tutDrone(0,22,0,'Earthling Light Cruiser','earthcl',true);const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+  ['One last test','An Earthling Light Cruiser has arrived 22 hexes ahead, facing you. It has missiles, lasers and torpedoes, shields of its own, and a captain who will use them. Your ship has been fully restored: hull, shields, systems, a full reactor and every weapon charged.','map'],
+  ['Fight it','A real ship mixes missiles with guns, so your launchers are needed for both jobs. Split them, keep your point defense loaded, brace for what leaks — and destroy it.','none'],
+ ],goal:()=>droneDead('Earthling Light Cruiser')},
+ {id:'11',title:'Training complete',obj:'',pops:[
+  ['Well done, Captain.','You know your three layers: interceptors far out, point defense close in, shields for what leaks. You can run point defense by hand or on auto, and split your launchers between attack and defense.\n\nPress Next to return to the game modes.','none'],
+ ],end:true}]},
+
  fc:{name:'Fleet Command',blurb:'Command a Condor with two AI wingmen: the Fleet tab, fleet orders (follow, cover, attack, advance, fall back, rejoin), formations, orders for one ship, taking over the Albatross and handing the Condor to the AI, then a battle against an Earthling light cruiser, destroyer and frigate.',
  fleet:[{key:'condor',ai:false},{key:'albatross',ai:true},{key:'peregrine',ai:true}],proto:'Fleet command mechanics are',
  steps:[
@@ -3974,6 +4023,9 @@ Object.assign(TUTS,{
  ],end:true}]}});
 
 /* ---- drones ---- */
+function tutWave(n){const s=tP(),d=TUT.drones.find(x=>!x.dead);if(!s||!d)return;TUT.wave=[];for(let i=0;i<n;i++){const m=newMissile(d,s,{dmg:10,split:0});const a=m.h+Math.PI/2,o=(i-(n-1)/2)*HS*.35;m.px.x+=Math.cos(a)*o;m.px.y+=Math.sin(a)*o;missiles.push(m);TUT.wave.push(m)}try{if(typeof sfx==='function')sfx('missile',.6)}catch(e){}buildHUD()}
+const tutWaveDone=()=>!!TUT.wave&&TUT.wave.every(m=>m.dead||!missiles.includes(m)),tutWaveTxt=()=>{const W=TUT.wave||[];return `Missiles in flight: ${W.filter(m=>!m.dead&&missiles.includes(m)).length}/${W.length}`};
+{const _nm=newMissile;newMissile=function(s,t,o){if(TUT&&o&&o.intercept&&s===P)TUT.icN=(TUT.icN||0)+1;return _nm(s,t,o)}}
 function tutRefit(s){if(!s)return;const n=makeShip(s.key,s.q,s.r,s.f,s.team,s.ai,s.name,s.owner);   // Dec 6 (David): a ship as good as new, reactor full, everything charged
   for(const k of ['E','reactor','reactor0','hull','shield','plate','plateOff','reinf','gen','genLvl','weapons','pd','boxes','damaged','dc'])s[k]=n[k];s.queue=[];s.fireSel=new Set();s.lastHitT=-99;s.d._hp=s.d._dm=s.d._arD=s.d._off=null;
   for(const w of s.weapons){const K=w.T.kind;if(w.T.mag)w.ammo=w.T.mag;if(K==='torp'){w.stages=3;w.holding=true;w.charging=false;w.state='holding';w.holdPaid=T}else w.state='ready'}
@@ -3999,7 +4051,7 @@ function startTutorial(id){const Tu=TUTS[id];if(!Tu)return;if(typeof setMobile==
   for(const x of ships){const X=x.px.x-o0.x,Y=x.px.y-o0.y,h=pixToHex(X,Y);x.pq=x.q=h.q;x.pr=x.r=h.r;x.px=hp(h.q,h.r);x.ppx=null;x.f=0;x.vq=v[0]*2;x.vr=v[1]*2;x.target=null}
   if(typeof wings!=='undefined')for(const w of wings){w.px={...w.car.px};w.ppx=null}if(typeof initFormSlots==='function')initFormSlots();
   cam.x=s.px.x;cam.y=s.px.y;cam.snap=true;logLines=[];log('Training: '+Tu.name,'warn');buildHUD();tutNext()}
-function tutNext(){const Tu=TUTS[TUT.id];TUT.step++;const st=Tu.steps[TUT.step];if(!st){tutExit();return}if(TUT.id==='mw'&&typeof dgTab!=='undefined'&&dgTab!=='fire'){dgTab='fire';buildHUD()}   // Nov 28: the weapons lessons happen in the Fire tab
+function tutNext(){const Tu=TUTS[TUT.id];TUT.step++;const st=Tu.steps[TUT.step];if(!st){tutExit();return}if((TUT.id==='mw'||TUT.id==='md')&&typeof dgTab!=='undefined'&&dgTab!=='fire'){dgTab='fire';buildHUD()}   // Nov 28: the weapons lessons happen in the Fire tab
   TUT.T0=T;const s=tP();TUT.v0=s?[s.vq,s.vr]:[0,0];if(st.setup)st.setup();TUT.pop=0;tutObj();tutShowPop()}
 function tutObj(){let el=$('tutobj');if(!el){el=document.createElement('div');el.id='tutobj';document.body.appendChild(el)}const Tu=TUTS[TUT.id],st=Tu.steps[TUT.step];
   el.innerHTML=`<b>🎓 ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;font-size:11px;font-weight:700">PROTOTYPE</span>':''} · <span class="dim">${TUT.step+1}/${Tu.steps.length} ${st.title}</span>${st.obj?`<div class="to-obj">${st.obj}</div>`:''}${st.prog?'<div class="to-prog dim" id="tutprog"></div>':''}<div class="to-b"><button class="btn" id="tutagain">↺ Show again</button>${st.goal?'<button class="btn" id="tutskip">Skip ▸</button>':''}<button class="btn" id="tutquit">✕ Quit</button></div>`;
