@@ -286,12 +286,13 @@ const WT={
   MS:{name:'Missile Launcher',ab:'MS',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:4},
   SPM:{name:'Splitter Missile Launcher',ab:'MS(sp)',grp:'missiles',kind:'missile',dmg:2,split:4,splitAt:10,cost:0,mag:4},   // Nov 23 (David): splits into 4 small missiles (2 dmg each) within 10 hexes of the target
   MR:{name:'Missile Rack',ab:'MR',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:2,noReload:true},   /* Nov 22 (David): 2 missiles, fired like a launcher, never reloaded */
-  NT:{name:'Miniature Energy Torpedo',ab:'ET(mini)',grp:'torps',kind:'torp',acc:'torp',perTurn:2.4},   /* Dec 5 (David): smaller than small — one step down the ladder: 2.4 energy a turn, 14 damage at full charge */
-  ST:{name:'Small Energy Torpedo',ab:'ET(s)',grp:'torps',kind:'torp',acc:'torp',perTurn:3.6},
-  MT:{name:'Medium Energy Torpedo',ab:'ET(m)',grp:'torps',kind:'torp',acc:'torp',perTurn:4.8},
+  /* Dec 8 (David): the medium torpedo goes up to 32 at full charge and the ladder is re-stepped in fours around it — 24 / 28 / 32 / 36 / 40 / 44. Damage is still twice the energy stored, so energy per turn is a sixth of the full damage. (Before: 14 / 22 / 29 / 36 / 43 / 50.) */
+  NT:{name:'Miniature Energy Torpedo',ab:'ET(mini)',grp:'torps',kind:'torp',acc:'torp',perTurn:4},   /* Dec 5 (David): smaller than small — one step down the ladder: 2.4 energy a turn, 14 damage at full charge */
+  ST:{name:'Small Energy Torpedo',ab:'ET(s)',grp:'torps',kind:'torp',acc:'torp',perTurn:14/3},
+  MT:{name:'Medium Energy Torpedo',ab:'ET(m)',grp:'torps',kind:'torp',acc:'torp',perTurn:16/3},
   HT:{name:'Heavy Energy Torpedo',ab:'ET(h)',grp:'torps',kind:'torp',acc:'torp',perTurn:6},
-  XT:{name:'Superheavy Energy Torpedo',ab:'ET(sh)',grp:'torps',kind:'torp',acc:'torp',perTurn:7.2},
-  TT:{name:'Titan Energy Torpedo',ab:'ET(t)',grp:'torps',kind:'torp',acc:'torp',perTurn:8.4},   // Nov 24 (David): one more step — 7 per turn, full 42 (for the Chemantar Attack Cruiser)   // Nov 23 (David): next step up — 6 per turn, full 36
+  XT:{name:'Superheavy Energy Torpedo',ab:'ET(sh)',grp:'torps',kind:'torp',acc:'torp',perTurn:20/3},
+  TT:{name:'Titan Energy Torpedo',ab:'ET(t)',grp:'torps',kind:'torp',acc:'torp',perTurn:22/3},   // Nov 24 (David): one more step — 7 per turn, full 42 (for the Chemantar Attack Cruiser)   // Nov 23 (David): next step up — 6 per turn, full 36
   // Dec 1 (David): energy torpedoes 20% bigger — damage and charging energy both up 20% (heavy: 6 a turn, full 36; was 5 / 30). Small 22, medium 29, superheavy 43, Titan 50
   // Plasma Lance (Nov 17, David): loads like lasers (ready one turn after paying), holds free, torpedo accuracy; damage falls off with range (index = hexes, 13+ uses the last entry)
   SPL:{name:'Small Plasma Lance',ab:'PL(s)',grp:'lances',kind:'lance',acc:'torp',cost:9,dmgR:[36,36,31,31,24,24,17,17,12,12,7,7,7,3]},
@@ -4040,7 +4041,7 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
   ['Firing and turning in the same impulse','A shot uses the way your ship was pointing when you gave the order. So you can fire and then pivot away in the same impulse — the shot still goes.','fire0'],
   ['Lasers','Laser cannons are turret guns: wide arcs, good accuracy, quick to reload. Small, medium, heavy and titan lasers do 4, 6, 8 and 12 damage. Your Peregrine has three: a medium laser facing forward and a small one on each side.','lasers'],
   ['Coilguns','Coilguns are magnetic cannons built along the spine. They hit harder than lasers, but they only fire nearly straight ahead, and their accuracy falls off faster with range.','coil'],
-  ['Energy torpedoes','The energy torpedo is your big punch. It charges in stages over three turns; each stage adds damage (this medium torpedo does 29 at full charge). You can fire it at any charge, or hold it — but holding a charge costs a little energy every turn. After it fires it needs one full turn before it can fire again. Like coilguns, it is spinal: point your nose at the target.','torp'],
+  ['Energy torpedoes','The energy torpedo is your big punch. It charges in stages over three turns; each stage adds damage (this medium torpedo does 32 at full charge). You can fire it at any charge, or hold it — but holding a charge costs a little energy every turn. After it fires it needs one full turn before it can fire again. Like coilguns, it is spinal: point your nose at the target.','torp'],
   ['Other weapons','You will meet others: plasma lances (huge damage up close that fades with range), antiproton lances (huge damage at any range, but slow to charge), railgun turrets on older ships, and the pirates\' disposable battery cannons.','none'],
   ['Loading','Loading costs energy, and the cost is spread over the reload: the Load button shows the energy per impulse. A charging weapon can be paused to free up power and resumed later. The ⚡ Charge button loads everything you can afford at once.','chargeall'],
   ['Missiles','This row is your missile launchers. Each launcher holds 4 missiles. It fires one, then needs a turn to cycle before the next; after the 4th it needs two turns to reload the magazine. Missiles cost no energy.\n\nA missile starts with your ship\'s velocity, then accelerates hard and steers itself to the target for three turns. Each hit does 10 damage.','msl'],
@@ -4072,7 +4073,7 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
   ['Recharging the torpedo','The torpedo is empty. Click Charge to start charging it again, then keep pressing Continue and watch it fill.\n\nEach stage takes one full turn — 8 impulses — and a full charge takes three. That is why a captain thinks hard about when to fire it.','torp'],
  ],goal:()=>{const w=tTorp();return !!w&&w.stages>=1}},
  {id:'09b',title:'Stage 1',obj:'',pops:[
-  ['33% charged','Stage 1 of 3: the torpedo is now 33% charged. If you fired it now it would hit for 10 damage — a third of the 29 it does at full charge.\n\nYou can fire it at any charge, hold it where it is with Hold (holding costs a little energy every turn), or keep charging for two more turns to reach full power. It keeps charging unless you stop it.','torp'],
+  ['33% charged','Stage 1 of 3: the torpedo is now 33% charged. If you fired it now it would hit for 11 damage — a third of the 32 it does at full charge.\n\nYou can fire it at any charge, hold it where it is with Hold (holding costs a little energy every turn), or keep charging for two more turns to reach full power. It keeps charging unless you stop it.','torp'],
  ]},
  {id:'10',title:'Moving targets',obj:'Destroy all four moving drones.',setup(){tutDrone(40,12,[3,-150],'Mover 1');tutDrone(-70,11,[2,60],'Mover 2');tutDrone(150,13,[5,-30],'Mover 3');tutDrone(-160,14,[6,90],'Mover 4')},pops:[
   ['Moving targets','Four drones are flying past on their own courses, at speeds from 2 to 6. Use everything you have learned: pivot and burn to stay in range, keep your guns loaded, and bring the right weapon to bear. Press T to switch targets.','map'],
