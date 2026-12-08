@@ -287,7 +287,9 @@ const WT={
   SPM:{name:'Splitter Missile Launcher',ab:'MS(sp)',grp:'missiles',kind:'missile',dmg:2,split:4,splitAt:10,cost:0,mag:4},   // Nov 23 (David): splits into 4 small missiles (2 dmg each) within 10 hexes of the target
   MR:{name:'Missile Rack',ab:'MR',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:2,noReload:true},   /* Nov 22 (David): 2 missiles, fired like a launcher, never reloaded */
   /* Dec 8 (David): the medium torpedo goes up to 32 at full charge and the ladder is re-stepped in fours around it — 24 / 28 / 32 / 36 / 40 / 44. Damage is still twice the energy stored, so energy per turn is a sixth of the full damage. (Before: 14 / 22 / 29 / 36 / 43 / 50.) */
-  NT:{name:'Miniature Energy Torpedo',ab:'ET(mini)',grp:'torps',kind:'torp',acc:'torp',perTurn:4},   /* Dec 5 (David): smaller than small — one step down the ladder: 2.4 energy a turn, 14 damage at full charge */
+  /* Dec 8 (David): a new lowest step, 20 at full charge. It takes the name Miniature and the Govorians carry it; the 24 step between it and Small is the Tiny (no ship carries it yet). */
+  NT:{name:'Miniature Energy Torpedo',ab:'ET(mini)',grp:'torps',kind:'torp',acc:'torp',perTurn:10/3},
+  UT:{name:'Tiny Energy Torpedo',ab:'ET(tiny)',grp:'torps',kind:'torp',acc:'torp',perTurn:4},   /* Dec 5 (David): smaller than small — one step down the ladder: 2.4 energy a turn, 14 damage at full charge */
   ST:{name:'Small Energy Torpedo',ab:'ET(s)',grp:'torps',kind:'torp',acc:'torp',perTurn:14/3},
   MT:{name:'Medium Energy Torpedo',ab:'ET(m)',grp:'torps',kind:'torp',acc:'torp',perTurn:16/3},
   HT:{name:'Heavy Energy Torpedo',ab:'ET(h)',grp:'torps',kind:'torp',acc:'torp',perTurn:6},
@@ -310,7 +312,7 @@ for(const k in WT)if(WT[k].dmgR){const o=WT[k].dmgR;WT[k].dmgR=Array.from({lengt
 const lanceDmg=(W,d)=>Math.round(W.dmgR[Math.min(Math.round(d),W.dmgR.length-1)]*(W.dmgMul||1));
 // tech level 2 weapons: the shorter-ranged targeting computer (damage reduction removed Nov 22)
 /* Nov 22 (David): NO damage reduction at lower tech levels — TL4 is the baseline; TL1/TL2 weapons differ only in their shorter targeting computers */
-for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','NT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
+for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','NT','UT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
 // TL1 weapons (Nov 19, David): the TL1 targeting computer (2/3 damage removed Nov 22); the railgun turret is a TL1 design (3 dmg / 2 energy)
 WT.SC1={...WT.SC,name:'Small Coilgun',acc:'coil1',tl1:true};
 WT.RG={name:'Small Railgun Turret',ab:'RG(s)',grp:'rails',kind:'slug',acc:'rail1',dmg:3,cost:2,fx:'rail',tl1:true};
