@@ -792,6 +792,12 @@ SHIPS.mdrone={faction:'Nonaligned',cls:'Missile Drone',ptsCls:'Light Corvette',w
  const T1={ebattle1:'dread3',mcarrier1:'mcarrier3',ecarrier1:'ecarrier3',ecarrier1l:'ecarrierl3',earlyca:'dogahr3',earlyeca:'albatross3',earlyff:'hunolddd3',earlyffl:'hunolddd3',earlyeff:'hunolddd3'};   // class: heavy cruiser, medium cruiser, frigate (Nov 22, David: Early Frigates are normal frigates)
  for(const k in T1)SHIPS[k].reactor=h(SHIPS[T1[k]].reactor*.7);
  SHIPS.corvette2i.reactor=h(SHIPS.dcorvette3.reactor*.7);SHIPS.ecorv1.reactor=SHIPS.corvette2i.reactor;SHIPS.ecorv2.reactor=h(SHIPS.dcorvette3.reactor*.85);SHIPS.corvette.reactor=h(SHIPS.corvette2i.reactor*2/3)}   // corvette class on the TL1 ladder; light corvette = 2/3 of a corvette
+/* Dec 8 (David): backswept wings on every Hunibler and Hunifer hull, like the Earthling and Motoran wings — the wing tips run on aft past the stern and the trailing edge cuts forward into a narrower flat stern.
+   Done on the base outlines, in place, so tech-level copies, the size pass and the carriers built from these hulls all follow. Leading edge, neck, prongs and span are untouched. */
+{const seen=new Set();for(const k in SHIPS){const d=SHIPS[k];if(d.faction!=='Hunibler'&&d.faction!=='Hunifer')continue;const sh=d.shape;if(!sh||seen.has(sh))continue;seen.add(sh);
+  const end=sh.indexOf(null)<0?sh.length:sh.indexOf(null),pc=sh.slice(0,end),xs=Math.min(...pc.map(q=>q[0])),L=Math.max(...pc.map(q=>q[0]))-xs,yt=Math.max(...pc.map(q=>Math.abs(q[1])));
+  const i=pc.findIndex((q,j)=>{const n=pc[(j+1)%pc.length];return Math.abs(q[0]-xs)<.01&&Math.abs(n[0]-xs)<.01&&Math.abs(Math.abs(q[1])-yt)<.01&&Math.abs(q[1]+n[1])<.01});if(i<0||i+1>=end)continue;
+  const sg=Math.sign(sh[i][1]),ext=L*.085,inn=L*.056,ys=yt*.33,r=v=>Math.round(v*10)/10;sh.splice(i,2,[r(xs-ext),sg*yt],[r(xs+inn),r(sg*ys)],[r(xs+inn),r(-sg*ys)],[r(xs-ext),-sg*yt])}}
 /* Nov 22 (David): outline touch-ups — Chemantar Attack Frigate side engines; longer Chemantar Artillery Cruisers (single and Double) and Golthan stern; small wings on Hunibler, Hunifer and the Chemantar cruisers. Applied to every tech-level variant. */
 {const pieces=sh=>{const o=[[]];for(const p of sh){if(p)o[o.length-1].push(p);else o.push([])}return o.filter(x=>x.length)},
    join=ps=>ps.reduce((a,x,i)=>a.concat(i?[null]:[],x),[]),
