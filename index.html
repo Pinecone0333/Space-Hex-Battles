@@ -780,7 +780,7 @@ SHIPS.gdrone={faction:'Nonaligned',cls:'Gunnery Drone',ptsCls:'Light Corvette',w
   tl:4,doctrine:'hunt',weapons:[['ML','ALL'],['ML','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-4,0,7,0]],dots:[[1,-4],[1,4]]};
 /* Dec 6 (David): the Missile Drone — the Gunnery Drone's hull with two missile launchers instead of lasers */
 SHIPS.mdrone={faction:'Nonaligned',cls:'Missile Drone',ptsCls:'Light Corvette',weight:6,name:'Missile Drone',short:'Missile Drone',color:'#b9b3a0',laser:'#ff3b3b',torp:'#ff3b3b',hull:8,shield:0,noShield:true,big:false,reactor:8,genCost:0,genRegen:0,
-  tl:4,doctrine:'hunt',weapons:[['MS','ALL'],['MS','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-8,0,-2,0]],dots:[[4,-3.5],[4,3.5]]};
+  tl:4,doctrine:'hunt',weapons:[['MS','ALL'],['MS','ALL'],['MS','ALL'],['MS','ALL']],pd:[],pdSplit:true,shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-8,0,-2,0]],dots:[[4,-3.5],[4,3.5],[0,-4.5],[0,4.5]]};   /* Dec 7 (David): four launchers, up from two */
 /* Nov 22 (David): tech-level reactor ladder measured from the final TL3 reactor (after the −2): TL2 = TL3 −15%, TL1 = TL3 −30%, rounded to the nearest half point.
    TL1 ships are their own designs, so each is measured from the TL3 ship of its class (corvettes left as David set them: deliberately underpowered). */
 {const h=x=>Math.round(x*2)/2;
@@ -3933,6 +3933,7 @@ const HL={
   htabs:()=>tq('.row.htabs'),
   tabShield:()=>tq('[data-act="dgtab:shield"]'),
   tabDC:()=>tq('[data-act="dgtab:dc"]'),
+  dcDiag:()=>tq('#side svg.dgm'),
   tabFleet:()=>tq('[data-act="dgtab:fleet"]'),
   tabWings:()=>tq('[data-act="dgtab:wings"]'),
   reinf:()=>tq('[data-act="reinf:1"]',{up:'.row'}),
@@ -4039,7 +4040,7 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
 /* ===== Nov 27 night (David): three more tutorials — first drafts for David to review ===== */
 const tSelf=()=>tP();
 /* Dec 6 (David): the gunnery drone visibly fires — a red laser from the drone to your ship — and a drone can be held passive and immune until the lesson lets you shoot back */
-function tutShot(n,d){const s=tP();if(!s)return;d=d||TUT.drones.find(x=>!x.dead);if(d){try{fx.push({type:'beam',x1:d.px.x,y1:d.px.y,x2:s.px.x,y2:s.px.y,t:.9,max:.9,color:'#ff3b3b',w:1.4,n:2});if(typeof sfx==='function')sfx('laser',.5)}catch(e){}}tutHit(n)}
+function tutShot(n,d){const s=tP();if(!s)return;d=d||TUT.drones.find(x=>!x.dead);if(d){try{fx.push({type:'beam',x1:d.px.x,y1:d.px.y,x2:s.px.x,y2:s.px.y,t:.9,max:.9,color:'#ff3b3b',w:1.4,n:2});if(typeof sfx==='function')sfx('laser',.5)}catch(e){}TUT.wait=1100}tutHit(n)}
 {const _ad=aiDecide;aiDecide=function(s){if(TUT&&s&&s.tutHold)return{queue:[],fire:[]};return _ad(s)}}
 {const _ap=applyDamage;applyDamage=function(t,...a){if(TUT&&t&&t.tutImmune){try{fx.push({type:'text',x:t.px.x,y:t.px.y-34,text:'IMMUNE',t:1.6,max:1.6,color:'#ffd84d',d:typeof FXD!=='undefined'?FXD:0});if(TUT.immT!==T){TUT.immT=T;log(t.name+' is immune for now — you get to shoot back later in the lesson','warn');if(typeof toast==='function')toast('🛡 '+t.name+' is immune for now — you get to shoot back later in this lesson','warnt')}}catch(e){}return}return _ap(t,...a)}}
 {const _da=doAct;doAct=function(a){if(TUT&&typeof a==='string'&&a.indexOf('repair:')===0)TUT.didRep=true;return _da(a)}}   // the lesson needs to know the Repair button was really used
@@ -4083,7 +4084,12 @@ Object.assign(TUTS,{
  ]},
  {id:'09',title:'Through the shields',obj:'Open the 🔧 Damage tab and send a damage-control team to a damaged system (click it on the diagram).',setup(){const s=tP();if(!s)return;tutShot(Math.ceil(s.shield+reinfAmt(s))+1);let k=0;while(s&&!(s.damaged||[]).length&&s.hull>30&&k++<20)tutHit(3);TUT.dc0=(s.dc||[]).length},pops:[
   ['Shields down','A heavy volley took your shields down, and hits are reaching the hull. Every point of hull damage can also knock out a system: a weapon, a PD gun, thrusters, the reactor, sensors.','topstat'],
-  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and needs two turns to finish; it keeps working while you fight. The number on the tab shows how many systems are down.\n\nOpen the Damage tab and send a team.','tabDC'],
+  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and needs two turns to finish; it keeps working while you fight. The number on the tab shows how many systems are down.','tabDC'],
+  ['Weapons and point defense','This is your ship, system by system. The labelled boxes are your weapons (the small squares are missile launchers) and the circles marked PD are your point-defense guns. One hit destroys one of them: that gun is gone until a team repairs it.','dcDiag'],
+  ['Engine and thrusters','ENGINE is your main engine: each hit makes ACCEL cost 50% more, and the third hit destroys it — no forward thrust at all.\n\nThe thrusters work the same way, three hits each. FWD THR does your reverse burns. PORT THR turns you to starboard, and STBD THR turns you to port — lose one and you can only turn the other way.','dcDiag'],
+  ['Reactor','REACTOR is where all your energy comes from. Every hit cuts its output, so you have less to spend each impulse on everything: guns, shields, thrust. A dead reactor is a dead ship. When it is hit, it is usually the first thing to repair.','dcDiag'],
+  ['Sensors','SENSORS let you read the enemy: its shields, its hull, and the state of its weapons. Each hit shortens the range at which you can scan weapons, and with sensors destroyed you are blind to all of it. Your guns still fire.','dcDiag'],
+  ['Send a team','A damaged system shows red, with a ✕ for each hit it has taken. Click a red system on the diagram to send a repair team to it.','dcDiag'],
  ],goal:()=>{const s=tP();return !!s&&((s.dc||[]).length>(TUT.dc0||0)||s.queue.some(q=>q.type==='dc'))}},
  {id:'10',title:'Return fire',obj:'Destroy the gunnery drone: arm your weapons on the 🎯 Fire tab and press Continue.',setup(){const s=tP();for(const d of TUT.drones)d.tutImmune=false;const d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
   ['Your turn','Enough of that. The gunnery drone can be hurt now. It has no shields but a tough little hull — 8 points, enough to survive one hit from a laser. Open the Fire tab, arm your weapons and destroy it.','none'],
@@ -4091,7 +4097,7 @@ Object.assign(TUTS,{
  {id:'11',title:'Live fire',obj:'Three gunnery drones are attacking. Keep your shields up and destroy all three.',setup(){tutDrone(-35,13,0,'Gunnery Drone 1','gdrone');tutDrone(0,14,0,'Gunnery Drone 2','gdrone');tutDrone(35,13,0,'Gunnery Drone 3','gdrone');const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
   ['Live fire','Three more gunnery drones are coming in, and these fly and shoot for real: two medium lasers each. Use everything from this lesson — repair between hits, reinforce before they fire, keep your repair teams busy — and shoot them down. Press T to switch targets.','map'],
  ],prog:()=>`Drones destroyed: ${TUT.drones.filter(d=>/Gunnery Drone \d/.test(d.name)&&d.dead).length}/3`,goal:()=>['Gunnery Drone 1','Gunnery Drone 2','Gunnery Drone 3'].every(droneDead)},
- {id:'12',title:'The duel',obj:'Destroy the Earthling Frigate.',setup(){const s=tP();tutRefit(s);tutDrone(0,20,0,'Earthling Frigate','earthff',true);const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+ {id:'12',title:'The duel',obj:'Destroy the Earthling Frigate.',setup(){const s=tP();tutRefit(s);tutDuelMusic();tutDrone(0,20,0,'Earthling Frigate','earthff',true);const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
   ['One last test','Drones are target practice. An Earthling Frigate has just arrived 20 hexes ahead, and it fights like a real ship: shields, lasers, torpedoes and missiles of its own. Your ship has been fully restored for the fight: hull, shields and every damaged system repaired, a full reactor, and every weapon charged.','map'],
   ['Fight it','This is a real duel. Manage your generator, repair between hits, reinforce when a torpedo or a missile wave is about to land, keep your repair teams working — and destroy it.','none'],
  ],goal:()=>droneDead('Earthling Frigate')},
@@ -4104,7 +4110,7 @@ Object.assign(TUTS,{
  steps:[
  {id:'01',title:'Incoming',obj:'',setup(){tutDrone(0,14,0,'Missile Drone','mdrone',true);const d=TUT.drones[TUT.drones.length-1];if(d){d.tutHold=true;d.tutImmune=true}const s=tP();if(s){s.msMode='hold';s.msDef=0;s.aiPD=true}buildHUD()},pops:[
   ['Missiles, Captain.','This run is about stopping missiles. You are flying the Albatross, a medium cruiser with four missile launchers and eight point-defense guns.','none'],
-  ['The missile drone','That is a missile drone, 14 hexes ahead. It carries two launchers and will fire waves of missiles at you during this lesson. Each missile that hits does 10 damage. You cannot hurt the drone yet — you get to shoot back near the end.','map'],
+  ['The missile drone','That is a missile drone, 14 hexes ahead. It carries four launchers and will fire waves of missiles at you during this lesson. Each missile that hits does 10 damage. You cannot hurt the drone yet — you get to shoot back near the end.','map'],
   ['Three layers','You have three layers of defense. Interceptors kill missiles far out. Point defense shoots what gets within 2 hexes. Your shields take whatever is left. This lesson walks through all three.','none'],
  ]},
  {id:'02',title:'Point defense',obj:'Press Continue and watch your point defense shoot down the wave.',setup(){tutWave(2)},pops:[
@@ -4127,19 +4133,20 @@ Object.assign(TUTS,{
   ['The cost','A launcher that fires an interceptor has to cycle for a turn like any other shot, and every launcher on Defend is one that is not attacking. You do not have to choose all or nothing.','msl'],
   ['The shield stepper','Your launchers are back on Attack. Now use this stepper: + holds one more launcher back for interceptors, − gives one back. Hold 2 for defense; the other two stay free to attack.\n\nThree missiles are on the way. Press Continue once you are set.','msdef'],
  ],prog:()=>{const s=tP();return s?`Held for defense: ${s.msMode==='off'?s.msDef||0:s.msMode==='def'?'all (set Msl: Attack)':'0 (set Msl: Attack)'} · ${tutWaveTxt()}`:''},goal:()=>{const s=tP();return !!s&&T>TUT.T0&&s.msMode==='off'&&(s.msDef||0)>=1&&tutWaveDone()}},
- {id:'07',title:'Brace for leakers',obj:'Reinforce your shields (Reinforce +2) and press Continue until the wave is gone.',setup(){tutWave(8)},pops:[
-  ['Too many','Eight missiles. Even with interceptors and point defense, some of a wave this size will get through. Each one that does hits your shields first, then your hull.','map'],
+ {id:'07',title:'Brace for leakers',obj:'Reinforce your shields (Reinforce +2) and press Continue until the wave is gone.',setup(){tutWave(12)},pops:[
+  ['Too many','Twelve missiles. Even with interceptors and point defense, some of a wave this size will get through. Each one that does hits your shields first, then your hull.','map'],
   ['Brace','When you can see that something will leak, reinforce your shields before it lands: 2 energy per point, lasting one turn. A missile wave is slow enough to see coming, so you have time.\n\nClick Reinforce +2 each impulse as the wave closes, and press Continue.','reinf'],
  ],prog:()=>tutWaveTxt(),goal:()=>T>TUT.T0&&tutWaveDone()},
  {id:'08',title:'Return fire',obj:'Destroy the missile drone.',setup(){const s=tP();for(const d of TUT.drones)d.tutImmune=false;const d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
   ['Your turn','The best missile defense is a dead launcher. The drone can be hurt now: 8 hull, no shields. Destroy it — your free launchers work on it too.','none'],
  ],goal:()=>droneDead('Missile Drone')},
  {id:'09',title:'Live fire',obj:'Three missile drones are attacking. Stop their missiles and destroy all three.',setup(){tutRefit(tP());tutDrone(-35,18,0,'Missile Drone 1','mdrone',true);tutDrone(0,19,0,'Missile Drone 2','mdrone',true);tutDrone(35,18,0,'Missile Drone 3','mdrone',true);const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
-  ['Live fire','Three more missile drones, and these fly and launch on their own: two launchers each. Your ship has been restored. Decide how many launchers to hold for defense, keep your point defense loaded, reinforce when a wave is about to land — and shoot them down. Press T to switch targets.','map'],
+  ['Live fire','Three more missile drones, and these fly and launch on their own: four launchers each, loaded and ready. Your ship has been restored. Decide how many launchers to hold for defense, keep your point defense loaded, reinforce when a wave is about to land — and shoot them down. Press T to switch targets.','map'],
  ],prog:()=>`Drones destroyed: ${TUT.drones.filter(d=>/Missile Drone \d/.test(d.name)&&d.dead).length}/3`,goal:()=>['Missile Drone 1','Missile Drone 2','Missile Drone 3'].every(droneDead)},
- {id:'10',title:'The duel',obj:'Destroy the Earthling Light Cruiser.',setup(){const s=tP();tutRefit(s);for(const m of missiles)m.dead=true;tutDrone(0,22,0,'Earthling Light Cruiser','earthcl',true);const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
+ {id:'10',title:'The duel',obj:'Destroy the Earthling Light Cruiser.',setup(){const s=tP();tutRefit(s);tutDuelMusic();for(const m of missiles)m.dead=true;tutDrone(0,22,0,'Earthling Light Cruiser','earthcl',true);const d=TUT.drones[TUT.drones.length-1];if(s&&d)s.target=d;if(typeof dgTab!=='undefined')dgTab='fire';buildHUD()},pops:[
   ['One last test','An Earthling Light Cruiser has arrived 22 hexes ahead, facing you. It has missiles, lasers and torpedoes, shields of its own, and a captain who will use them. Your ship has been fully restored: hull, shields, systems, a full reactor and every weapon charged.','map'],
-  ['Fight it','A real ship mixes missiles with guns, so your launchers are needed for both jobs. Split them, keep your point defense loaded, brace for what leaks — and destroy it.','none'],
+  ['Outgunned in missiles','The light cruiser has 6 launchers to your 4, and 6 point-defense guns of its own. A wave of four from you is unlikely to get through that — but every wave of six from it is a real threat to you.\n\nSo your missiles are probably worth more as interceptors here: set Msl: Defend and let all four launchers shoot down its waves.','weapons'],
+  ['Fight it','Keep your point defense loaded, brace for what leaks, and win this one with your guns and torpedoes: your lasers, coilgun and heavy torpedoes outclass anything it carries.','none'],
  ],goal:()=>droneDead('Earthling Light Cruiser')},
  {id:'11',title:'Training complete',obj:'',pops:[
   ['Well done, Captain.','You know your three layers: interceptors far out, point defense close in, shields for what leaks. You can run point defense by hand or on auto, and split your launchers between attack and defense.\n\nPress Next to return to the game modes.','none'],
@@ -4179,7 +4186,7 @@ Object.assign(TUTS,{
   ['A different ship','The Albatross is a medium cruiser: lighter than the Condor, cheaper to maneuver, with its own weapons and arcs. Everything on the panel now shows the Albatross.','none'],
   ['Take her out','Get a feel for her. Pivot to a new heading, accelerate, and press Continue for a turn or two. Your wingmen — the Condor now among them — keep following the orders you gave.','bar'],
  ],prog:()=>{const f=TUT.fly||{};return `${f.piv?'✓':'·'} pivot  ${f.burn?'✓':'·'} burn  ${Math.min(12,T-TUT.T0)}/12 impulses`},goal:()=>{const s=tP(),f=TUT.fly;if(!s||!f)return false;if(s.f!==f.f)f.piv=true;if(Math.hypot(s.vq-f.v[0],s.vr-f.v[1])>.4)f.burn=true;return f.piv&&f.burn&&T-TUT.T0>=12}},
- {id:'09',title:'Battle',obj:'Destroy the Earthling squadron: a light cruiser, a destroyer and a frigate.',setup(){for(const x of ships)if(own(x)&&!x.dead){x.shield=x.d.shield;x.lastHitT=-99}tutDrone(0,24,0,'Earthling Light Cruiser','earthcl',true);tutDrone(-22,23,0,'Earthling Destroyer','earthdd',true);tutDrone(22,23,0,'Earthling Frigate','earthff',true);const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
+ {id:'09',title:'Battle',obj:'Destroy the Earthling squadron: a light cruiser, a destroyer and a frigate.',setup(){for(const x of ships)if(own(x)&&!x.dead)tutRefit(x);tutDuelMusic();tutDrone(0,24,0,'Earthling Light Cruiser','earthcl',true);tutDrone(-22,23,0,'Earthling Destroyer','earthdd',true);tutDrone(22,23,0,'Earthling Frigate','earthff',true);const s=tP(),d=TUT.drones.find(x=>!x.dead);if(s&&d)s.target=d;buildHUD()},pops:[
   ['Contact','An Earthling squadron has arrived ahead: a light cruiser, a destroyer and a frigate. These are real warships with real captains, and they are coming for you.','map'],
   ['Command the fight','You fly the Albatross; the Condor and the Peregrine are yours to order. Pick a target and order ⚔ Attack to mass your squadron on it, or Cover me if you are the one in trouble — and use the fire orders to launch every missile in one wave. Destroy all three.','none'],
  ],prog:()=>`Earthlings destroyed: ${['Earthling Light Cruiser','Earthling Destroyer','Earthling Frigate'].filter(droneDead).length}/3`,goal:()=>['Earthling Light Cruiser','Earthling Destroyer','Earthling Frigate'].every(droneDead)},
@@ -4224,12 +4231,13 @@ Object.assign(TUTS,{
 function tutWave(n){const s=tP(),d=TUT.drones.find(x=>!x.dead);if(!s||!d)return;TUT.wave=[];for(let i=0;i<n;i++){const m=newMissile(d,s,{dmg:10,split:0});const a=m.h+Math.PI/2,o=(i-(n-1)/2)*HS*.35;m.px.x+=Math.cos(a)*o;m.px.y+=Math.sin(a)*o;missiles.push(m);TUT.wave.push(m)}try{if(typeof sfx==='function')sfx('missile',.6)}catch(e){}buildHUD()}
 const tutWaveDone=()=>!!TUT.wave&&TUT.wave.every(m=>m.dead||!missiles.includes(m)),tutWaveTxt=()=>{const W=TUT.wave||[];return `Missiles in flight: ${W.filter(m=>!m.dead&&missiles.includes(m)).length}/${W.length}`};
 {const _nm=newMissile;newMissile=function(s,t,o){if(TUT&&o&&o.intercept&&s===P)TUT.icN=(TUT.icN||0)+1;return _nm(s,t,o)}}
+function tutDuelMusic(){try{if(typeof restartBattleMusic==='function')restartBattleMusic();startMusic()}catch(e){}}
 function tutRefit(s){if(!s)return;const n=makeShip(s.key,s.q,s.r,s.f,s.team,s.ai,s.name,s.owner);   // Dec 6 (David): a ship as good as new, reactor full, everything charged
-  for(const k of ['E','reactor','reactor0','hull','shield','plate','plateOff','reinf','gen','genLvl','weapons','pd','boxes','damaged','dc'])s[k]=n[k];s.queue=[];s.fireSel=new Set();s.lastHitT=-99;s.d._hp=s.d._dm=s.d._arD=s.d._off=null;
+  for(const k of ['E','reactor','reactor0','hull','shield','plate','plateOff','reinf','gen','genLvl','weapons','pd','boxes','damaged','dc'])s[k]=n[k];s.queue=[];s.fireSel=new Set();s.lastHitT=-99;s.d._hp=s.d._dm=s.d._arD=s.d._off=null;for(const k of ['dmgEng','dmgThrF','dmgThrP','dmgThrS','dmgRea','dmgSen','dmgV'])delete s[k];   /* Dec 7 (David): the refit restored hull and boxes but left the engine / thruster / reactor / sensor hit counters standing, so the ship went into the duel with a crippled reactor and engines */
   for(const w of s.weapons){const K=w.T.kind;if(w.T.mag)w.ammo=w.T.mag;if(K==='torp'){w.stages=3;w.holding=true;w.charging=false;w.state='holding';w.holdPaid=T}else w.state='ready'}
   for(const p of s.pd){p.shots=PDCAP;p.pending=[]}buildHUD()}
 function tutDrone(brg,dist,vel,name,key,face){const s=tP();if(!s)return;const a=fAng(s.f)+brg*D2R,X=s.px.x+Math.cos(a)*dist*HX*SQ3,Y=s.px.y+Math.sin(a)*dist*HX*SQ3,h=pixToHex(X,Y);
-  const n=TUT.drones.length,d=makeShip(key||'drone',h.q,h.r,s.f,1,true,name||'Drone '+(n+1),null);d.slot=1;d.px=hp(d.pq,d.pr);d.ppx=null;
+  const n=TUT.drones.length,d=makeShip(key||'drone',h.q,h.r,s.f,1,true,name||'Drone '+(n+1),null);d.slot=1;d.px=hp(d.pq,d.pr);d.ppx=null;for(const w of d.weapons){if(w.T.kind==='torp'){w.stages=3;w.holding=true;w.state='holding'}else w.state='ready'}for(const p of d.pd)p.shots=PDCAP;d.target=s;   /* Dec 7 (David): drones and duel ships arrive at battle stations — launchers and guns loaded, ready to attack (they used to arrive unloaded and the missile drones never fired) */
   if(vel===0){d.vq=s.vq;d.vr=s.vr}else{const [sp,deg]=vel,va=deg*D2R;let bf=0,bd=9;for(let f=0;f<NF;f++){const dd=Math.abs(norm(fAng(f)-va));if(dd<bd){bd=dd;bf=f}}d.f=bf;const v=fdir(bf);d.vq=v[0]*sp;d.vr=v[1]*sp}
   if(face){const ta=Math.atan2(s.px.y-d.px.y,s.px.x-d.px.x);let bf=0,bd=9;for(let f=0;f<NF;f++){const dd=Math.abs(norm(fAng(f)-ta));if(dd<bd){bd=dd;bf=f}}d.f=bf}   // facing the player
   ships.push(d);TUT.drones.push(d);if(!s.target||s.target.dead)s.target=d;buildHUD()}
@@ -4243,17 +4251,17 @@ function startTutorial(id){const Tu=TUTS[id];if(!Tu)return;if(typeof setMobile==
   fleet[0]=(Tu.fleet||[{key:'peregrine',ai:false}]).map(x=>({...x}));fleet[1]=[{key:'drone',ai:true}];for(let i=2;i<MAXSLOTS;i++)fleet[i]=[];fleetFaction[0]='Martian';fleetFaction[1]='Nonaligned';fleetTL[0]=4;fleetTL[1]=4;startSpeed[0]=0;startSpeed[1]=0;startMode='stations';era='open';
   for(const x of ['modepick','facpick']){const o=$(x);if(o)o.remove()}
   TUT={id,step:-1,pop:0,drones:[],T0:0,v0:[0,0],noF:typeof noFighters!=='undefined'?noFighters:true};TUT.sd=R.startDist;R.startDist=20;   // tutorials always open at 20 hexes, whatever the skirmish distance setting says
-  if(typeof noFighters!=='undefined')noFighters=!Tu.craft;initAudio();startMusic();start();
+  if(typeof noFighters!=='undefined')noFighters=!Tu.craft;initAudio();try{if(typeof musicSrc!=='undefined'&&musicSrc)stopMusic();startMenuMusic()}catch(e){}start();   /* Dec 7 (David): the menu music plays on through the lessons; the battle track waits for the duel at the end */
   // clear the placeholder drone; the Peregrine sits at the centre drifting north at 2 hexes/turn
   ships=ships.filter(s=>!s.d.drone);const s=P;const o0={...s.px},v=fdir(0);
   for(const x of ships){const X=x.px.x-o0.x,Y=x.px.y-o0.y,h=pixToHex(X,Y);x.pq=x.q=h.q;x.pr=x.r=h.r;x.px=hp(h.q,h.r);x.ppx=null;x.f=0;x.vq=v[0]*2;x.vr=v[1]*2;x.target=null}
   if(typeof wings!=='undefined')for(const w of wings){w.px={...w.car.px};w.ppx=null}if(typeof initFormSlots==='function')initFormSlots();
   cam.x=s.px.x;cam.y=s.px.y;cam.snap=true;logLines=[];log('Training: '+Tu.name,'warn');buildHUD();tutNext()}
 function tutNext(){const Tu=TUTS[TUT.id];TUT.step++;const st=Tu.steps[TUT.step];if(!st){tutExit();return}if((TUT.id==='mw'||TUT.id==='md')&&typeof dgTab!=='undefined'&&dgTab!=='fire'){dgTab='fire';buildHUD()}   // Nov 28: the weapons lessons happen in the Fire tab
-  TUT.T0=T;const s=tP();TUT.v0=s?[s.vq,s.vr]:[0,0];if(st.setup)st.setup();TUT.pop=0;tutObj();tutShowPop()}
+  TUT.T0=T;const s=tP();TUT.v0=s?[s.vq,s.vr]:[0,0];TUT.wait=0;if(st.setup)st.setup();TUT.pop=0;tutObj();if(TUT.wait){const tk=TUT,sp=TUT.step;tutHidePop();TUT.waiting=true;setTimeout(()=>{if(TUT!==tk||TUT.step!==sp)return;TUT.waiting=false;if(TUT.pop===0&&!tutPopOpen())tutShowPop()},TUT.wait)}else tutShowPop()}   /* Dec 7 (David): when the drone fires, the beam plays out before the pop-up explains it */
 function tutObj(){let el=$('tutobj');if(!el){el=document.createElement('div');el.id='tutobj';document.body.appendChild(el)}const Tu=TUTS[TUT.id],st=Tu.steps[TUT.step];
   el.innerHTML=`<b>🎓 ${Tu.name}</b>${Tu.proto?' <span style="color:#ffb347;font-size:11px;font-weight:700">PROTOTYPE</span>':''} · <span class="dim">${TUT.step+1}/${Tu.steps.length} ${st.title}</span>${st.obj?`<div class="to-obj">${st.obj}</div>`:''}${st.prog?'<div class="to-prog dim" id="tutprog"></div>':''}<div class="to-b"><button class="btn" id="tutagain">↺ Show again</button>${st.goal?'<button class="btn" id="tutskip">Skip ▸</button>':''}<button class="btn" id="tutquit">✕ Quit</button></div>`;
-  $('tutagain').onclick=()=>{TUT.pop=0;tutShowPop()};if($('tutskip'))$('tutskip').onclick=()=>tutNext();$('tutquit').onclick=()=>tutExit()}
+  $('tutagain').onclick=()=>{if(TUT.waiting)return;TUT.pop=0;tutShowPop()};if($('tutskip'))$('tutskip').onclick=()=>tutNext();$('tutquit').onclick=()=>tutExit()}
 function tutRect(els){let L=1e9,Tt=1e9,Rr=-1e9,B=-1e9;for(const e of els){const r=e.getBoundingClientRect();if(!r||r.width===0&&r.height===0)continue;L=Math.min(L,r.left);Tt=Math.min(Tt,r.top);Rr=Math.max(Rr,r.right);B=Math.max(B,r.bottom)}return L<1e9?{left:L-4,top:Tt-4,right:Rr+4,bottom:B+4}:null}
 let tutVO=null;
 function tutShowPop(){const st=TUTS[TUT.id].steps[TUT.step];const p=st.pops[TUT.pop];if(!p){tutHidePop();if(st.end){tutDone(TUT.id);tutExit()}else if(!st.goal)tutNext();return}
@@ -4266,7 +4274,7 @@ function tutShowPop(){const st=TUTS[TUT.id].steps[TUT.step];const p=st.pops[TUT.
   $('tpnext').onclick=()=>{TUT.pop++;tutShowPop()};if($('tpback'))$('tpback').onclick=()=>{TUT.pop--;tutShowPop()};
   try{if(tutVO){tutVO.pause();tutVO=null}if(TUT_VO[pid]){tutVO=new Audio(TUT_VO[pid]);tutVO.play().catch(()=>{})}}catch(e){}}
 function tutPlace(){const card=$('tutpop'),ring=$('tutring');if(!card||card.style.display==='none')return;
-  {const need={ordBar:'fleet',ordAdv:'fleet',ordAtk:'fleet',cards:'fleet',aiBox:'fleet',wingRows:'wings',wingLaunch:'wings',bomb:'wings',wingBtns:'wings',intercept:'wings'}[card.dataset.hl];if(need&&typeof dgTab!=='undefined'&&dgTab!==need&&phase==='decide'){dgTab=need;buildHUD()}}
+  {const need={dcDiag:'dc',ordBar:'fleet',ordAdv:'fleet',ordAtk:'fleet',cards:'fleet',aiBox:'fleet',wingRows:'wings',wingLaunch:'wings',bomb:'wings',wingBtns:'wings',intercept:'wings'}[card.dataset.hl];if(need&&typeof dgTab!=='undefined'&&dgTab!==need&&phase==='decide'){dgTab=need;buildHUD()}}
  const f=HL[card.dataset.hl]||HL.none,r=tutRect(f());
   if(r){ring.style.display='block';Object.assign(ring.style,{left:r.left+'px',top:r.top+'px',width:(r.right-r.left)+'px',height:(r.bottom-r.top)+'px'});ring.classList.add('on')}
   else{ring.style.display='block';ring.classList.remove('on');Object.assign(ring.style,{left:innerWidth/2+'px',top:innerHeight/2+'px',width:'0px',height:'0px'})}
@@ -4280,7 +4288,7 @@ function tutHidePop(){for(const x of ['tutpop','tutring','tutblock']){const e=$(
 /* Nov 26 (David): completed tutorials are remembered in this browser and marked ✓ on the menus */
 function tutDoneSet(){try{return new Set(JSON.parse(localStorage.getItem('shtTutDone')||'[]'))}catch(e){return new Set()}}
 function tutDone(id){const S=tutDoneSet();S.add(id);try{localStorage.setItem('shtTutDone',JSON.stringify([...S]))}catch(e){}}
-const tutPopOpen=()=>{const c=$('tutpop');return !!c&&c.style.display!=='none'};
+const tutPopOpen=()=>{if(TUT&&TUT.waiting)return true;const c=$('tutpop');return !!c&&c.style.display!=='none'};
 function tutExit(){tutHidePop();for(const x of ['tutobj']){const e=$(x);if(e)e.remove()}if(TUT&&typeof noFighters!=='undefined')noFighters=TUT.noF;if(TUT&&TUT.sd)R.startDist=TUT.sd;TUT=null;ships=[];missiles=[];fx=[];P=null;phase='select';if(TUTSAVE){try{const o=JSON.parse(TUTSAVE);SLOTS=o.SLOTS;for(let i=0;i<MAXSLOTS;i++){fleet[i]=o.fleet[i]||[];fleetFaction[i]=o.fleetFaction[i];fleetTL[i]=o.fleetTL[i];startSpeed[i]=o.startSpeed[i]}startMode=o.startMode;era=o.era}catch(e){}TUTSAVE=null}buildHUD();
   $('end').style.display='none';$('start').style.display='flex';try{menuWant=true;if(AC){if(musicSrc)stopMusic();startMenuMusic()}}catch(e){}renderBuilder();openModePicker()}
 // goal checks and keeping highlights on target while the HUD redraws
@@ -4292,7 +4300,7 @@ for(const ev of ['pointerdown','mousedown','mouseup','click','dblclick','context
   const card=$('tutpop'),hl=card&&card.dataset.hl;if(hl==='map'&&el.id==='c')return;const L=(HL[hl]||HL.none)().filter(x=>x instanceof Element);if(L.some(x=>x.contains(el)))return;
   e.preventDefault();e.stopImmediatePropagation()},true)}
 // while a pop-up is open the game takes no keys: Enter / Space / → = Next, ← = Back
-addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();e.stopImmediatePropagation();
+addEventListener('keydown',e=>{if(!TUT||!tutPopOpen())return;e.preventDefault();e.stopImmediatePropagation();if(TUT.waiting)return;
   if(e.key==='Enter'||e.key===' '||e.key==='ArrowRight'){const b=$('tpnext');if(b)b.click()}else if(e.key==='ArrowLeft'){const b=$('tpback');if(b)b.click()}},true);
 
 /* ---- entry on the Game modes screen ---- */
