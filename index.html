@@ -1849,7 +1849,7 @@ function aiEnergy(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;co
    b7 = the gun-range budget, noRev = no reverse burns, tf = torpedoes fire once waiting stops paying, spr = run down an enemy that turns away. */
 const AIHARD={b7:1,noRev:1,tf:2,spr:1};
 /* Dec 8 (David): the adaptive AI. dp = the close pass flown his way; pd8 = point defense is loaded first and the energy to reload it is banked ahead of almost everything */
-const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,pd8P:1,stg8:1};
+const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,stg8:1};   /* Dec 8 night (David): the PD reserve is back to the flat bank (pd8P off) */
 /* Dec 9 trial (David's Dec 8 records as the Dogahr): against an enemy on the move the torpedo ship caps its own speed at 16 and, outside 14 hexes, burns before it reloads guns. Tests WORSE against AI kiters (27% v 38%) — offered as a separate setting for David to fly against, not the default. */
 const AIHARD9={mob8:1,dpCap:16,thr8:1};
 function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
