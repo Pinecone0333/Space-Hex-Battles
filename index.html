@@ -1782,6 +1782,28 @@ const STYLES={
     if(!firing&&g.d<=18&&!r.queue.some(q=>q.type==='pivot'||q.type==='evade')){const hot=t.weapons.filter((w,k)=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug'||w.T.kind==='torp'&&w.stages>=2)&&(w.T.kind==='torp'||w.state==='ready')&&canFireMount(t,'w'+k,s)).length,c=evadeCost(s);
       if(hot>=3&&isFinite(c)&&s.E-r.queue.reduce((a,q)=>a+(q.cost||0),0)>=c+4)r.queue.push({type:'evade',cost:c})}
     return r},
+  /* Dec 9 (David): the oblique attack, for a ship whose targeting computer out-reaches every enemy's. It never flies straight at the enemy or straight away. It picks a side and runs across the line of sight,
+     angled outward when the enemy is inside the range it wants and inward when outside, so the range is held by its heading while it keeps its speed. The range it wants is just outside the enemy computer's reach.
+     Its thrust headings stay within 120 degrees of the enemy, so the forward and one side battery bear the whole time; when it has no burn to make it turns its nose on the enemy so the spinal guns bear too. */
+  oblique(s,r,t){const g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(AIV.obIn??2),eR+(AIV.obM??4)),edge=eR+(AIV.obEdge??1),u={x:Math.cos(g.ang),y:Math.sin(g.ang)},v=hp(s.vq,s.vr),w=hp(t.vq,t.vr);
+    const vl=(-(v.x-w.x)*u.y+(v.y-w.y)*u.x)/HS;   // speed across the line of sight, relative to the enemy (+ = to the right of it)
+    if(s._side==null){const rb=norm(g.ang-fAng(s.f));s._side=Math.abs(vl)>1?Math.sign(vl):Math.abs(rb)>.2?-Math.sign(rb):(Math.random()<.5?1:-1)}else if(Math.abs(vl)>3)s._side=Math.sign(vl);const sd=s._side;
+    const cw=Math.max(-(AIV.obC??8),Math.min(AIV.obC??8,(g.d-R)*(AIV.obK??1.5))),er=cw-g.closing,Vl=AIV.obV??8,Vm=AIV.obVm??13,al=Math.abs(vl);
+    const lat=al<Vl?sd*(Vl-al):al>Vm?-sd*(al-Vm):0;   // across the line: build up to Vl, bleed off anything over Vm, leave the rest alone
+    const tb=g.closing>.1?(g.d-edge)/g.closing:99,run=g.d<=edge||tb<(AIV.obTb??1.2);   // turns until the enemy's computer reaches us
+    const mag=Math.hypot(er,lat);let off=null,nb=0;
+    if(run){off=sd*(AIV.obRun??150);nb=2}   // about to be reached: open the range hard, still on the oblique
+    else if(mag>(AIV.obT??1.5)){off=Math.atan2(lat,er)/D2R;const sg=Math.abs(off)<1?sd:Math.sign(off);off=sg*Math.max(AIV.obLo??30,Math.min(AIV.obHi??120,Math.abs(off)));nb=mag>(AIV.obT2??4)?2:1}   // never straight at it, never straight away
+    let face=g.ang;if(off!=null){face=g.ang+off*D2R;const wf=STY.facing(face);if(s._obF!=null&&s._obT===T-1&&Math.abs(((wf-s._obF+18)%12)-6)<=1&&Math.abs(((s._obF-s.f+18)%12)-6)<=1)face=fAng(s._obF);s._obF=STY.facing(face);s._obT=T}   // hold the heading it is already on if the new one is within 30 degrees
+    s._thr=(run||er<-(AIV.obE??2))&&nb?T:0;
+    STY.steer(s,r,{face,burns:nb,tol:1});
+    // jink when its torpedoes are charged, it is nose-on and we are inside its reach
+    if(AIV.obJ!==0&&g.d<=edge+1&&!r.queue.some(q=>q.type==='pivot'||q.type==='evade')&&STY.torpsHot(s,t)&&Math.abs(norm(relBearing(t,s)))<=.5){const c=evadeCost(s);if(isFinite(c)&&s.E-r.queue.reduce((a,q)=>a+(q.cost||0),0)>=c)r.queue.push({type:'evade',cost:c})}
+    // guns: fire what will bear on the heading just ordered
+    let f=s.f;for(const q of r.queue)if(q.type==='pivot')f=(f+q.dir+NF)%NF;const f0=s.f;s.f=f;
+    try{const keep=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];return w.T.kind==='missile'||w.T.kind==='torp'||inArc(s,w.arc,t)});
+      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(inArc(s,w.arc,t)&&hitP0(s,k,t)>=(AIV.obP??.3))keep.push(k)});r.fire=keep}finally{s.f=f0}
+    return r},
   // torpedo ship against a gun ship: fast pass if it is coming, slow close to 4 hexes if it stands off, run it down if it turns away
   mhard(s,r,t){if(AIV.dp&&(AIV.dpFleet||enemiesOf(s).length<=1)){s._ic=false;return STYLES.dpass(s,r,t)}   /* the pass is a duel manoeuvre: against several enemies it carries the ship through all their broadsides (3-ship fleets: 27% passing, 50-60% closing together) */const m=STYLES._read(s,t);if(m==='ai'){if(AIV.spr)return STYLES._sprint(s,r,t);s._ic=true;return r}s._ic=false;return STYLES[m==='pass'?'pass14':'slow4'](s,r,t)},
   // any other torpedo ship: the stock flying, except that an enemy that turns away is run down
@@ -1802,6 +1824,8 @@ let aiLevel=2;try{const v=localStorage.getItem('shtAiLvl3');if(v==='0'||v==='1'|
 const AILVL=['Dec 6','Dec 7','Dec 8','Dec 9 trial'];   // Dec 7 (David): the two AIs are named by date for his playtesting — 'Dec 6' is the AI as it stood that day, 'Dec 7' is the new one
 STY.launchers=s=>s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!(w.T.noReload&&w.ammo<=0)).length;
 STY.pdGuns=s=>s.pd.filter(p=>p.alive).length;
+// the furthest any gun- or torpedo-armed enemy's targeting computer reaches (0 if none is armed that way)
+STY.reach=s=>{let m=0;for(const e of enemiesOf(s))if(e.weapons.some(w=>w.alive&&w.T.kind!=='missile'))m=Math.max(m,TCR_TL[e.d.tl||4]||18);return m};
 STY.torpsHot=(s,t)=>{const tw=t.weapons.filter(w=>w.alive&&w.T.kind==='torp');if(!tw.length)return false;if(scanWeapons(t,s.team))return tw.some(w=>w.stages>=(AIV.tkSt??2));return (s.torpMem||{})[t.name]!==false};
 // missiles of one full wave from a that get through b: b's interceptors each kill 70%, then one point-defense shot per missile at 80%
 STY.leak=(a,b)=>{const n=STY.launchers(a);if(!n)return 0;const rem=Math.max(0,n-.7*STY.launchers(b));return rem-.8*Math.min(rem,STY.pdGuns(b))};
@@ -1816,6 +1840,8 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
   if(AIV.kite){if(s._stPlan==='kite26'&&my>=K*.4&&alone)return 'kite26';if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95)return 'kite26'}
+  /* Dec 9 (David): a ship that out-reaches every enemy by 4 hexes or more flies the oblique attack, whatever else it is (duels for now; fleets next) */
+  if(AIV.obl&&alone&&enemiesOf(s).length===1&&aiRole(s)!=='close'){const eR=STY.reach(s);if(eR&&(TCR_TL[s.d.tl||4]||18)-eR>=4&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug')))return 'oblique'}   // gun ships only: a torpedo ship's punch is at point blank, and holding the range cost the TL4 Condor 16 of 60 games against a TL2 Earthling Heavy Cruiser it otherwise never loses to
   const close=aiRole(s)==='close';
   if(shipPts(s.key)<shipPts(t.key)*(AIV.outPts??.8))return close?'chase':'ai';   // outmatched on points: do not force the range against a stronger ship (Peregrine v Destroyer: 5% closing in, 17% on the stock flying)
   /* a torpedo ship flies the close-in plan against everything. Against gun ships it is simply better (Condor v Dogahr CA +8 to +10 points, Albatross v Dogahr CL +4).
@@ -1849,7 +1875,7 @@ function aiEnergy(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;co
    b7 = the gun-range budget, noRev = no reverse burns, tf = torpedoes fire once waiting stops paying, spr = run down an enemy that turns away. */
 const AIHARD={b7:1,noRev:1,tf:2,spr:1};
 /* Dec 8 (David): the adaptive AI. dp = the close pass flown his way; pd8 = point defense is loaded first and the energy to reload it is banked ahead of almost everything */
-const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,stg8:1};   /* Dec 8 night (David): the PD reserve is back to the flat bank (pd8P off) */
+const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,stg8:1,obl:1};   /* Dec 8 night (David): the PD reserve is back to the flat bank (pd8P off) */
 /* Dec 9 trial (David's Dec 8 records as the Dogahr): against an enemy on the move the torpedo ship caps its own speed at 16 and, outside 14 hexes, burns before it reloads guns. Tests WORSE against AI kiters (27% v 38%) — offered as a separate setting for David to fly against, not the default. */
 const AIHARD9={mob8:1,dpCap:16,thr8:1};
 function aiDecide(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
