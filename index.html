@@ -271,7 +271,7 @@ for(const k of ['laser','coil','torp','rail']){const fl=k==='laser'?.1:.05;
 const sixths=p=>Math.round(p*100)+'%';
 const TCR={laser:10,coil:6,torp:10,laser2:8,coil2:6,torp2:8,laser1:6,coil1:6,torp1:6,rail1:6};
 const accAt=(k,r)=>ACC[k][Math.min(Math.round(r),60)];
-const ARCS={RX:[30,90],LX:[-30,90],S:[0,15],F:[0,30],FX:[0,120],LS:[-90,90],RS:[90,90],FH:[0,90],RH:[180,90],ALL:[0,180],SR30:[15,30],SL30:[-15,30],L240:[-90,120],R240:[90,120]};   /* Dec 5: L240 / R240 — 240° arcs centred on the left and right sides (Jacksa'an) */
+const ARCS={RX:[30,90],LX:[-30,90],S:[0,15],F:[0,30],FX:[0,120],LS:[-90,90],RS:[90,90],FH:[0,90],RH:[180,90],ALL:[0,180],SR30:[15,30],SL30:[-15,30],L240:[-90,120],R240:[90,120],LF:[-60,60],RF:[60,60]};   /* Dec 9 (David): LF / RF — a side mount with the same rear shadow as an FX gun: it covers its own side from dead ahead round to 120° off the nose, and cannot fire into the rear 120° */   /* Dec 5: L240 / R240 — 240° arcs centred on the left and right sides (Jacksa'an) */
 const WT={
   SL:{name:'Small Laser',ab:'LC(s)',grp:'lasers',kind:'beam',acc:'laser',dmg:4,cost:2},
   ML:{name:'Medium Laser',ab:'LC(m)',grp:'lasers',kind:'beam',acc:'laser',dmg:6,cost:3},
@@ -334,7 +334,7 @@ const SHIPS={
   condor:{faction:'Martian',cls:'Condor-class Heavy Cruiser',weight:100,name:'Martian Condor-class Heavy Cruiser',short:'Condor',color:'#ff3b3b',laser:'#46ff6e',torp:'#5dff7a',hull:150,shield:50,big:true,doctrine:'alpha',
     shape:[[36,-9],[36,9],[-5,9],[-5,13],[-19.5,13],[-26,31],[-30,31],[-30,-31],[-26,-31],[-19.5,-13],[-5,-13],[-5,-9]],
     lines:[[-4,-3.5,34,-3.5],[-4,3.5,34,3.5],[-28,-3.5,-5,-3.5],[-28,3.5,-5,3.5],[-19.5,-13,-30,-13],[-19.5,13,-30,13]],dots:[[24,-9],[24,9],[10,0],[-10,-13],[-10,13]],
-    weapons:[['ML','FX'],['ML','FX'],['ML','LS'],['ML','LS'],['ML','LS'],['ML','RS'],['ML','RS'],['ML','RS'],['MC','S'],['MC','S'],...rep(4,['MS','ALL']),['HT','S'],['HT','S']],
+    weapons:[['ML','FX'],['ML','FX'],['ML','LF'],['ML','LS'],['ML','LS'],['ML','RF'],['ML','RS'],['ML','RS'],['MC','S'],['MC','S'],...rep(4,['MS','ALL']),['HT','S'],['HT','S']],   /* Dec 9 (David): one left and one right laser have the FX gun's rear shadow (LF / RF) */
     pd:['FX','FX','ALL','ALL']},
   lcruiser:{faction:'Dogahr',cls:'Light Cruiser',weight:80,name:'Dogahr Light Cruiser',short:'Dogahr CL',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:90,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'hunt',
     shape:[[-28,-20],[0,-20],[2,-16],[4,-12],[6,-8],[6,-6],[28,-6],[28,6],[6,6],[6,8],[4,12],[2,16],[0,20],[-28,20],[-28,8],[-14,8],[-14,-8],[-28,-8]],
@@ -2472,6 +2472,7 @@ function dgLayout(s){const d=s.d;if(d._dg)return d._dg;
       if(g==='S'){x=x1-L*.08;y=yy[k]}
       else if(g==='FX'||g==='F'){x=x1-L*.24;y=yy[k]}   // FX mounts sit well forward (their arc covers the whole front)
       else if(g==='RX'){x=x1-L*(.3+.12*k);y=yc+Wd*.3}else if(g==='LX'){x=x1-L*(.3+.12*k);y=yc-Wd*.3}
+      else if(g==='LF'||g==='RF'){x=x1-L*(.34+.1*k);y=g==='LF'?y0+Wd*.2:y1-Wd*.2}   // forward on its side, ahead of the full side mounts
       else if(g==='LS'||g==='RS'){x=spread(n,x0+L*.25,x1-L*.42)[k];y=g==='LS'?y0+Wd*.2:y1-Wd*.2}
       else{x=spread(n,x0+L*.5,x1-L*.5+L*.12)[k];y=yc+(k%2?1:-1)*Wd*.08}   // 360° mounts on the centerline
       add({t:'w',i,r:16},x,y)})}
@@ -3116,7 +3117,7 @@ function shipSVG(d,W,H,col){const P=(d.shape||[]).filter(Boolean);let x0=1e9,x1=
   const lines=(d.lines||[]).map(l=>{const a=tp(l[0],l[1]),b=tp(l[2],l[3]);return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}88" stroke-width="1"/>`}).join('');
   const dots=(d.dots||[]).map(q=>{const a=tp(q[0],q[1]);return `<circle cx="${a[0]}" cy="${a[1]}" r="${Math.max(1.5,2*sc)}" fill="none" stroke="${col}88"/>`}).join('');
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${path}" fill="#0c1622" stroke="${col}" stroke-width="1.6" style="filter:drop-shadow(0 0 4px ${col})" fill-rule="nonzero"/>${inner}${lines}${dots}</svg>`}
-const arcName=a=>a==='ALL'?'360°':a==='S'?'spinal':a==='SR30'?'spinal+30° R':a==='SL30'?'spinal+30° L':a==='L240'?'left 240°':a==='R240'?'right 240°':a;
+const arcName=a=>a==='ALL'?'360°':a==='S'?'spinal':a==='SR30'?'spinal+30° R':a==='SL30'?'spinal+30° L':a==='L240'?'left 240°':a==='R240'?'right 240°':a==='LF'?'left, no rear':a==='RF'?'right, no rear':a;
 function shipTipHTML(k){const d=SHIPS[k],fc=FACTIONS[d.faction].color,g={};
   for(const [wk,arc] of d.weapons){const w=WT[wk];if(w.kind==='missile')continue;(g[wk]=g[wk]||[]).push(arcName(arc))}
   const tl2=d.tl<=2;
