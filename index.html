@@ -262,9 +262,9 @@ const BASE={torp:Array.from({length:61},(_,r)=>r<=12?LASER_ACC(r):.05),coil:Arra
 BASE.laser=BASE.torp.map((p,r)=>r<=12?up5(p):.1);BASE.rail=BASE.coil.map((p,r)=>r<=12?up5(p):.05);
 const shrinkTo=(A,max,add=0,floor=.05,whole=false)=>A.map((p,r)=>{if(r>max)return floor;const x=r*12/max,i=Math.floor(x),f=x-i,v=A[Math.min(A.length-1,i)]*(1-f)+A[Math.min(A.length-1,i+1)]*f;return Math.min(1,whole?Math.ceil((v+add)*100-1e-6)/100:Math.round((v+add)*20)/20)});
 /* Dec 4 (David): tech level names. What the code calls 4 is shown as TL 3.5 everywhere (still the default); tlN turns a stored level into its name.
-   TL 1.5 = TL1 weapons and systems (railgun turrets, chain-gun PD, no shields) with the TL2 targeting computer (12 hexes). Every Martian TL1 ship is now TL 1.5. */
+   TL 1.5 = TL1 weapons and systems (railgun turrets, chain-gun PD, no shields) with the TL2 targeting computer (15 hexes since Dec 10; was 12). Every Martian TL1 ship is now TL 1.5. */
 const tlN=t=>t===4?'3.5':t===5?'4':String(t);   /* Dec 4 (later): what the code calls 5 is shown as TL 4. Names on screen: 1, 1.5, 2, 3, 3.5 (TL3 ships with shields), 4. */
-const TCR_TL={1:9,1.5:12,2:12,3:18,4:18,5:21};   // targeting-computer range by tech level (Nov 22: was 6 / 8 / 12 / 12 / 14)
+const TCR_TL={1:12,1.5:15,2:15,3:18,4:18,5:21};   // Dec 10 (David): TL1 12, TL1.5 and TL2 15 (were 9 / 12 / 12)   // targeting-computer range by tech level (Nov 22: was 6 / 8 / 12 / 12 / 14)
 const ACC={};
 for(const k of ['laser','coil','torp','rail']){const fl=k==='laser'?.1:.05;
   ACC[k]=shrinkTo(BASE[k],TCR_TL[4],0,fl);ACC[k+'2']=shrinkTo(BASE[k],TCR_TL[2],0,fl);ACC[k+'1']=shrinkTo(BASE[k],TCR_TL[1],0,fl);ACC[k+'5']=shrinkTo(BASE[k],TCR_TL[5],0,fl,true)}
@@ -1891,9 +1891,9 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
   if(AIV.kite){if(s._stPlan==='kite26'&&my>=K*.4&&alone)return 'kite26';if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95)return 'kite26'}
-  /* Dec 9 (David): a ship that out-reaches every enemy by 4 hexes or more flies the oblique attack, whatever else it is (duels for now; fleets next) */
+  /* Dec 9 (David): a ship that out-reaches every enemy by 3 hexes or more (4 until Dec 10, when TL2 computers went to 15) flies the oblique attack, whatever else it is (duels for now; fleets next) */
   if(AIV.oblF&&AIV.obDom&&enemiesOf(s).length>1&&STY.dom(s)>=AIV.obDom)return 'mop';   // fleets: what is left of the enemy can no longer hurt us much — go in and finish it
-  if(AIV.obl&&(alone&&enemiesOf(s).length===1||AIV.oblF)&&aiRole(s)!=='close'){const eR=STY.reach(s);if(eR&&(TCR_TL[s.d.tl||4]||18)-eR>=4&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug')))return 'oblique'}   // gun ships only: a torpedo ship's punch is at point blank, and holding the range cost the TL4 Condor 16 of 60 games against a TL2 Earthling Heavy Cruiser it otherwise never loses to
+  if(AIV.obl&&(alone&&enemiesOf(s).length===1||AIV.oblF)&&aiRole(s)!=='close'){const eR=STY.reach(s);if(eR&&(TCR_TL[s.d.tl||4]||18)-eR>=(AIV.obGap??3)&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug')))return 'oblique'}   // gun ships only: a torpedo ship's punch is at point blank, and holding the range cost the TL4 Condor 16 of 60 games against a TL2 Earthling Heavy Cruiser it otherwise never loses to
   const close=aiRole(s)==='close';
   if(shipPts(s.key)<shipPts(t.key)*(AIV.outPts??.8))return close?'chase':'ai';   // outmatched on points: do not force the range against a stronger ship (Peregrine v Destroyer: 5% closing in, 17% on the stock flying)
   /* a torpedo ship flies the close-in plan against everything. Against gun ships it is simply better (Condor v Dogahr CA +8 to +10 points, Albatross v Dogahr CL +4).
@@ -3178,7 +3178,7 @@ function formSlots(form,list){form=FORM_ALIAS[form]||form;const n=list.length,ti
   return out}
 const fleetFaction=['Martian','Dogahr','Dogahr','Dogahr','Dogahr','Dogahr','Dogahr','Dogahr'],fleetTL=[4,4,4,4,4,4,4,4];
 const mySlotIdx=()=>{const i=SLOTS.findIndex(x=>x&&x.kind==='human'&&x.owner===ME);return i<0?0:i};
-const TLNOTE={5:'built for shields: 1.5× shields, 21-hex targeting',4:'TL3 ships with shields (the baseline), 18-hex targeting',3:'no shields, weaker reactors, 18-hex targeting',2:'no shields, weaker reactors, 12-hex targeting',1.5:'TL1 ships and weapons with the TL2 targeting computer: 12-hex targeting, chain-gun PD',1:'no shields, small reactors, 9-hex targeting, chain-gun PD'};
+const TLNOTE={5:'built for shields: 1.5× shields, 21-hex targeting',4:'TL3 ships with shields (the baseline), 18-hex targeting',3:'no shields, weaker reactors, 18-hex targeting',2:'no shields, weaker reactors, 15-hex targeting',1.5:'TL1 ships and weapons with the TL2 targeting computer: 15-hex targeting, chain-gun PD',1:'no shields, small reactors, 12-hex targeting, chain-gun PD'};
 function shipLabel(k){const d=SHIPS[k];return `<span class="fbadge" style="background:${FACTIONS[d.faction].color}22;border-color:${FACTIONS[d.faction].color};color:${FACTIONS[d.faction].color}">${d.faction}</span> <b>${d.cls}</b>`}
 // ---- Setup screen helpers (Nov 21, David): faction select screen, ship sprites, weapon tooltips ----
 function shipSVG(d,W,H,col){const P=(d.shape||[]).filter(Boolean);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [x,y] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
