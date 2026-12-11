@@ -1840,7 +1840,41 @@ const STYLES={
   /* Dec 9 (David): the oblique attack, for a ship whose targeting computer out-reaches every enemy's. It never flies straight at the enemy or straight away. It picks a side and runs across the line of sight,
      angled outward when the enemy is inside the range it wants and inward when outside, so the range is held by its heading while it keeps its speed. The range it wants is just outside the enemy computer's reach.
      Its thrust headings stay within 120 degrees of the enemy, so the forward and one side battery bear the whole time; when it has no burn to make it turns its nose on the enemy so the spinal guns bear too. */
-  oblique(s,r,t0){const F=AIV.oblF&&enemiesOf(s).length>1,t=F?STY.obRef(s,t0):t0,g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(F?AIV.obInF??1:AIV.obIn??2),eR+(F?AIV.obMF??4:AIV.obM??4)),
+  /* Dec 11 (David): "There is no arbitrary speed to choose. The goal is to never give the ship attempting to run you down a good shot, and to manoeuvre accordingly. Only principles matter."
+     The out-ranging ship now picks each impulse's move by what it does to the two firing solutions — no goal speed, no goal range, no set escape angle.
+     For every move it can make this impulse (each facing it can pivot to, with 0, 1 or 2 burns) it flies the next turn forward, assuming every armed enemy burns straight at it as hard as it can, and adds up:
+       + the damage its own battery can expect at the ranges that move leaves it at (average over the turn, from its own accuracy table),
+       + the damage it can deal right now from that facing (loaded guns that bear, in full; guns still loading that bear, in part) — this is what turns its nose and spinal guns onto the target once the range is safe,
+       − the best shot the move ever gives each enemy during that turn (the enemy's whole battery at its own accuracy table),
+       − the energy the move costs, valued at what that energy would do through its guns.
+     It takes the best. Standing off, strafing across, and turning in to fire all come out of that sum. */
+  oblique(s,r,t0){if(AIV.obP===0||enemiesOf(s).length>1&&!AIV.obPF)return STYLES.oblique0(s,r,t0);   // fleets still fly the Dec 10 controller (obPF=1 tries this one there: no losses but too few kills so far)
+    const Es=enemiesOf(s).filter(e=>e.weapons.some(w=>w.alive&&w.T.kind!=='missile'));if(!Es.length)return STYLES.oblique0(s,r,t0);
+    const gdm=w=>w.T.kind==='torp'?(w.T.perTurn||0)*6*(w.T.dmgMul||1):w.T.kind==='lance'?0:(w.T.dmg||0),isG=w=>w.alive&&w.T.kind!=='missile'&&gdm(w)>0;
+    const pAt=(x,w,d)=>w.T.acc?Math.max(0,accAt(accK(x,w.T.acc),d)||0):(d<=(TCR_TL[x.d.tl||4]||18)?1:0);
+    const bat=(x,d)=>{let a=0;for(const w of x.weapons)if(isG(w))a+=gdm(w)*pAt(x,w,d);return a};
+    r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');const E0=s.E-r.queue.reduce((a,q)=>a+(q.cost||0),0);
+    const P0=s.px,V0=hp(s.vq,s.vr),d0=hexDist(s,t0),mp=maxPiv(s),H=AIV.obH??2*IMP,inc=x=>(x.d.reactor||0)*(1-.0*(x.dmgRea||0))/IMP;
+    let gd=0,gc=0;for(const w of s.weapons)if(isG(w)){gd+=gdm(w)*pAt(s,w,d0);gc+=(w.T.cost||gdm(w)/2)}const eVal=gc?gd/gc:0;   // what one point of energy is worth through the guns, here and now
+    const f0=s.f;let best=null;
+    for(let pv=-mp;pv<=mp;pv++){let E=E0,ok=true,cost=0;for(let i=0;i<Math.abs(pv);i++){const c=pivotCost(s,Math.sign(pv));if(!isFinite(c)||E<c){ok=false;break}E-=c;cost+=c}if(!ok)continue;
+      const f=(f0+pv+12)%12,bc=burnCost(s,'F'),u=fdir(f),ub=hp(u[0],u[1]);
+      let now=0;s.f=f;try{for(const w of s.weapons)if(isG(w)&&inArc(s,w.arc,t0))now+=gdm(w)*pAt(s,w,d0)*(w.state==='ready'?1:w.charging||w.state==='cycling'?.5:.25)}finally{s.f=f0}
+      for(let b=0;b<=2;b++){if(b&&(!isFinite(bc)||E<bc*b))break;
+        let P={x:P0.x,y:P0.y};const V={x:V0.x+ub.x*b,y:V0.y+ub.y*b},en=Es.map(e=>{const c=burnCost(e,'F');return{e,Q:{x:e.px.x,y:e.px.y},W:hp(e.vq,e.vr),m:0,a:isFinite(c)&&c>0?Math.min(2,inc(e)/c):0}}),bs=isFinite(bc)&&bc>0?Math.min(b,inc(s)/bc):0;let mine=0;   // each enemy chases as hard as its reactor can sustain; we keep up the thrust we chose as far as ours can
+        for(let k=1;k<=H;k++){if(k>1){V.x+=ub.x*bs;V.y+=ub.y*bs}P={x:P.x+V.x/IMP,y:P.y+V.y/IMP};let dn=1e9;
+          for(const o of en){const dx=P.x-o.Q.x,dy=P.y-o.Q.y,l=Math.hypot(dx,dy)||1;o.W={x:o.W.x+o.a*HS*dx/l,y:o.W.y+o.a*HS*dy/l};o.Q={x:o.Q.x+o.W.x/IMP,y:o.Q.y+o.W.y/IMP};
+            const d=Math.hypot(P.x-o.Q.x,P.y-o.Q.y)/HS;o.m=Math.max(o.m,bat(o.e,d));if(o.e===t0||en.length===1)dn=d;else dn=Math.min(dn,d)}
+          mine+=bat(s,dn)/H}
+        const thr=en.reduce((a,o)=>a+o.m,0),sc=mine+now-(AIV.obW??1)*thr-eVal*(cost+bc*b);
+        if(!best||sc>best.sc+1e-9)best={sc,pv,b,thr,f}}}
+    if(best){const dir=Math.sign(best.pv);for(let i=0;i<Math.abs(best.pv);i++)r.queue.unshift({type:'pivot',dir,cost:pivotCost(s,dir)});const q=[];for(let i=0;i<best.b;i++)q.push({type:'burn',a:'F',cost:burnCost(s,'F')});
+      r.queue=r.queue.filter(x=>x.type==='pivot').concat(q,r.queue.filter(x=>x.type!=='pivot'));s._thr=best.b&&best.thr>0?T:0}
+    let f=s.f;for(const q of r.queue)if(q.type==='pivot')f=(f+q.dir+NF)%NF;s.f=f;
+    try{const keep=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];return w.T.kind==='missile'||w.T.kind==='torp'||inArc(s,w.arc,t0)});
+      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(inArc(s,w.arc,t0)&&hitP0(s,k,t0)>=(AIV.obP2??.3))keep.push(k)});r.fire=keep}finally{s.f=f0}
+    return r},
+  oblique0(s,r,t0){const F=AIV.oblF&&enemiesOf(s).length>1,t=F?STY.obRef(s,t0):t0,g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(F?AIV.obInF??1:AIV.obIn??2),eR+(F?AIV.obMF??4:AIV.obM??4)),
     _rt=F&&AIV.obRt?(t0=STY.obTgt(s,t0,myR),s.target=t0):0,edge=eR+(F?AIV.obEdgeF??0:AIV.obEdge??1),u={x:Math.cos(g.ang),y:Math.sin(g.ang)},v=hp(s.vq,s.vr),w=hp(t.vq,t.vr);
     if(F&&AIV.obCh!==0&&g.d>myR+(AIV.obChD??2)&&g.closing<-(AIV.obChV??1)){s._side=null;return STYLES._sprint?STYLES._sprint(s,r,t0):r}   // fleets: when even the nearest threat is outside our own reach and running, the fight is won: run it down
     const vl=(-(v.x-w.x)*u.y+(v.y-w.y)*u.x)/HS;   // speed across the line of sight, relative to the enemy (+ = to the right of it)
