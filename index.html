@@ -1822,8 +1822,8 @@ const STYLES={
   /* Dec 9 (David): the oblique attack, for a ship whose targeting computer out-reaches every enemy's. It never flies straight at the enemy or straight away. It picks a side and runs across the line of sight,
      angled outward when the enemy is inside the range it wants and inward when outside, so the range is held by its heading while it keeps its speed. The range it wants is just outside the enemy computer's reach.
      Its thrust headings stay within 120 degrees of the enemy, so the forward and one side battery bear the whole time; when it has no burn to make it turns its nose on the enemy so the spinal guns bear too. */
-  oblique(s,r,t0){const F=AIV.oblF&&enemiesOf(s).length>1,t=F?STY.obRef(s,t0):t0,g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(AIV.obIn??2),eR+(F?AIV.obMF??4:AIV.obM??4)),
-    _rt=F&&AIV.obRt?(t0=STY.obTgt(s,t0,myR),s.target=t0):0,edge=eR+(AIV.obEdge??1),u={x:Math.cos(g.ang),y:Math.sin(g.ang)},v=hp(s.vq,s.vr),w=hp(t.vq,t.vr);
+  oblique(s,r,t0){const F=AIV.oblF&&enemiesOf(s).length>1,t=F?STY.obRef(s,t0):t0,g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(F?AIV.obInF??1:AIV.obIn??2),eR+(F?AIV.obMF??4:AIV.obM??4)),
+    _rt=F&&AIV.obRt?(t0=STY.obTgt(s,t0,myR),s.target=t0):0,edge=eR+(F?AIV.obEdgeF??0:AIV.obEdge??1),u={x:Math.cos(g.ang),y:Math.sin(g.ang)},v=hp(s.vq,s.vr),w=hp(t.vq,t.vr);
     if(F&&AIV.obCh!==0&&g.d>myR+(AIV.obChD??2)&&g.closing<-(AIV.obChV??1)){s._side=null;return STYLES._sprint?STYLES._sprint(s,r,t0):r}   // fleets: when even the nearest threat is outside our own reach and running, the fight is won: run it down
     const vl=(-(v.x-w.x)*u.y+(v.y-w.y)*u.x)/HS;   // speed across the line of sight, relative to the enemy (+ = to the right of it)
     if(F){const c=STY.obCen(s),ox=(s.px.x-c.x)/HS,oy=(s.px.y-c.y)/HS,lo=-ox*u.y+oy*u.x;if(s._side==null||Math.abs(lo)>(AIV.obFs??2))s._side=lo>=0?1:-1}   // fleets: run across the line on the side away from the enemy's main body
@@ -1832,7 +1832,7 @@ const STYLES={
     const lat=al<Vl?sd*(Vl-al):al>Vm?-sd*(al-Vm):0;   // across the line: build up to Vl, bleed off anything over Vm, leave the rest alone
     const tb=g.closing>.1?(g.d-edge)/g.closing:99,run=g.d<=edge||tb<(AIV.obTb??1.2);   // turns until the enemy's computer reaches us
     const mag=Math.hypot(er,lat);let off=null,nb=0;
-    if(run){off=sd*(AIV.obRun??150);nb=2}   // about to be reached: open the range hard, still on the oblique
+    if(run){off=sd*(F?AIV.obRunF??110:AIV.obRun??150);nb=2}   // Dec 10 (David): in fleets the escape is ACROSS the charging ships' path (110 degrees off the line to them), not away from them   // about to be reached: open the range hard, still on the oblique
     else if(mag>(AIV.obT??1.5)){off=Math.atan2(lat,er)/D2R;const sg=Math.abs(off)<1?sd:Math.sign(off);off=sg*Math.max(AIV.obLo??30,Math.min(AIV.obHi??120,Math.abs(off)));nb=mag>(AIV.obT2??4)?2:1}   // never straight at it, never straight away
     if(F&&AIV.obVcap){const sp=Math.hypot(v.x,v.y)/HS,cap=AIV.obVcap+(run?(AIV.obVrun??8):0);if(sp>=cap){nb=0;if(!run)off=null}}   // fleets: hold the vector already flown and spend the energy on the guns; burn again only to escape, and not past the cap
     let face=g.ang;if(off!=null){face=g.ang+off*D2R;const wf=STY.facing(face);if(s._obF!=null&&s._obT===T-1&&Math.abs(((wf-s._obF+18)%12)-6)<=1&&Math.abs(((s._obF-s.f+18)%12)-6)<=1)face=fAng(s._obF);s._obF=STY.facing(face);s._obT=T}   // hold the heading it is already on if the new one is within 30 degrees
