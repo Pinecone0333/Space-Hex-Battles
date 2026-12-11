@@ -1856,23 +1856,27 @@ const STYLES={
     r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');const E0=s.E-r.queue.reduce((a,q)=>a+(q.cost||0),0);
     const P0=s.px,V0=hp(s.vq,s.vr),d0=hexDist(s,t0),mp=maxPiv(s),H=AIV.obH??2*IMP,inc=x=>(x.d.reactor||0)*(1-.0*(x.dmgRea||0))/IMP;
     let gd=0,gc=0;for(const w of s.weapons)if(isG(w)){gd+=gdm(w)*pAt(s,w,d0);gc+=(w.T.cost||gdm(w)/2)}const eVal=gc?gd/gc:0;   // what one point of energy is worth through the guns, here and now
+    /* the chaser is assumed to keep thrusting toward us as hard as it has just been seen to (never more than its reactor can sustain); before anything has been seen, as hard as it can */
+    const obs=new Map(),mem=s._obW||(s._obW=new Map());for(const e of Es){const W=hp(e.vq,e.vr),pw=mem.get(e);if(pw&&pw.T===T-1)obs.set(e,Math.hypot(W.x-pw.x,W.y-pw.y)/HS);mem.set(e,{x:W.x,y:W.y,T})}
     const f0=s.f;let best=null;
     for(let pv=-mp;pv<=mp;pv++){let E=E0,ok=true,cost=0;for(let i=0;i<Math.abs(pv);i++){const c=pivotCost(s,Math.sign(pv));if(!isFinite(c)||E<c){ok=false;break}E-=c;cost+=c}if(!ok)continue;
       const f=(f0+pv+12)%12,bc=burnCost(s,'F'),u=fdir(f),ub=hp(u[0],u[1]);
       let now=0;s.f=f;try{for(const w of s.weapons)if(isG(w)&&inArc(s,w.arc,t0))now+=gdm(w)*pAt(s,w,d0)*(w.state==='ready'?1:w.charging||w.state==='cycling'?.5:.25)}finally{s.f=f0}
       for(let b=0;b<=2;b++){if(b&&(!isFinite(bc)||E<bc*b))break;
-        let P={x:P0.x,y:P0.y};const V={x:V0.x+ub.x*b,y:V0.y+ub.y*b},en=Es.map(e=>{const c=burnCost(e,'F');return{e,Q:{x:e.px.x,y:e.px.y},W:hp(e.vq,e.vr),m:0,a:isFinite(c)&&c>0?Math.min(2,inc(e)/c):0}}),bs=isFinite(bc)&&bc>0?Math.min(b,inc(s)/bc):0;let mine=0;   // each enemy chases as hard as its reactor can sustain; we keep up the thrust we chose as far as ours can
+        let P={x:P0.x,y:P0.y};const V={x:V0.x+ub.x*b,y:V0.y+ub.y*b},en=Es.map(e=>{const c=burnCost(e,'F');const cap=isFinite(c)&&c>0?Math.min(2,inc(e)/c):0;return{e,Q:{x:e.px.x,y:e.px.y},W:hp(e.vq,e.vr),m:0,a:AIV.obEa?Math.min(cap,obs.get(e)??cap):cap}   /* obEa=1 (test): assume only the thrust it has just been seen to use — bolder, but lost 11 of 30 against 5 */}),bs=isFinite(bc)&&bc>0?Math.min(b,inc(s)/bc):0;let mine=0;const ds=[];   // each enemy chases as hard as its reactor can sustain; we keep up the thrust we chose as far as ours can
         for(let k=1;k<=H;k++){if(k>1){V.x+=ub.x*bs;V.y+=ub.y*bs}P={x:P.x+V.x/IMP,y:P.y+V.y/IMP};let dn=1e9;
           for(const o of en){const dx=P.x-o.Q.x,dy=P.y-o.Q.y,l=Math.hypot(dx,dy)||1;o.W={x:o.W.x+o.a*HS*dx/l,y:o.W.y+o.a*HS*dy/l};o.Q={x:o.Q.x+o.W.x/IMP,y:o.Q.y+o.W.y/IMP};
             const d=Math.hypot(P.x-o.Q.x,P.y-o.Q.y)/HS;o.m=Math.max(o.m,bat(o.e,d));if(o.e===t0||en.length===1)dn=d;else dn=Math.min(dn,d)}
-          mine+=bat(s,dn)/H}
+          mine+=bat(s,dn)/H;ds.push(dn)}
         const thr=en.reduce((a,o)=>a+o.m,0),sc=mine+now-(AIV.obW??1)*thr-eVal*(cost+bc*b);
-        if(!best||sc>best.sc+1e-9)best={sc,pv,b,thr,f}}}
+        if(!best||sc>best.sc+1e-9)best={sc,pv,b,thr,f,ds}}}
     if(best){const dir=Math.sign(best.pv);for(let i=0;i<Math.abs(best.pv);i++)r.queue.unshift({type:'pivot',dir,cost:pivotCost(s,dir)});const q=[];for(let i=0;i<best.b;i++)q.push({type:'burn',a:'F',cost:burnCost(s,'F')});
       r.queue=r.queue.filter(x=>x.type==='pivot').concat(q,r.queue.filter(x=>x.type!=='pivot'));s._thr=best.b&&best.thr>0?T:0}
     let f=s.f;for(const q of r.queue)if(q.type==='pivot')f=(f+q.dir+NF)%NF;s.f=f;
     try{const keep=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];return w.T.kind==='missile'||w.T.kind==='torp'||inArc(s,w.arc,t0)});
-      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(inArc(s,w.arc,t0)&&hitP0(s,k,t0)>=(AIV.obP2??.3))keep.push(k)});r.fire=keep}finally{s.f=f0}
+      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(!inArc(s,w.arc,t0))return;const pn=hitP0(s,k,t0);if(pn<=0)return;
+        /* fire a loaded gun when the shot is not going to get better before it could have reloaded: its chance now is at least the best the chosen move gives it over the next turn */
+        if(AIV.obFr===0){if(pn>=.3)keep.push(k);return}let pf=0;if(best)for(let j=0;j<Math.min(IMP,best.ds.length);j++)pf=Math.max(pf,pAt(s,w,best.ds[j]));if(pn>=pf-1e-9)keep.push(k)});r.fire=keep}finally{s.f=f0}
     return r},
   oblique0(s,r,t0){const F=AIV.oblF&&enemiesOf(s).length>1,t=F?STY.obRef(s,t0):t0,g=STY.geo(s,t),myR=TCR_TL[s.d.tl||4]||18,eR=STY.reach(s),R=Math.min(myR-(F?AIV.obInF??1:AIV.obIn??2),eR+(F?AIV.obMF??4:AIV.obM??4)),
     _rt=F&&AIV.obRt?(t0=STY.obTgt(s,t0,myR),s.target=t0):0,edge=eR+(F?AIV.obEdgeF??0:AIV.obEdge??1),u={x:Math.cos(g.ang),y:Math.sin(g.ang)},v=hp(s.vq,s.vr),w=hp(t.vq,t.vr);
