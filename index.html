@@ -1433,7 +1433,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
     {const A=R.msAcc*accTL(m.owner);m.vx+=Math.cos(m.h)*A*HS*dt;m.vy+=Math.sin(m.h)*A*HS*dt}   // Nov 28 (David): TL1–2 missiles accelerate 3 times per 2 impulses
     m.ppx={...m.px};m.px={x:m.px.x+m.vx*dt,y:m.px.y+m.vy*dt};m.age++;
     const tpp=m.target.ppx||tp;const a0x=m.ppx.x-tpp.x,a0y=m.ppx.y-tpp.y,a1x=m.px.x-tp.x,a1y=m.px.y-tp.y,ddx=a1x-a0x,ddy=a1y-a0y;
-    const tt=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);m.closest=Math.hypot(a0x+ddx*tt,a0y+ddy*tt);if(!m.intercept&&m.closest>HX&&m.closest<3*HS&&tt>0&&tt<1)MST.fly=(MST.fly||0)+1;
+    const tt=clamp(-(a0x*ddx+a0y*ddy)/((ddx*ddx+ddy*ddy)||1),0,1);m.closest=Math.hypot(a0x+ddx*tt,a0y+ddy*tt);m.ctt=tt;if(!m.intercept&&m.closest>HX&&m.closest<3*HS&&tt>0&&tt<1)MST.fly=(MST.fly||0)+1;
     if(m.age>R.missileLife*IMP){m.dead=true;if(!m.intercept){MST.x=(MST.x||0)+1;msEv({e:'X',id:m.mid,d:r1(m.closest/HS)})}}
     if(!m.dead&&m.split&&!m.intercept&&Math.hypot(m.px.x-tp.x,m.px.y-tp.y)/HS<=(WT.SPM.splitAt)){   /* Nov 23 (David): splitter — pops into 4 small missiles within 10 hexes of its target */
       m.dead=true;const n=m.split,ang=Math.atan2(m.vy,m.vx)+Math.PI/2,kids=[];
@@ -1443,7 +1443,9 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
       for(const ic of missiles)if(ic.intercept&&!ic.dead&&ic.target===m){ic.target=kids[0];kids[0].claim=ic}}}
   if(splitKids.length){missiles.push(...splitKids);splitKids.length=0}
   for(const m of missiles){if(m.dead||!m.intercept||m.target.dead)continue;
-    if(m.closest<=HS){m.dead=true;FXD=at();ghost(m,m.px.x,m.px.y,FXD);const icR=Math.random()<R.interceptP;msEv({e:icR?'IC':'ICm',id:m.target.mid,by:sIx(m.owner),d:m.target.target&&m.target.target.px?r1(Math.hypot(m.px.x-m.target.target.px.x,m.px.y-m.target.target.px.y)/HS):null});if(icR){MST.ic=(MST.ic||0)+1;m.target.dead=true;ghost(m.target,m.target.px.x,m.target.px.y,FXD);burst(m.px,22,'#ffd27a');ring(m.px,30,'#ffd27a');sfxAt('mslPop',.8);fx.push({type:'text',x:m.px.x,y:m.px.y-18,text:'INTERCEPTED',t:1.2,max:1.2,color:'#ffd27a',d:FXD})}else{m.target.claim=null;burst(m.px,6,'#888');fx.push({type:'text',x:m.px.x,y:m.px.y-18,text:'interceptor missed',t:1,max:1,color:'#9aa',d:FXD})}FXD=0}}
+    if(m.closest<=HS){m.dead=true;FXD=at();ghost(m,m.px.x,m.px.y,FXD);const icR=Math.random()<R.interceptP;msEv({e:icR?'IC':'ICm',id:m.target.mid,by:sIx(m.owner),d:m.target.target&&m.target.target.px?r1(Math.hypot(m.px.x-m.target.target.px.x,m.px.y-m.target.target.px.y)/HS):null});if(icR){MST.ic=(MST.ic||0)+1;m.target.dead=true;ghost(m.target,m.target.px.x,m.target.px.y,FXD);burst(m.px,22,'#ffd27a');ring(m.px,30,'#ffd27a');sfxAt('mslPop',.8);fx.push({type:'text',x:m.px.x,y:m.px.y-18,text:'INTERCEPTED',t:1.2,max:1.2,color:'#ffd27a',d:FXD})}else{m.target.claim=null;burst(m.px,6,'#888');fx.push({type:'text',x:m.px.x,y:m.px.y-18,text:'interceptor missed',t:1,max:1,color:'#9aa',d:FXD})}FXD=0}
+    /* Dec 11 (David): an interceptor that flies past its missile without getting within a hex has whiffed: it is gone. It never turns round or takes another target. */
+    else if(m.ctt>0&&m.ctt<1&&(m.age||0)>1){m.dead=true;FXD=at();ghost(m,m.px.x,m.px.y,FXD);msEv({e:'ICm',id:m.target.mid,by:sIx(m.owner),d:null,pass:r1(m.closest/HS)});m.target.claim=null;burst(m.px,6,'#888');fx.push({type:'text',x:m.px.x,y:m.px.y-18,text:'interceptor missed',t:1,max:1,color:'#9aa',d:FXD});FXD=0}}
   // point defense: fires before impacts; covers own ship first, then nearby friendly ships. Engages any missile whose path this impulse passes within PD range.
   /* Nov 29 (David's Running Gun Battle test): PD measures the missile's path RELATIVE to the defending ship, which also moved this impulse (P0p = where it started).
      Against a fixed point a ship at 100 hexes/turn was judging a missile path 12 hexes off. In a Combat Encounter the difference is a fraction of a hex. */
