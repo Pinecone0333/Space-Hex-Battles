@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Space Hex Tactics</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
 :root{--bg:#04070c;--panel:rgba(9,16,25,.9);--line:#1e3346;--txt:#cfe3f2;--dim:#6f8aa0;--good:#5dff9a;--bad:#ff4d5e;--warn:#ffd24d}
 *{box-sizing:border-box}
@@ -3429,7 +3430,8 @@ function openModePicker(){for(const id of ['modepick','facpick']){const o=$(id);
       <button class="faccard" data-mode="skirmish" style="--fc:#5ad18c"><div class="fc-t"><b style="color:#5ad18c;font-size:16px">⚔ Skirmish</b><span class="dim">Build any fleets you like — up to 8 fleets on teams, against the AI or friends online. Pick an era or play Open.</span></div></button>
       <button class="faccard" data-mode="scenario" style="--fc:#ffb84d"><div class="fc-t"><b style="color:#ffb84d;font-size:16px">⚑ Scenario</b><span class="dim">A set battle with fixed forces and positions. Play any side — online, friends can take any ships.</span></div></button>
       <button class="faccard" data-mode="campaign" style="--fc:#ff6a5a"><div class="fc-t"><b style="color:#ff6a5a;font-size:16px">★ Campaign</b><span class="dim">Missions in order, one side, progress saved in this browser.${online?' <i>Online: co-op — everyone on the campaign side, progress saved in the host\'s browser.</i>':''}</span></div></button>
-      <button class="faccard" data-mode="database" style="--fc:#58b8ff"><div class="fc-t"><b style="color:#58b8ff;font-size:16px">▤ Ship Tactical Database</b><span class="dim">Every ship's firepower, missiles, defenses, energy and handling. Put any two ships side by side.</span></div></button></div>`}
+      <button class="faccard" data-mode="database" style="--fc:#58b8ff"><div class="fc-t"><b style="color:#58b8ff;font-size:16px">▤ Ship Tactical Database</b><span class="dim">Every ship's firepower, missiles, defenses, energy and handling. Put any two ships side by side.</span></div></button>
+      <button class="faccard" data-mode="models3d" style="--fc:#ffd24d"><div class="fc-t"><b style="color:#ffd24d;font-size:16px">🧪 3D Model Viewer (playtest)</b><span class="dim">Turn the ships around in 3D. Playtest material: only a few ships have a model so far; the rest show as placeholder boxes.</span></div></button></div>`}
     else if(view==='scenario'){h=`<div class="fp-h"><button class="btn" data-mback style="margin:0">◂</button><b style="font-size:17px">Scenarios</b></div>`+Object.entries(COOPS).map(([id,C])=>`<div class="faccard" style="--fc:#5ad18c;display:block;cursor:default;margin-bottom:8px">
         <b style="color:#5ad18c;font-size:16px">${C.name}</b> <span class="dim">· co-op · 1–8 players${online?'':' (host online to play with others)'}</span><div style="margin:6px 0">${C.blurb}</div>
         <div class="row" style="gap:10px;margin:6px 0;align-items:center"><button class="btn big" data-mcoop="${id}" style="min-width:230px;border-color:#5ad18c;color:#5ad18c">Set up ▶</button><span class="dim sm">Next: each player picks a faction and a ship; add AI allies if you like.</span></div></div>`).join('')+Object.entries(SCENARIOS).map(([id,S])=>`<div class="faccard" style="--fc:#ffb84d;display:block;cursor:default;margin-bottom:8px">
@@ -3443,7 +3445,8 @@ function openModePicker(){for(const id of ['modepick','facpick']){const o=$(id);
   draw();document.body.appendChild(el);
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;initAudio();
     if(b.dataset.mode==='skirmish'){el.remove();leaveScenario();COOP='';lobbyChanged();$('start').style.display='flex';renderBuilder();openFactionPicker(mySlotIdx(),true);return}
-    if(b.dataset.mode==='database'){openShipDB();return}   /* Dec 3 (David): the Ship Tactical Database opens over the mode screen (database.js) */
+    if(b.dataset.mode==='database'){openShipDB();return}
+    if(b.dataset.mode==='models3d'){openModelViewer();return}   /* Dec 11 (David): the playtest 3D Model Viewer opens over the mode screen (viewer3d.js) */   /* Dec 3 (David): the Ship Tactical Database opens over the mode screen (database.js) */
     if(b.dataset.mode){view=b.dataset.mode;draw();return}
     if(b.hasAttribute('data-mback')){view='modes';draw();return}
     if(b.dataset.mgo){COOP='';if(MP.on){scenLobby(b.dataset.mgo,b.dataset.mside,false);return}scenarioCtlPrompt(b.dataset.mgo,b.dataset.mside,false);return}
@@ -3764,6 +3767,457 @@ function playVox(id){try{if(typeof initAudio==='function')initAudio();if(!AC||!s
   const go=b=>{if(voxWant!==id)return;const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.6;s.buffer=b;s.connect(g);g.connect(master||AC.destination);s.onended=()=>{if(voxSrc===s)voxSrc=null};s.start();voxSrc=s};
   if(VOX[id])return go(VOX[id]);const el=document.getElementById('vox_'+id);if(!el)return;const b=atob(el.textContent.trim()),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
   AC.decodeAudioData(u.buffer,buf=>{VOX[id]=buf;go(buf)},()=>{})}catch(e){}}
+
+/* Space Hex Tactics — 3D viewer core (Dec 11). Shared by the Shipyard (David's private editor, with marking) and the game's 3D model viewer (view only).
+   Nothing here touches THREE until a function is called, so the file can sit in the page before the 3D library has been fetched.
+   SY_modelFor(key)        → the builder for a ship key (TL2/TL3 copies share their base ship's model), or null
+   SY_placeholder(T,info)  → a grey box the size of the ship's 2D sprite with the sprite drawn on top, for ships that have no 3D model yet
+   SY_viewer(T,Orbit,el)   → a viewer mounted in el: show(), view(), paint(), setPD(), setGrid(), setSpin(), pick(), setPins(), resize(), dispose() */
+window.SY_MODELS=window.SY_MODELS||{};
+window.SY_modelFor=function(k){const M=window.SY_MODELS;return M[k]||M[String(k).replace(/[0-9.]+$/,'')]||null};
+window.SY_PART={hullM:'hull',hull2:'hull',wingM:'wing or fin',darkM:'hangar door',lasM:'laser turret',barM:'barrel',pdM:'PD gun',lnM:'missile launcher',tpM:'torpedo tube',cgM:'coilgun',muzM:'barrel or muzzle',mslM:'missile',engM:'engine',glowM:'engine',phM:'placeholder box'};
+/* info: {shape:[[x,y],…] the 2D sprite outline (a null entry separates extra contours), color:'#rrggbb'}. The sprites are drawn at 6 units to a square. */
+window.SY_placeholder=function(THREE,info){
+  const cs=[[]];for(const p of info.shape||[]){if(!p)cs.push([]);else cs[cs.length-1].push(p)}
+  const all=cs.flat();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [x,y] of all){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  if(!all.length){x0=-30;x1=30;y0=-12;y1=12}
+  const U=6,L=(x1-x0)/U,W=Math.max(.8,(y1-y0)/U),H=Math.max(.6,Math.min(W,L)*.28);
+  const cw=768,ch=Math.max(96,Math.round(cw*W/L)),c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d');
+  g.fillStyle='#474d57';g.fillRect(0,0,cw,ch);g.strokeStyle='#6b7480';g.lineWidth=6;g.strokeRect(3,3,cw-6,ch-6);
+  const X=x=>(x-x0)/(x1-x0)*cw,Y=y=>(y-y0)/(y1-y0||1)*ch;
+  cs.forEach((q,i)=>{if(q.length<3)return;g.beginPath();q.forEach(([x,y],j)=>j?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.closePath();if(!i){g.fillStyle=info.color||'#9aa4b0';g.globalAlpha=.85;g.fill();g.globalAlpha=1}g.strokeStyle='#0b0e13';g.lineWidth=3;g.stroke()});
+  g.fillStyle='#0b0e13';g.font='bold '+Math.round(ch*.13)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('NO 3D MODEL YET',cw/2,ch/2);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const phM=new THREE.MeshStandardMaterial({color:0x5b626d,roughness:.8,metalness:.1}),top=new THREE.MeshStandardMaterial({map:tex,roughness:.8,metalness:.05});top.name='phM';
+  const box=new THREE.Mesh(new THREE.BoxGeometry(L,W,H),[phM,phM,phM,phM,top,top]);box.position.set(L/2,0,0);const ship=new THREE.Group();ship.add(box);
+  return {ship,pds:[],HI:[],base:0,MATS:{phM},L,note:'No 3D model yet. Grey placeholder box with the 2D sprite on it',key:[],placeholder:true};
+};
+window.SY_viewer=function(THREE,OrbitControls,stage){
+  const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(R.domElement);R.domElement.style.display='block';R.domElement.style.touchAction='none';
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a0d12);
+  const cam=new THREE.PerspectiveCamera(35,1,.1,600);cam.up.set(0,0,1);
+  const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=3;ctl.maxDistance=160;
+  scene.add(new THREE.HemisphereLight(0xcfe0ff,0x56606c,1.15));{const u=new THREE.DirectionalLight(0xbfd0e6,.75);u.position.set(4,6,-16);scene.add(u)}
+  const sun=new THREE.DirectionalLight(0xffffff,1.9);sun.position.set(14,-10,16);scene.add(sun);
+  const fill=new THREE.DirectionalLight(0x8fb4ff,.55);fill.position.set(-10,12,-8);scene.add(fill);
+  const grid=new THREE.GridHelper(24,24,0x35506e,0x1c2836);grid.rotation.x=Math.PI/2;grid.visible=false;scene.add(grid);
+  const pinG=new THREE.Group();scene.add(pinG);
+  let cur=null,VIEWS={},fly=null,dead=false,rad=8,pdOn=true,colOn=false;const C=new THREE.Vector3();
+  const api={cam,ctl,scene,R};
+  function free(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose()})}
+  api.show=function(model){if(cur){scene.remove(cur.ship);free(cur.ship)}cur=model;scene.add(model.ship);
+    for(const k in model.MATS)if(!model.MATS[k].name)model.MATS[k].name=k;
+    model.pds.forEach(p=>p.visible=true);const b=new THREE.Box3().setFromObject(model.ship);b.getCenter(C);rad=b.getSize(new THREE.Vector3()).length()/2;
+    model.pds.forEach(p=>p.visible=pdOn);api.paint(colOn);
+    grid.position.set(Math.round(C.x),0,b.min.z-.02);ctl.target.copy(C);ctl.minDistance=rad*.35;ctl.maxDistance=rad*12;
+    const tall=cam.aspect<1?1.75:1,d=rad*2.9*tall;VIEWS={q:[C.x+rad*1.45*tall,C.y-rad*1.55*tall,C.z+rad*1.0*tall],top:[C.x,C.y,C.z+d],side:[C.x,C.y-d,C.z],front:[C.x+d,C.y,C.z],rear:[C.x-d,C.y,C.z]};api.view('q',true);api.setPins([])};
+  api.view=function(k,now){const p=VIEWS[k];if(!p)return;cam.up.set(k==='top'?1:0,0,k==='top'?0:1);if(now){cam.position.set(...p);fly=null;ctl.update()}else fly={to:new THREE.Vector3(...p),t:0,from:cam.position.clone()}};
+  api.paint=function(on){colOn=on;if(!cur)return;for(const [m,c,e] of cur.HI){m.color.setHex(on?c:cur.base);m.emissive.setHex(on?e:0);m.metalness=on?.5:.25;m.roughness=on?.45:.55}};
+  api.setPD=function(on){pdOn=on;if(cur)cur.pds.forEach(p=>p.visible=on)};
+  api.setGrid=function(on){grid.visible=on};
+  api.setSpin=function(on){ctl.autoRotate=on;ctl.autoRotateSpeed=1.6};
+  /* what is under a screen point: its position in squares, the way the surface faces, and which kind of part it is */
+  const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
+  api.pick=function(cx,cy){if(!cur)return null;const r=R.domElement.getBoundingClientRect();v2.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1));ray.setFromCamera(v2,cam);
+    for(const h of ray.intersectObject(cur.ship,true)){let o=h.object,vis=true;for(;o;o=o.parent)if(!o.visible){vis=false;break}if(!vis||!h.face||!h.object.isMesh)continue;   // lines drawn on the hull have no surface
+      let n=[0,0,0];{const q=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(q.dot(ray.ray.direction)>0)q.negate();n=[q.x,q.y,q.z]}
+      const mat=Array.isArray(h.object.material)?h.object.material[h.face?h.face.materialIndex:0]:h.object.material;
+      return {p:[h.point.x,h.point.y,h.point.z],n,part:window.SY_PART[mat&&mat.name]||'hull'}}
+    return null};
+  function label(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#ffb020';g.beginPath();g.arc(32,32,29,0,7);g.fill();g.lineWidth=4;g.strokeStyle='#201400';g.stroke();
+    g.fillStyle='#201400';g.font='bold '+(String(t).length>1?30:38)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,34);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,sizeAttenuation:true}));s.renderOrder=10;return s}
+  api.setPins=function(list){while(pinG.children.length){const o=pinG.children.pop();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}if(o.geometry)o.geometry.dispose()}
+    const k=Math.max(.45,rad/14);list.forEach((m,i)=>{const d=new THREE.Mesh(new THREE.SphereGeometry(.09*k,10,8),new THREE.MeshBasicMaterial({color:0xffb020}));d.position.set(...m.p);pinG.add(d);
+      const s=label(i+1);s.scale.setScalar(.62*k);s.position.set(m.p[0]+m.n[0]*.5*k,m.p[1]+m.n[1]*.5*k,m.p[2]+m.n[2]*.5*k);pinG.add(s)})};
+  api.resize=function(){const w=stage.clientWidth||innerWidth,h=stage.clientHeight||innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?46:35;cam.updateProjectionMatrix()};
+  api.render=function(){ctl.update();R.render(scene,cam)};
+  api.dispose=function(){dead=true;if(cur)free(cur.ship);ctl.dispose();R.dispose();R.domElement.remove()};
+  api.resize();
+  (function loop(){if(dead)return;requestAnimationFrame(loop);if(fly){fly.t=Math.min(1,fly.t+.06);const e=1-Math.pow(1-fly.t,3);cam.position.lerpVectors(fly.from,fly.to,e);if(fly.t>=1)fly=null}api.render()})();
+  return api;
+};
+/* plain words for where a point is and which way its surface faces */
+window.SY_where=function(m){const [x,y,z]=m.p,[a,b,c]=m.n,f=v=>(Math.round(v*10)/10).toFixed(1);
+  const face=c>.75?'top':c<-.75?'underside':b>.75?'port side':b<-.75?'starboard side':a>.75?'front face':a<-.75?'rear face':((c>.3?'upper ':c<-.3?'lower ':'')+(b>.3?'port ':b<-.3?'starboard ':'')+(a>.3?'forward ':a<-.3?'aft ':'')+'slope');
+  return face+', '+f(x)+' from the stern, '+(Math.abs(y)<.05?'on the centreline':f(Math.abs(y))+(y>0?' to port':' to starboard'))+', '+(Math.abs(z)<.05?'level with the origin':f(Math.abs(z))+(z>0?' up':' down'))+' [x='+x.toFixed(2)+' y='+y.toFixed(2)+' z='+z.toFixed(2)+']'};
+
+/* Space Hex Tactics — 3D model of the albatross. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
+   Units are David's graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
+(window.SY_MODELS=window.SY_MODELS||{}).albatross=function(THREE){
+const L=10, SPAN=4.9;
+const apo=r=>r*Math.sqrt(3)/2;
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
+/* Dec 11 (David): painted Martian red */
+const hullM=M(0xb3261e,{roughness:.55,metalness:.25}),hull2=M(0x8c1c16,{roughness:.6,metalness:.25}),wingM=M(0xa5221b,{roughness:.55,metalness:.25}),darkM=M(0x1c1f24,{roughness:.8}),
+      lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),pdM=M(0x4fd0e0,{emissive:0x0c4a55}),lnM=M(0xf2d16b),tpM=M(0xb48cf0,{emissive:0x24143f}),
+      cgM=M(0xe9eff6,{metalness:.6,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),engM=M(0x2a2d33,{metalness:.7,roughness:.4}),glowM=new THREE.MeshBasicMaterial({color:0xffc27a});
+/* Dec 11 (David): every gun is hull red, with grey muzzles; the Colours button shows each weapon type in its own colour */
+const HI=[[lasM,0x4a5059,0],[pdM,0x4fd0e0,0x0c4a55],[tpM,0xb48cf0,0x24143f]];   /* Dec 11 (David): launchers (yellow) and coilgun housings (white) keep their colours all the time; laser turrets, PD guns and torpedo tubes are hull red until Colours is tapped */
+const ship=new THREE.Group();
+const add=(m,g=ship)=>(g.add(m),m);
+/* ALBATROSS — extrapolated (Dec 11). Sources: the overhead sprite (hull a plain rectangle 65 x 26, wings at the stern out to 58 across, chord 12 at the hull and 6 at the tip),
+   David's rough side sketch (tall aft hull, ONE step down about half-way, deck easing down toward the nose, tall dorsal and ventral fins at the stern, a side wing at mid height),
+   and his notes: Martian hulls are trapezoidal with the wider side underneath; the Albatross is flat on the bottom with its four missile launchers underslung; its lasers are triple-barrelled.
+   Scale: 11 squares long, like the Condor. */
+const HB=2.2, HT=.81, H1=2.4, H2=1.9, H3=1.9;      // half-width at the keel and at the deck; deck height aft, forward, and at the nose
+const ST=[[0,H1],[4.6,H1],[5.0,H2],[10,H3]];   // [x, deck height]: the single step, then the deck eases down to the nose
+const halfW=z=>HB-(HB-HT)*z/H1;                       // the side slopes in as it rises: same slope the whole length
+{const P=[],quad=(a,b,c,d)=>P.push(...a,...b,...c,...a,...c,...d);
+ for(let i=0;i<ST.length-1;i++){const [x0,h0]=ST[i],[x1,h1]=ST[i+1],t0=halfW(h0),t1=halfW(h1);
+   quad([x0,HB,0],[x0,-HB,0],[x1,-HB,0],[x1,HB,0]);                    // keel (flat)
+   quad([x0,-t0,h0],[x0,t0,h0],[x1,t1,h1],[x1,-t1,h1]);                // deck
+   quad([x0,HB,0],[x1,HB,0],[x1,t1,h1],[x0,t0,h0]);                    // port side
+   quad([x0,-HB,0],[x0,-t0,h0],[x1,-t1,h1],[x1,-HB,0])}                // starboard side
+ const [xa,ha]=ST[0],[xn,hn]=ST[ST.length-1];quad([xa,-HB,0],[xa,HB,0],[xa,halfW(ha),ha],[xa,-halfW(ha),ha]);quad([xn,HB,0],[xn,-HB,0],[xn,-halfW(hn),hn],[xn,halfW(hn),hn]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();const m=new THREE.Mesh(g,hullM);m.material.side=THREE.DoubleSide;add(m)}
+const deckAt=x=>{for(let i=0;i<ST.length-1;i++){const [x0,h0]=ST[i],[x1,h1]=ST[i+1];if(x<=x1)return h0+(h1-h0)*(x-x0)/(x1-x0)}return H3};
+/* a frame standing on a surface: local x = forward, local z = the outward normal n */
+function frameN(p,n){const g=new THREE.Group();g.position.set(...p);const Z=new THREE.Vector3(...n).normalize(),X=new THREE.Vector3(1,0,0);X.sub(Z.clone().multiplyScalar(X.dot(Z))).normalize();
+  const Y=new THREE.Vector3().crossVectors(Z,X);g.setRotationFromMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));ship.add(g);return g}
+const SN=s=>[0,s*H1,s*(HB-HT)*s];const sideN=s=>[0,s*H1,(HB-HT)];          // outward normal of the port (s=1) / starboard (s=-1) side
+const onSide=(x,z,s)=>frameN([x,s*halfW(z),z],sideN(s)), onDeck=(x,y)=>frameN([x,y,deckAt(x)],[0,0,1]), onKeel=(x,y)=>frameN([x,y,0],[0,0,-1]);
+const pds=[];
+function pdGun(){const g=new THREE.Group();const d=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8,0,Math.PI*2,0,Math.PI/2),pdM);d.rotation.x=Math.PI/2;g.add(d);
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,6),muzM);b.rotation.z=-Math.PI/2;b.position.set(.2,0,.09);g.add(b);return g}
+const pd=f=>{f.add(pdGun());pds.push(f)};
+/* a heavy laser turret with THREE barrels (David) */
+function turret3(f,sc=1){const d=new THREE.Mesh(new THREE.SphereGeometry(.56*sc,18,12,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;f.add(d);
+  for(const y of[-.22,0,.22]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.07*sc,.07*sc,1.15*sc,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(.85*sc,y*sc,.22*sc);f.add(b)}}
+/* wings and fins: a tapered plate with a straight trailing edge at the stern. dir = which way it stands out, r0 = where it leaves the hull, r1 = its tip */
+function fin(p,n,r1,rootC=2,tipC=1,th=.3){const g=frameN(p,n),s=new THREE.Shape();s.moveTo(0,-.2);s.lineTo(rootC,-.2);s.lineTo(tipC,r1);s.lineTo(0,r1);s.closePath();
+  const e=new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:false});e.translate(0,0,-th/2);const m=new THREE.Mesh(e,wingM);m.rotation.x=Math.PI/2;g.add(m);
+  for(const sg of[1,-1]){const q=pdGun();q.position.set(.5,sg*(th/2+.02),r1-.45);q.rotation.x=sg>0?-Math.PI/2:Math.PI/2;g.add(q);pds.push(q)}}   // a PD gun on each face of the tip
+fin([0,halfW(1.1)-.05,1.1],[0,1,0],SPAN-halfW(1.1),1.9,.95);fin([0,-(halfW(1.1)-.05),1.1],[0,-1,0],SPAN-halfW(1.1),1.9,.95);     // port and starboard wings, at mid height (side sketch)
+fin([0,0,H1],[0,0,1],2.6,1.9,.95);fin([0,0,0],[0,0,-1],2.2,1.9,.95);                                          // dorsal and ventral fins
+// lasers: FX on the forward deck, LS and RS on the sloped sides of the aft hull above the wings
+turret3(onDeck(8.1,0));turret3(onSide(6.6,.95,1));turret3(onSide(6.6,.95,-1));
+// the four missile launchers, underslung: pods hanging under the flat keel, each with its missile's nose standing out of the front
+/* Dec 11 (David): two by two, bigger, and angled away from the ship: each pod's mouth points 14 degrees down from the keel, so the missile leaves clear of the hull */
+{const TH=14*Math.PI/180,B=[.75,.62],T=[B[0]+.5*Math.sin(TH),B[1]-.5*Math.cos(TH)],C=[(B[0]+T[0])/2,(B[1]+T[1])/2];
+ for(const x of[3.0,6.2])for(const y of[-.75,.75]){const g0=onKeel(x,y),g=new THREE.Group();g.scale.setScalar(1.3);g0.add(g);
+  const sh=new THREE.Shape();sh.moveTo(-1.5,0);sh.lineTo(.6,0);sh.lineTo(T[0],T[1]);sh.lineTo(B[0],B[1]);sh.closePath();   // the back tapers up into the keel in a triangle
+  const e=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});e.translate(0,0,-.25);const b=new THREE.Mesh(e,lnM);b.rotation.x=Math.PI/2;g.add(b);
+  const q=new THREE.Group();q.position.set(C[0],0,C[1]);q.rotation.y=-TH;g.add(q);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.x=.005;q.add(t);
+  const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;q.add(mb);
+  const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.x=.33;q.add(mc)}}
+/* hangars for fighters and shuttles on the blank sides of the aft hull, ahead of the wings (Dec 11, David) */
+[1,-1].forEach(s=>{const g=onSide(3.1,1.25,s);const fr=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.5,.05),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,.05),darkM);dr.position.z=.025;g.add(dr);
+  const sm=new THREE.Mesh(new THREE.BoxGeometry(1.5,.035,.05),muzM);sm.position.z=.035;g.add(sm);
+  for(const y of[-.5,.5]){const st=new THREE.Mesh(new THREE.BoxGeometry(.9,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}});
+// nose face: one spinal coilgun above, two torpedo tubes below it, side by side
+{const h=new THREE.Mesh(new THREE.BoxGeometry(.22,.6,.4),cgM);h.position.set(L+.1,0,1.42);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.26,10),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.14,0,1.42);ship.add(m)}
+for(const s of[1,-1]){const g=new THREE.CylinderGeometry(.34,.34,.14,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.scale(1,1.55,1);const m=new THREE.Mesh(g,tpM);m.position.set(L+.06,s*.85,.55);ship.add(m);
+  const h=new THREE.CylinderGeometry(.23,.23,.16,6,1,false,Math.PI/6);h.rotateZ(-Math.PI/2);h.scale(1,1.55,1);const k=new THREE.Mesh(h,muzM);k.position.set(L+.08,s*.85,.55);ship.add(k)}
+// PD, 20 guns (Dec 11, David): wingtips and fin tips 8 (above), nose 8 (two dorsal, two each side, two ventral), amidships 4
+[.6,-.6].forEach(y=>pd(onDeck(9.4,y)));[1,-1].forEach(s=>[.5,1.4].forEach(z=>pd(onSide(9.4,z,s))));[.9,-.9].forEach(y=>pd(onKeel(9.4,y)));
+[.45,-.45].forEach(y=>pd(onDeck(4.0,y)));[1,-1].forEach(s=>pd(onSide(4.4,.28,s)));
+// engines (a guess): one main bell and two smaller ones on the stern
+{const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
+ bell(0,1.45,.7,.8);bell(1.15,.6,.4,.5);bell(-1.15,.6,.4,.5)}
+
+const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
+return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sprite and your side sketch",key:[["#b9c2cc", "Laser turrets \u00d73 (triple)"], ["#e9eff6", "Coilgun \u00d71"], ["#4fd0e0", "PD guns \u00d720"], ["#f2d16b", "Launchers \u00d74"], ["#b48cf0", "Torpedo tubes \u00d72"]]};
+};
+
+/* Space Hex Tactics — 3D model of the condor. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
+   Units are David's graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
+(window.SY_MODELS=window.SY_MODELS||{}).condor=function(THREE){
+const L=11, RA=2.5, RF=1.5, XA=4.2, XS=5, SPAN=5.5, WR=1.7, WT=1, WTH=.32;
+const apo=r=>r*Math.sqrt(3)/2;
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
+/* Dec 11 (David): painted Martian red */
+const hullM=M(0xb3261e,{roughness:.55,metalness:.25}),hull2=M(0x8c1c16,{roughness:.6,metalness:.25}),wingM=M(0xa5221b,{roughness:.55,metalness:.25}),darkM=M(0x1c1f24,{roughness:.8}),
+      lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),pdM=M(0x4fd0e0,{emissive:0x0c4a55}),lnM=M(0xf2d16b),tpM=M(0xb48cf0,{emissive:0x24143f}),
+      cgM=M(0xe9eff6,{metalness:.6,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),engM=M(0x2a2d33,{metalness:.7,roughness:.4}),glowM=new THREE.MeshBasicMaterial({color:0xffc27a});
+/* Dec 11 (David): every gun is hull red, with grey muzzles; the Colours button shows each weapon type in its own colour */
+const HI=[[lasM,0x4a5059,0],[pdM,0x4fd0e0,0x0c4a55],[tpM,0xb48cf0,0x24143f]];   /* Dec 11 (David): launchers (yellow) and coilgun housings (white) keep their colours all the time; laser turrets, PD guns and torpedo tubes are hull red until Colours is tapped */
+const ship=new THREE.Group();
+const add=(m,g=ship)=>(g.add(m),m);
+
+/* a hexagonal section along x from x0 to x1 with corner radius r0 → r1; flats on top and bottom, corners to port and starboard */
+function hexSeg(x0,x1,r0,r1,mat){const g=new THREE.CylinderGeometry(r1,r0,x1-x0,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.translate((x0+x1)/2,0,0);return add(new THREE.Mesh(g,mat))}
+hexSeg(0,XA,RA,RA,hullM);            // aft hull
+hexSeg(XA,XS,RA,RF,hull2);           // the shoulders, stepping in
+hexSeg(XS,L,RF,RF,hullM);            // forward hull
+// stern plate and a recessed nose plate
+{const g=new THREE.CylinderGeometry(RA*.86,RA*.86,.12,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.translate(-.04,0,0);add(new THREE.Mesh(g,darkM))}
+{const g=new THREE.CylinderGeometry(RF*.9,RF*.9,.1,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.translate(L+.03,0,0);add(new THREE.Mesh(g,hull2))}
+// panel lines: the edge between the flat top face and the sloped faces shows as the centre band from above
+const lineM=new THREE.LineBasicMaterial({color:0x1b2026});
+[[0,XA,RA],[XS,L,RF]].forEach(([a,b,r])=>{for(let k=0;k<6;k++){const t=k*Math.PI/3,y=r*Math.cos(t),z=r*Math.sin(t);add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a,y*1.002,z*1.002),new THREE.Vector3(b,y*1.002,z*1.002)]),lineM))}});
+
+/* direction helpers: ang is measured from straight up (0 = dorsal), positive toward port */
+const dirOf=a=>new THREE.Vector3(0,Math.sin(a),Math.cos(a));
+/* surface distance of a hexagon (corner radius r, flats up/down) along direction a */
+function hexR(r,a){const t=Math.PI/2-a;let m=((t%(Math.PI/3))+Math.PI/3)%(Math.PI/3);return apo(r)/Math.cos(m-Math.PI/6)}
+function frame(x,a,dist){const g=new THREE.Group();const n=dirOf(a);g.position.set(x,n.y*dist,n.z*dist);
+  const X=new THREE.Vector3(1,0,0),Z=n.clone(),Y=new THREE.Vector3().crossVectors(Z,X);g.setRotationFromMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));ship.add(g);return g}   // local x = forward, local z = away from the hull
+
+/* wings: a flat tapered plate, straight trailing edge at the stern */
+function wing(a){const r0=hexR(RA,a)-.15,g=frame(0,a,0),s=new THREE.Shape();s.moveTo(0,r0);s.lineTo(WR,r0);s.lineTo(WT,SPAN);s.lineTo(0,SPAN);s.closePath();
+  const e=new THREE.ExtrudeGeometry(s,{depth:WTH,bevelEnabled:false});e.translate(0,0,-WTH/2);   // shape is in (forward, outward); extrude across the thickness
+  const m=new THREE.Mesh(e,wingM);m.rotation.x=Math.PI/2;g.add(m);
+  // wingtip PD: one gun on each face of the tip
+  for(const sgn of[1,-1]){const p=pdGun();p.position.set(.5,sgn*(WTH/2+.02),SPAN-.5);p.rotation.x=sgn>0?-Math.PI/2:Math.PI/2;g.add(p);pds.push(p)}}
+const pds=[];
+function pdGun(ball){const g=new THREE.Group();const d=new THREE.Mesh(ball?new THREE.SphereGeometry(.15,12,10):new THREE.SphereGeometry(.15,10,8,0,Math.PI*2,0,Math.PI/2),pdM);d.rotation.x=Math.PI/2;g.add(d);   // on a hull corner the gun is a full ball set into the edge, so it meets both faces with no gap or overhang
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,6),muzM);b.rotation.z=-Math.PI/2;b.position.set(.2,0,.09);g.add(b);return g}   // local z = outward, barrel forward
+function pdAt(x,a,r){const c=onCorner(a),g=frame(x,a,hexR(r,a));const p=pdGun();if(c){p.position.z=.03;const k=new THREE.Mesh(new THREE.CylinderGeometry(.155,.155,.16,12),pdM);k.rotation.x=Math.PI/2;k.position.z=-.05;g.add(k)}g.add(p);pds.push(g);return g}   // same on a corner: a small pad, the gun on top
+/* twin laser turret: a dome with two barrels pointing forward */
+const onCorner=a=>Math.abs(Math.cos(3*a))<.01;
+/* A turret is a half-dome standing on the hull. On a flat face it sits straight on the surface (or on a short pedestal). On a hull CORNER the two faces fall away either side,
+   so it stands on a round mounting pad that rises just clear of the edge and runs down into the hull — the dome is never sunk into the ship (Dec 11, David: "still blending into the ship"). */
+function turret(x,a,r,sc=1,ped=0){const corner=onCorner(a);if(corner&&!ped)ped=.06;const g0=frame(x,a,hexR(r,a)),g=new THREE.Group();g.position.z=ped;g0.add(g);
+  if(ped){const base=corner?.34*sc:.04,c=new THREE.Mesh(new THREE.CylinderGeometry(.47*sc,.47*sc,ped+base,20),lasM);c.rotation.x=Math.PI/2;c.position.z=(ped-base)/2;g0.add(c)}
+  const d=new THREE.Mesh(new THREE.SphereGeometry(.46*sc,16,10,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;g.add(d);
+  for(const s of[1,-1]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.07*sc,.07*sc,1.0*sc,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(.72*sc,s*.17*sc,.2*sc);g.add(b)}return g}
+/* missile launcher: a wedge on the shoulder with its tube mouth facing forward */
+/* missile launcher (Dec 11, David: "No sticking out of the hull for the launcher (although the missile will stick out)" — the shape redrawn, not pulled back):
+   a wedge that fills the step of the shoulder. Its top carries the aft hull's surface straight forward, its front is a flat face square to the ship with the tube mouth in it,
+   and it never rises above the aft hull. The missile's nose stands out of the mouth. */
+function launcher(a){const corner=Math.abs(Math.sin(a))>.5,drop=corner?.15:0,d=.7,slope=(hexR(RA,a)-hexR(RF,a))/(XS-XA),h=d*slope-drop,g=frame(XA,a,hexR(RA,a)-drop),w=.66;
+  /* Dec 11 (David): the launcher itself is angled, not only the missile — its front face leans back 14 degrees so it is square to the missile; it still never rises above the aft hull */
+  const TH=14*Math.PI/180,xt=d-h*Math.tan(TH);const sh=new THREE.Shape();sh.moveTo(drop/slope,0);sh.lineTo(xt,0);sh.lineTo(d,-h);sh.closePath();const e=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});e.translate(0,0,-w/2);
+  const m=new THREE.Mesh(e,lnM);m.rotation.x=Math.PI/2;g.add(m);const zc=-h*.5;
+  /* Dec 11 (David): bigger launchers and missiles, and the tube angled away from the ship — 14 degrees outward from the hull */
+  const q=new THREE.Group();q.position.set((d+xt)/2,0,zc);q.rotation.y=-TH;g.add(q);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.05,14),muzM);t.rotation.z=-Math.PI/2;t.position.x=.01;q.add(t);
+  const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;q.add(mb);
+  const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.x=.33;q.add(mc)}
+
+const UP=0,PORT=Math.PI/2,DOWN=Math.PI,STBD=-Math.PI/2,SL=[Math.PI/3,2*Math.PI/3,-Math.PI/3,-2*Math.PI/3];   // the four sloped faces
+[UP,PORT,DOWN,STBD].forEach(wing);
+// lasers: forward ring — top and underside on the flat faces, port and starboard on the side corners; aft ring — one on each sloped face
+/* Dec 11 (David): the dorsal and ventral forward lasers stand on the same short pedestals as the amidships ones; the port and starboard forward lasers sit flush — on the side corners they are set into the hull so the dome meets both faces with no gap */
+[UP,DOWN].forEach(a=>turret(7.7,a,RF,.92,.08));[PORT,STBD].forEach(a=>turret(7.7,a,RF,.92));
+SL.forEach(a=>turret(1.9,a,RA,1,.08));
+// launchers: top, underside, port, starboard, on the shoulders
+[UP,PORT,DOWN,STBD].forEach(launcher);
+// PD, 20 guns: nose 6 (four on the forward hull's sloped faces, two on the nose face), amidships 6 (ahead of each aft laser, and ahead of the dorsal and ventral wings), wingtips 8 (added with the wings)
+SL.forEach(a=>pdAt(10.45,a,RF));
+/* Dec 11 (David): the last two nose guns are on the chin — side by side under the nose, on the underside flat */
+[UP,DOWN].forEach(a=>pdAt(10.45,a,RF));   // one on the top flat and one on the underside flat, on the centreline (the overhead sketch shows the top one between the two sloped-face guns; the side sketch shows both in profile)
+/* coilguns: two spinal muzzles on the nose face, above and below the torpedo tubes (the small boxed muzzles in the front sketch) */
+for(const s of[1,-1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.22,.5,.34),cgM);h.position.set(L+.1,0,s*.78);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.26,10),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.14,0,s*.78);ship.add(m);}   // a raised spine along the top and underside behind each muzzle
+/* engines (not on the sketches — a guess): one main bell on the centreline and four smaller ones between the wings */
+{const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.08,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.12,y,z);ship.add(c)};
+ bell(0,0,.95,.9);for(const a of SL){const n=dirOf(a);bell(n.y*1.45,n.z*1.45,.42,.55)}}
+/* Dec 11 (David): the six amidships PD guns sit on the six corners of the aft hull */
+[Math.PI/6,Math.PI/2,5*Math.PI/6,-Math.PI/6,-Math.PI/2,-5*Math.PI/6].forEach(a=>pdAt(XA-(Math.abs(Math.sin(a))>.9?.32:.05),a,RA));   // on the six front corners of the aft hull, where each long edge meets the shoulder (David's screenshot)
+/* hangars for fighters and shuttles on the open dorsal and ventral faces of the aft hull: a framed bay with a two-leaf door (Dec 11, David) */
+[UP,DOWN].forEach(a=>{const g=frame(3.0,a,hexR(RA,a));const fr=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.5,.05),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,.05),darkM);dr.position.z=.025;g.add(dr);
+  const sm=new THREE.Mesh(new THREE.BoxGeometry(1.5,.035,.05),muzM);sm.position.z=.035;g.add(sm);
+  for(const y of[-.5,.5]){const st=new THREE.Mesh(new THREE.BoxGeometry(.9,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}});
+// torpedo tubes: two hexagonal mouths side by side on the nose face
+/* Dec 11 (David): the tube mouths are hexagons set the same way as the hull (flat on top and underneath) and stretched wide, as in the front sketch */
+for(const s of[1,-1]){const g=new THREE.CylinderGeometry(.3,.3,.14,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.scale(1,1.55,1);const m=new THREE.Mesh(g,tpM);m.position.set(L+.08,s*.6,0);ship.add(m);
+  const h=new THREE.CylinderGeometry(.2,.2,.16,6,1,false,Math.PI/6);h.rotateZ(-Math.PI/2);h.scale(1,1.55,1);const k=new THREE.Mesh(h,muzM);k.position.set(L+.1,s*.6,0);ship.add(k)}
+
+
+const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
+return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Built from your overhead, side and front sketches",key:[["#b9c2cc", "Laser turrets \u00d78"], ["#e9eff6", "Coilguns \u00d72"], ["#4fd0e0", "PD guns \u00d720"], ["#f2d16b", "Launchers \u00d74"], ["#b48cf0", "Torpedo tubes \u00d72"]]};
+};
+
+/* Space Hex Tactics — 3D model of the dogahr. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
+   Units are David's graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
+(window.SY_MODELS=window.SY_MODELS||{}).dogahr=function(THREE){
+const L=11.5;
+const apo=r=>r*Math.sqrt(3)/2;
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
+/* Dec 11 (David): Dogahr green */
+const hullM=M(0x2a9d48,{roughness:.55,metalness:.25,side:THREE.DoubleSide}),hull2=M(0x1f7a37,{roughness:.6,metalness:.25,side:THREE.DoubleSide}),wingM=M(0x258f41,{roughness:.55,metalness:.25}),darkM=M(0x1c1f24,{roughness:.8}),
+      lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),pdM=M(0x4fd0e0,{emissive:0x0c4a55}),lnM=M(0xf2d16b),tpM=M(0xb48cf0,{emissive:0x24143f}),
+      cgM=M(0xe9eff6,{metalness:.6,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),engM=M(0x2a2d33,{metalness:.7,roughness:.4}),glowM=new THREE.MeshBasicMaterial({color:0xffc27a});
+/* every weapon is hull green with grey muzzles; the Colours button shows each weapon type in its own colour */
+const HI=[[lasM,0x4a5059,0],[pdM,0x4fd0e0,0x0c4a55],[lnM,0xf2d16b,0],[cgM,0xe9eff6,0]];
+const ship=new THREE.Group();
+const add=(m,g=ship)=>(g.add(m),m);
+
+/* DOGAHR HEAVY CRUISER (Dec 11) — from David's overhead and side sketches; he asked for the front to be extrapolated.
+   Overhead: 11.5 long; the aft block 9.5 across and 5.3 long, running diagonally in (to x = 7.1) to a forward hull 3 across; at the stern a notch 2.1 deep each side of a centre strip 2.2 wide.
+   Side: the main hull is one band 3 tall for the whole length; above and below the aft half stands a block 2 tall (the spine of the overhead view and its twin underneath),
+   each a parallelogram — its outer edge runs from the stern to 4.35, its inner edge from 1.2 to 5.3 — so its front face is raked back and its plan is chamfered at the front.
+   Extrapolated: the nose face (two heavy coilguns side by side), the engines, and anything on the underside that the side view does not show. */
+const HW=4.75, FW=1.5, HH=1.5, XD0=5.3, XD1=7.1, NX=2.1, SW=1.1, NY=2.4, BH=2;
+{const P=[[0,SW],[NX,SW],[NX,NY],[0,NY],[0,HW],[XD0,HW],[XD1,FW],[L,FW]];const sh=new THREE.Shape();P.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));[...P].reverse().forEach(([x,y])=>sh.lineTo(x,-y));sh.closePath();
+ const g=new THREE.ExtrudeGeometry(sh,{depth:2*HH,bevelEnabled:false});g.translate(0,0,-HH);add(new THREE.Mesh(g,hullM))}
+/* the dorsal block and its ventral twin */
+const blk=(xr,xf)=>[[xr,SW],[xf-1.1,SW],[xf,.6],[xf,-.6],[xf-1.1,-SW],[xr,-SW]];
+const XF=z=>5.3-.95*(Math.abs(z)-HH)/BH;      // where the raked front face of a block is at height z
+for(const sg of[1,-1]){const A=blk(1.2,5.3),B=blk(0,4.35),z0=sg*HH,z1=sg*(HH+BH),P=[],n=A.length,tri=(a,b,c)=>P.push(...a,...b,...c);
+  for(let i=0;i<n;i++){const k=(i+1)%n;tri([...A[i],z0],[...A[k],z0],[...B[k],z1]);tri([...A[i],z0],[...B[k],z1],[...B[i],z1])}
+  for(let i=1;i<n-1;i++){tri([...B[0],z1],[...B[i],z1],[...B[i+1],z1]);tri([...A[0],z0],[...A[i],z0],[...A[i+1],z0])}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();add(new THREE.Mesh(g,hull2))}
+/* a frame standing on a surface: local z = the outward normal, local x = as near forward as the surface allows */
+function frameN(p,n){const g=new THREE.Group();g.position.set(...p);const Z=new THREE.Vector3(...n).normalize(),X=new THREE.Vector3(1,0,0);X.sub(Z.clone().multiplyScalar(X.dot(Z))).normalize();
+  const Y=new THREE.Vector3().crossVectors(Z,X);g.setRotationFromMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));ship.add(g);return g}
+const pds=[];
+function pd(p,n){const g=frameN(p,n);const d=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8,0,Math.PI*2,0,Math.PI/2),pdM);d.rotation.x=Math.PI/2;g.add(d);
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.34,6),muzM);b.rotation.z=-Math.PI/2;b.position.set(.23,0,.1);g.add(b);pds.push(g)}
+/* heavy laser turret: a dome with three barrels (as drawn) */
+function turret3(p,n,r=.62){const g=frameN(p,n);const d=new THREE.Mesh(new THREE.SphereGeometry(r,20,12,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;g.add(d);
+  for(const y of[-.25,0,.25]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,1.2,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(r+.35,y,.24);g.add(b)}}
+turret3([9,0,HH],[0,0,1]);turret3([9,0,-HH],[0,0,-1]);            // forward hull: one on the deck, one slung underneath (side sketch)
+turret3([2.7,HW,0],[0,1,0]);turret3([2.7,-HW,0],[0,-1,0]);        // one on each flank of the aft block
+/* a missile launcher: a tube set in the face, firing straight ahead, with the missile's nose standing out */
+function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.6,14),lnM);c.rotation.z=-Math.PI/2;c.position.set(x-.05,y,z);ship.add(c);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.set(x+.255,y,z);ship.add(t);
+  const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;mb.position.set(x+.3,y,z);ship.add(mb);
+  const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.63,y,z);ship.add(mc)}
+// ten launchers: three on each diagonal face, at three heights (side sketch); two in the front of the dorsal block and two in its ventral twin
+for(const s of[1,-1])[[.25,-.9],[.5,0],[.75,.9]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(FW-HW)*t),z));
+for(const sg of[1,-1])for(const y of[.3,-.3])launcher(XF(HH+BH/2),y,sg*(HH+BH/2));
+// the two heavy coilguns, side by side on the nose face (extrapolated)
+for(const y of[.65,-.65]){const h=new THREE.Mesh(new THREE.BoxGeometry(.24,.8,.8),cgM);h.position.set(L+.1,y,0);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.3,14),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.14,y,0);ship.add(m);
+  const o=new THREE.Mesh(new THREE.CircleGeometry(.17,14),darkM);o.rotation.y=Math.PI/2;o.position.set(L+.295,y,0);ship.add(o)}
+// PD as drawn, 16 guns. Nose: two on the deck, two underneath, two on each side. Each block: one on its outer face, one on each side. Aft block: one on the deck near each front corner.
+for(const y of[.9,-.9]){pd([10.8,y,HH],[0,0,1]);pd([10.8,y,-HH],[0,0,-1])}
+for(const s of[1,-1])for(const z of[.8,-.8])pd([10.8,s*FW,z],[0,s,0]);
+for(const sg of[1,-1]){pd([2.4,0,sg*(HH+BH)],[0,0,sg]);for(const s of[1,-1])pd([2.9,s*SW,sg*(HH+BH/2)],[0,s,0])}
+for(const s of[1,-1])pd([4.5,s*4.25,HH],[0,0,1]);
+// engines (a guess): a large bell on the stern of each side of the aft block, one in the centre
+{const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
+ bell(3.55,0,.95,.9);bell(-3.55,0,.95,.9);bell(0,0,.75,.8)}
+
+const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
+return {ship,pds,HI,base:0x258f41,MATS,L,note:"From your overhead and side sketches; the front is extrapolated",key:[["#b9c2cc", "Laser turrets \u00d74 (triple)"], ["#e9eff6", "Coilguns \u00d72"], ["#4fd0e0", "PD guns \u00d716"], ["#f2d16b", "Launchers \u00d710"]]};
+};
+
+/* Space Hex Tactics — 3D model of the peregrine. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
+   Units are David's graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
+(window.SY_MODELS=window.SY_MODELS||{}).peregrine=function(THREE){
+const L=6.4, SPAN=3.9;
+const apo=r=>r*Math.sqrt(3)/2;
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
+/* Dec 11 (David): painted Martian red */
+const hullM=M(0xb3261e,{roughness:.55,metalness:.25}),hull2=M(0x8c1c16,{roughness:.6,metalness:.25}),wingM=M(0xa5221b,{roughness:.55,metalness:.25}),darkM=M(0x1c1f24,{roughness:.8}),
+      lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),pdM=M(0x4fd0e0,{emissive:0x0c4a55}),lnM=M(0xf2d16b),tpM=M(0xb48cf0,{emissive:0x24143f}),
+      cgM=M(0xe9eff6,{metalness:.6,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),engM=M(0x2a2d33,{metalness:.7,roughness:.4}),glowM=new THREE.MeshBasicMaterial({color:0xffc27a});
+/* Dec 11 (David): every gun is hull red, with grey muzzles; the Colours button shows each weapon type in its own colour */
+const HI=[[lasM,0x4a5059,0],[pdM,0x4fd0e0,0x0c4a55],[tpM,0xb48cf0,0x24143f]];   /* Dec 11 (David): launchers (yellow) and coilgun housings (white) keep their colours all the time; laser turrets, PD guns and torpedo tubes are hull red until Colours is tapped */
+const ship=new THREE.Group();
+const add=(m,g=ship)=>(g.add(m),m);
+/* PEREGRINE — extrapolated (Dec 11). Sources: the overhead sprite (hull 41.6 x 17.6 against the Albatross's 65 x 26, swept wings at the stern out to 46.4 across), and everything David settled on the Albatross:
+   a flat keel, trapezoidal section, low profile with one small step, side lasers on the fore section, launchers slung under the keel, tapered at the back and angled away.
+   Same scale as the Albatross (10 squares) and the Condor (11): the Peregrine comes to 6.4 squares. */
+const HB=1.5, HT=.57, H1=1.6, H2=1.3, H3=1.3;      // half-width at the keel and at the deck; deck height aft, forward, and at the nose
+const ST=[[0,H1],[2.9,H1],[3.2,H2],[6.4,H3]];   // [x, deck height]: the single step, then the deck eases down to the nose
+const halfW=z=>HB-(HB-HT)*z/H1;                       // the side slopes in as it rises: same slope the whole length
+{const P=[],quad=(a,b,c,d)=>P.push(...a,...b,...c,...a,...c,...d);
+ for(let i=0;i<ST.length-1;i++){const [x0,h0]=ST[i],[x1,h1]=ST[i+1],t0=halfW(h0),t1=halfW(h1);
+   quad([x0,HB,0],[x0,-HB,0],[x1,-HB,0],[x1,HB,0]);                    // keel (flat)
+   quad([x0,-t0,h0],[x0,t0,h0],[x1,t1,h1],[x1,-t1,h1]);                // deck
+   quad([x0,HB,0],[x1,HB,0],[x1,t1,h1],[x0,t0,h0]);                    // port side
+   quad([x0,-HB,0],[x0,-t0,h0],[x1,-t1,h1],[x1,-HB,0])}                // starboard side
+ const [xa,ha]=ST[0],[xn,hn]=ST[ST.length-1];quad([xa,-HB,0],[xa,HB,0],[xa,halfW(ha),ha],[xa,-halfW(ha),ha]);quad([xn,HB,0],[xn,-HB,0],[xn,-halfW(hn),hn],[xn,halfW(hn),hn]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();const m=new THREE.Mesh(g,hullM);m.material.side=THREE.DoubleSide;add(m)}
+const deckAt=x=>{for(let i=0;i<ST.length-1;i++){const [x0,h0]=ST[i],[x1,h1]=ST[i+1];if(x<=x1)return h0+(h1-h0)*(x-x0)/(x1-x0)}return H3};
+/* a frame standing on a surface: local x = forward, local z = the outward normal n */
+function frameN(p,n){const g=new THREE.Group();g.position.set(...p);const Z=new THREE.Vector3(...n).normalize(),X=new THREE.Vector3(1,0,0);X.sub(Z.clone().multiplyScalar(X.dot(Z))).normalize();
+  const Y=new THREE.Vector3().crossVectors(Z,X);g.setRotationFromMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));ship.add(g);return g}
+const SN=s=>[0,s*H1,s*(HB-HT)*s];const sideN=s=>[0,s*H1,(HB-HT)];          // outward normal of the port (s=1) / starboard (s=-1) side
+const onSide=(x,z,s)=>frameN([x,s*halfW(z),z],sideN(s)), onDeck=(x,y)=>frameN([x,y,deckAt(x)],[0,0,1]), onKeel=(x,y)=>frameN([x,y,0],[0,0,-1]);
+const pds=[];
+function pdGun(){const g=new THREE.Group();const d=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8,0,Math.PI*2,0,Math.PI/2),pdM);d.rotation.x=Math.PI/2;g.add(d);
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,6),muzM);b.rotation.z=-Math.PI/2;b.position.set(.2,0,.09);g.add(b);return g}
+const pd=f=>{f.add(pdGun());pds.push(f)};
+/* a heavy laser turret with THREE barrels (David) */
+function turret3(f,sc=1,ys=[-.22,0,.22]){const d=new THREE.Mesh(new THREE.SphereGeometry(.56*sc,18,12,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;f.add(d);
+  for(const y of ys){const b=new THREE.Mesh(new THREE.CylinderGeometry(.07*sc,.07*sc,1.15*sc,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(.85*sc,y*sc,.22*sc);f.add(b)}}
+/* wings and fins: a tapered plate with a straight trailing edge at the stern. dir = which way it stands out, r0 = where it leaves the hull, r1 = its tip */
+function fin(p,n,r1,rootC=2,tipC=1,th=.3){const g=frameN(p,n),s=new THREE.Shape();s.moveTo(0,-.2);s.lineTo(rootC,-.2);s.lineTo(tipC,r1);s.lineTo(0,r1);s.closePath();
+  const e=new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:false});e.translate(0,0,-th/2);const m=new THREE.Mesh(e,wingM);m.rotation.x=Math.PI/2;g.add(m);
+  for(const sg of[1,-1]){const q=pdGun();q.position.set(.5,sg*(th/2+.02),r1-.45);q.rotation.x=sg>0?-Math.PI/2:Math.PI/2;g.add(q);pds.push(q)}}   // a PD gun on each face of the tip
+fin([0,halfW(.75)-.05,.75],[0,1,0],SPAN-halfW(.75),1.9,1,.24);fin([0,-(halfW(.75)-.05),.75],[0,-1,0],SPAN-halfW(.75),1.9,1,.24);     // port and starboard wings, at mid height (side sketch)
+fin([0,0,H1],[0,0,1],1.9,1.5,.8,.24);fin([0,0,0],[0,0,-1],1.6,1.5,.8,.24);                                          // dorsal and ventral fins
+// lasers: FX on the forward deck, LS and RS on the sloped sides of the aft hull above the wings
+turret3(onDeck(5.0,0),.72,[-.17,.17]);turret3(onSide(4.1,.65,1),.5,[0]);turret3(onSide(4.1,.65,-1),.5,[0]);   // one medium laser forward (two barrels, a guess), a small laser on each side of the fore section. Dec 11 (David): light turrets are single-barrelled
+// the four missile launchers, underslung: pods hanging under the flat keel, each with its missile's nose standing out of the front
+/* Dec 11 (David): two by two, bigger, and angled away from the ship: each pod's mouth points 14 degrees down from the keel, so the missile leaves clear of the hull */
+{const TH=14*Math.PI/180,B=[.75,.62],T=[B[0]+.5*Math.sin(TH),B[1]-.5*Math.cos(TH)],C=[(B[0]+T[0])/2,(B[1]+T[1])/2];
+ for(const x of[3.4])for(const y of[-.6,.6]){const g0=onKeel(x,y),g=new THREE.Group();g.scale.setScalar(1.3);g.position.z=-.28;g0.add(g);   /* Dec 11 (David): pulled up into the hull a bit; nothing shows through the deck */
+  const sh=new THREE.Shape();sh.moveTo(-1.5,0);sh.lineTo(.6,0);sh.lineTo(T[0],T[1]);sh.lineTo(B[0],B[1]);sh.closePath();   // the back tapers up into the keel in a triangle
+  const e=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});e.translate(0,0,-.25);const b=new THREE.Mesh(e,lnM);b.rotation.x=Math.PI/2;g.add(b);
+  const q=new THREE.Group();q.position.set(C[0],0,C[1]);q.rotation.y=-TH;g.add(q);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.x=.005;q.add(t);
+  const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;q.add(mb);
+  const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.x=.33;q.add(mc)}}
+// nose face: the small coilgun above, the one torpedo tube below it
+{const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.42,.3),cgM);h.position.set(L+.09,0,.98);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.24,10),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.13,0,.98);ship.add(m)}
+{const g=new THREE.CylinderGeometry(.27,.27,.14,6,1,false,Math.PI/6);g.rotateZ(-Math.PI/2);g.scale(1,1.55,1);const m=new THREE.Mesh(g,tpM);m.position.set(L+.06,0,.42);ship.add(m);
+  const h=new THREE.CylinderGeometry(.18,.18,.16,6,1,false,Math.PI/6);h.rotateZ(-Math.PI/2);h.scale(1,1.55,1);const k=new THREE.Mesh(h,muzM);k.position.set(L+.08,0,.42);ship.add(k)}
+// PD, 16 guns: wingtips and fin tips 8 (above), nose 6, amidships 2 low on the sides
+/* Dec 11 (David): six around the nose — two on each side, one on each ventral corner, none on the deck */
+[1,-1].forEach(s=>{[.5,1.0].forEach(z=>pd(onSide(5.9,z,s)));pd(frameN([5.9,s*HB,0],[0,s,-1]))});
+[1,-1].forEach(s=>pd(onSide(3.5,.25,s)));
+/* hangars on the sides of the aft hull ahead of the wings, as on the Albatross (Dec 11, David) */
+[1,-1].forEach(s=>{const g=onSide(2.42,.95,s);const fr=new THREE.Mesh(new THREE.BoxGeometry(.9,.85,.04),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(.78,.73,.04),darkM);dr.position.z=.022;g.add(dr);
+  const sm=new THREE.Mesh(new THREE.BoxGeometry(.78,.025,.04),muzM);sm.position.z=.03;g.add(sm);
+  for(const y of[-.27,.27]){const st=new THREE.Mesh(new THREE.BoxGeometry(.48,.022,.04),lnM);st.position.set(0,y,.027);g.add(st)}});
+// engines (a guess): one main bell and two smaller ones on the stern
+{const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
+ bell(0,.95,.5,.6);bell(.8,.42,.28,.4);bell(-.8,.42,.28,.4)}
+
+const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
+return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sprite and the Albatross",key:[["#b9c2cc", "Laser turrets \u00d73"], ["#e9eff6", "Coilgun \u00d71"], ["#4fd0e0", "PD guns \u00d716"], ["#f2d16b", "Launchers \u00d72"], ["#b48cf0", "Torpedo tube \u00d71"]]};
+};
+
+/* ==== 3D Model Viewer (Dec 11, David) — PLAYTEST ====
+   Opened from the game-mode screen. View only: the models are edited in David's separate Shipyard and arrive here through models/*.js, one file per ship.
+   The 3D library (three.js, ~700 KB) is fetched from the CDN the first time the viewer is opened, so the game itself loads no slower.
+   Ships with no 3D model yet show as a grey placeholder box carrying their 2D sprite, with a warning in the ship list and under it. */
+let SY3=null;
+function load3D(){return SY3?Promise.resolve(SY3):Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]).then(([T,O])=>(SY3={THREE:T,OrbitControls:O.OrbitControls}))}
+function has3D(k){return !!SY_modelFor(k)}
+function openModelViewer(){let el=$('mv3d');if(el)el.remove();el=document.createElement('div');el.id='mv3d';
+  if(!$('mv3dcss')){const st=document.createElement('style');st.id='mv3dcss';st.textContent=`
+#mv3d{position:fixed;inset:0;z-index:96;background:#0a0d12;color:#dfe6ee;font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+#mv3d .mv-stage{position:absolute;inset:0}
+#mv3d .mv-top{position:absolute;left:0;right:0;top:0;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:linear-gradient(#0a0d12f2,#0a0d1200);pointer-events:none}
+#mv3d .mv-top>*{pointer-events:auto}
+#mv3d .mv-top b{font-size:14px;color:#ffd24d}
+#mv3d select{font:inherit;font-size:16px;color:#dfe6ee;background:#18202b;border:1px solid #2c3a4d;border-radius:8px;padding:7px 9px;max-width:min(360px,70vw)}
+#mv3d .mv-note{flex-basis:100%;font-size:12.5px;color:#93a1b3;pointer-events:none}
+#mv3d .mv-note.ph{color:#ffcf7a}
+#mv3d .mv-bar{position:absolute;left:0;right:0;bottom:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(#0a0d1200,#0a0d12f2 35%)}
+#mv3d button{font:inherit;font-size:13.5px;color:#dfe6ee;background:#18202b;border:1px solid #2c3a4d;border-radius:8px;padding:7px 11px;min-width:44px;min-height:36px;cursor:pointer;margin:0}
+#mv3d button.on{background:#27405f;border-color:#5d8fd0}
+#mv3d .mv-key{position:absolute;right:8px;top:104px;font-size:12px;color:#aab6c6;background:#0e131bcc;border:1px solid #222d3b;border-radius:8px;padding:6px 9px;line-height:1.55;display:none}
+#mv3d .mv-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+#mv3d .mv-msg{position:absolute;left:12px;right:12px;top:45%;text-align:center;color:#93a1b3}`;document.head.appendChild(st)}
+  const keys=Object.keys(SHIPS).filter(k=>!(/[23]$/.test(k)&&SHIPS[k.slice(0,-1)])&&SHIPS[k].shape&&!SHIPS[k].drone),facs=[...new Set(keys.map(k=>SHIPS[k].faction))];
+  const opt=k=>`<option value="${k}">${SHIPS[k].name}${has3D(k)?'':' — no 3D model yet'}</option>`;
+  el.innerHTML=`<div class="mv-stage"></div><div class="mv-msg">Loading the 3D viewer…</div>
+   <div class="mv-top"><button data-mvx>◂ Back</button><b>🧪 3D Model Viewer (playtest)</b><select aria-label="Ship"><optgroup label="With a 3D model">${keys.filter(has3D).map(opt).join('')}</optgroup>${facs.map(f=>{const l=keys.filter(k=>SHIPS[k].faction===f&&!has3D(k));return l.length?`<optgroup label="${f}">${l.map(opt).join('')}</optgroup>`:''}).join('')}</select><div class="mv-note"></div></div>
+   <div class="mv-key"></div>
+   <div class="mv-bar"><button data-mvv="q" class="on">3/4</button><button data-mvv="top">Top</button><button data-mvv="side">Side</button><button data-mvv="front">Front</button><button data-mvv="rear">Rear</button><button data-mvt="col">Colours</button><button data-mvt="spin">Spin</button><button data-mvt="pd" class="on">PD guns</button><button data-mvt="grid">Grid</button></div>`;
+  document.body.appendChild(el);
+  let V=null,model=null;const sel=el.querySelector('select'),note=el.querySelector('.mv-note'),keyBox=el.querySelector('.mv-key'),msg=el.querySelector('.mv-msg');
+  const onSize=()=>V&&V.resize();
+  const close=()=>{removeEventListener('resize',onSize);if(V)V.dispose();V=null;el.remove()};
+  const showKey=()=>{keyBox.style.display=el.querySelector('[data-mvt="col"]').classList.contains('on')&&model&&model.key.length?'block':'none'};
+  function show(k){const d=SHIPS[k],b=SY_modelFor(k);model=b?b(SY3.THREE):SY_placeholder(SY3.THREE,{shape:d.shape,color:d.color});V.show(model);
+    note.textContent=b?model.note:'⚠ No 3D model exists for this ship yet. Showing a grey placeholder box with its 2D sprite.';note.classList.toggle('ph',!b);
+    keyBox.innerHTML=model.key.map(([c,t])=>'<div><i style="background:'+c+'"></i>'+t+'</div>').join('');showKey();
+    el.querySelectorAll('[data-mvv]').forEach(x=>x.classList.toggle('on',x.dataset.mvv==='q'));try{localStorage.setItem('shtMV',k)}catch(e){}}
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-mvx')){close();return}if(!V)return;
+    if(b.dataset.mvv){V.view(b.dataset.mvv);el.querySelectorAll('[data-mvv]').forEach(x=>x.classList.toggle('on',x===b));return}
+    if(b.dataset.mvt){const on=!b.classList.contains('on');b.classList.toggle('on',on);const t=b.dataset.mvt;if(t==='col'){V.paint(on);showKey()}else if(t==='spin')V.setSpin(on);else if(t==='pd')V.setPD(on);else V.setGrid(on)}});
+  sel.addEventListener('change',()=>V&&show(sel.value));
+  load3D().then(()=>{if(!el.isConnected)return;msg.remove();V=SY_viewer(SY3.THREE,SY3.OrbitControls,el.querySelector('.mv-stage'));addEventListener('resize',onSize);
+    let k=null;try{k=localStorage.getItem('shtMV')}catch(e){}if(!keys.includes(k))k=keys.find(has3D)||keys[0];sel.value=k;show(k)})
+   .catch(e=>{msg.textContent='The 3D viewer could not be loaded (it needs an internet connection the first time). '+(e&&e.message||'')});
+}
 
 // =====================================================================
 //  ONLINE PLAY, up to 8 players (PeerJS, browser-to-browser; Nov 21, David)
