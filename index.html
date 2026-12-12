@@ -340,7 +340,7 @@ const SHIPS={
   lcruiser:{faction:'Dogahr',cls:'Light Cruiser',weight:80,name:'Dogahr Light Cruiser',short:'Dogahr CL',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:90,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'hunt',
     shape:[[-28,-20],[0,-20],[2,-16],[4,-12],[6,-8],[6,-6],[28,-6],[28,6],[6,6],[6,8],[4,12],[2,16],[0,20],[-28,20],[-28,8],[-14,8],[-14,-8],[-28,-8]],
     lines:[[6,-6,6,6]],dots:[[20,0],[20,-8],[20,8]],
-    weapons:[['HL','FX'],['HL','FX'],['ML','LS'],['ML','RS'],['HC','S'],['HC','S'],...rep(6,['MS','ALL'])],pd:['FX','FX','ALL']},
+    weapons:[['HL','ALL'],['HL','ALL'],['ML','LS'],['ML','RS'],['HC','S'],['HC','S'],...rep(6,['MS','ALL'])],pd:['FX','FX','ALL']},
   /* Dec 2 (David): Dogahr Artillery Cruiser — the Light Cruiser's hull with a much longer, somewhat wider snout. Same build as the CL (hull, shields, reactor, PD)
      but no coilguns, no FX lasers and no missiles: two side lasers and two Superheavy Energy Torpedoes down the snout.
      Built to break Blokai shields from a distance: the AI flies it like the other artillery ships — it holds at the range where its torpedoes still hit about 65% and fires from there. */
@@ -351,15 +351,15 @@ const SHIPS={
   destroyer:{faction:'Dogahr',cls:'Destroyer',weight:60,name:'Dogahr Destroyer',short:'Destroyer',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:64,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'hunt',
     shape:[[-26,-16.5],[-2,-16.5],[0,-12.5],[2,-8.5],[2,-4.5],[26,-4.5],[26,4.5],[2,4.5],[2,8.5],[0,12.5],[-2,16.5],[-26,16.5],[-26,4.5],[-14,4.5],[-14,-4.5],[-26,-4.5]],
     lines:[[2,-4.5,2,4.5]],dots:[[14,0],[14,-6.5],[14,6.5]],
-    weapons:[['SL','FX'],['SL','FX'],['SL','LS'],['SL','RS'],['MC','S'],...rep(5,['MS','ALL'])],pd:['FX','ALL']},
+    weapons:[['SL','ALL'],['SL','ALL'],['SL','LS'],['SL','RS'],['MC','S'],...rep(5,['MS','ALL'])],pd:['FX','ALL']},
   patrol:{faction:'Dogahr',cls:'Patrol Destroyer',weight:59,name:'Dogahr Patrol Destroyer',short:'Patrol DD',color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:64,shield:28,big:false,reactor:22,genCost:5,genRegen:2,doctrine:'hunt',
     shape:[[-26,-16.5],[-2,-16.5],[0,-12.5],[2,-8.5],[2,-4.5],[26,-4.5],[26,4.5],[2,4.5],[2,8.5],[0,12.5],[-2,16.5],[-26,16.5],[-26,4.5],[-14,4.5],[-14,-4.5],[-26,-4.5]],
     lines:[[2,-4.5,2,4.5]],dots:[[14,0],[14,-6.5],[14,6.5]],
-    weapons:[['SL','FX'],['SL','FX'],['SL','LS'],['SL','RS'],['MC','S'],['MC','S'],...rep(4,['MS','ALL'])],pd:['FX','ALL']},
+    weapons:[['SL','ALL'],['SL','ALL'],['SL','LS'],['SL','RS'],['MC','S'],['MC','S'],...rep(4,['MS','ALL'])],pd:['FX','ALL']},
   dfrigate:{faction:'Dogahr',cls:'Frigate',weight:40,name:'Dogahr Frigate',short:'Dogahr FF',prefRange:6,color:'#39e75f',laser:'#b46bff',torp:'#d9a8ff',hull:52,shield:22,big:false,reactor:19,genCost:5,genRegen:2,doctrine:'brawl',
     shape:[[-22,-15],[2,-15],[4,-11],[4,-5],[22,-5],[22,5],[4,5],[4,11],[2,15],[-22,15],[-22,1.5],[-10,1.5],[-10,-1.5],[-22,-1.5]],
     lines:[[4,-5,4,5]],dots:[[9,0],[10,-7],[10,7]],
-    weapons:[['SL','FX'],['SL','FX'],['SL','LS'],['SL','RS'],['MC','S'],['MC','S']],pd:['FX','ALL']},
+    weapons:[['SL','ALL'],['SL','ALL'],['SL','LS'],['SL','RS'],['MC','S'],['MC','S']],pd:['FX','ALL']},
   albatross:{faction:'Martian',cls:'Albatross-class Cruiser',weight:90,name:'Martian Albatross-class Cruiser',short:'Albatross',color:'#ff4433',laser:'#46ff6e',torp:'#5dff7a',hull:110,shield:40,big:true,reactor:30,genCost:7.5,genRegen:3,doctrine:'alpha',
     shape:[[-32,-29],[-26,-29],[-20,-13],[33,-13],[33,13],[-20,13],[-26,29],[-32,29]],
     lines:[[-32,-6,33,-6],[-32,6,33,6]],dots:[[11,-14.5],[11,14.5],[11,0]],
@@ -558,7 +558,7 @@ SHIPS.dcarrier={faction:'Dogahr',cls:'Carrier',ptsCls:'Heavy Cruiser',weight:101
   shape:[[-28,-30],[24,-30],[28,-26],[28,26],[24,30],[-28,30],[-28,8],[-14,8],[-14,-8],[-28,-8]],
   lines:[[-10,-26,24,-26],[-10,-10,24,-10],[-10,10,24,10],[-10,26,24,26],[24,-26,24,-10],[24,10,24,26]],
   dots:[[-22,-25],[-22,25],[-22,-14],[-22,14],[26,-20],[26,20],[26,0],[6,-30],[6,30]],
-  weapons:[['ML','FX'],['ML','FX'],['ML','LS'],['ML','RS'],...rep(4,['MS','ALL'])],pd:['FX','FX','FX','ALL','ALL']};
+  weapons:[['ML','ALL'],['ML','ALL'],['ML','LS'],['ML','RS'],...rep(4,['MS','ALL'])],pd:['FX','FX','FX','ALL','ALL']};
 /* Nov 27 (David): light carriers — the same outlines, narrower; two squadrons instead of four. 150% of a light cruiser's durability (180 hull / 30 shields), light-cruiser reactor. */
 {const N=(L,f)=>L.map(p=>p&&p.map((v,i)=>i%2?+(v*f).toFixed(1):v)),mk=(k,o)=>{const B=SHIPS[k];SHIPS[k+'l']={...B,...o,ptsCls:'Light Cruiser',weight:79,hull:180,shield:30,reactor:28,genCost:7.5,genRegen:3,bays:2,shape:N(B.shape,.68),lines:N(B.lines,.68),dots:N(B.dots,.68)}};
  mk('mcarrier',{cls:'Light Starfighter Carrier',name:'Martian Light Starfighter Carrier',short:'M Lt Carrier',weapons:[['ML','FX'],['MS','ALL'],['MS','ALL']],pd:['FX','FX','ALL','ALL']});
@@ -751,6 +751,8 @@ const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d
 {const CA=(k,l)=>{for(const v of [k,k+'3',k+'l',k+'l3'])if(SHIPS[v]){const d=SHIPS[v],lt=v.includes('l'),t3=d.tl===3;const b=SHIPS[{ecarrier:'earthling',gcarrier:'golthan',hbcarrier:'hunheavy',hfcarrier:'huniferca',chcarrier:'chemcru',bkcarrier:'blokai'}[k]+(t3?'3':'')],bl=SHIPS[(l||'lcruiser')+(t3?'3':'')];
     d.hull=lt?180:225;if(!d.noShield)d.shield=lt?(d.tl===5?45:30):(d.tl===5?57:38);d.reactor=lt?(bl?bl.reactor:d.reactor):d.tl===5?(b?b.reactor:d.reactor):t3?30:40}};
   for(const k of ['ecarrier','gcarrier','hbcarrier','hfcarrier','chcarrier'])CA(k);CA('bkcarrier','blokaicl')}   // Nov 28: Alpha carriers — 150% durability, the faction's CA / light-cruiser reactor
+/* Dec 12 (David): the Dogahr's forward lasers are 360° on every hull but the Heavy Cruiser and the Dreadnought, whose missile pods are in the way. The hulls written out above carry it in their weapon lists; this catches the generated ones (light carrier, tech-level copies made before this point). */
+for(const k in SHIPS){const d=SHIPS[k];if(d.faction==='Dogahr'&&!/^(dogahr|dread)\d*$/.test(k)&&d.weapons)d.weapons=d.weapons.map(([t,a2])=>WT[t]&&WT[t].kind==='beam'&&a2==='FX'?[t,'ALL']:[t,a2])}
 {for(const k of ['mcarrierl','dcarrierl'])for(const v of [k,k+'3'])if(SHIPS[v]){const d=SHIPS[v];d.hull=180;if(!d.noShield)d.shield=30;const c=SHIPS['lcruiser'+(d.tl===3?'3':'')];d.reactor=c?c.reactor:d.tl===3?21:28}}   // Nov 27: light carriers keep 180/30 (150% of a light cruiser's 120/20) and a light cruiser's reactor   // Nov 26 (David): carriers = 150% of a CA (38/225); reactor 40 (TL3 30, TL2 25.5)
 /* Nov 26 (David, showing his Grandma): a deliberately ugly Golthan ship — the Heavy Cruiser tripled and stuck together:
    three egg bodies with three engine sections, the middle one pushed forward, the outer two jammed into its flanks. Open era only, no TL3 version. */
@@ -1077,7 +1079,7 @@ function mountArc(a0,m0,roll){roll=((roll||0)%4+4)%4;if(m0==null)return roll===2
   return top?'ALL':rt?'RS':'LS'}
 /* where each weapon sits: the ship's own list (d.mnt, by weapon index) or the default for its arc. Dogahr ships carry one of their FX lasers under the hull (David). */
 function mntOf(d){if(d._mnt)return d._mnt;const M=d.weapons.map(([t,a],i)=>WT[t].kind==='missile'?null:(d.mnt&&d.mnt[i]!=null?d.mnt[i]:MNT0[a]??null));
-  if(d.faction==='Dogahr'&&!d.mnt){const fx=d.weapons.map(([t,a],i)=>WT[t].kind==='beam'&&a==='FX'?i:-1).filter(i=>i>=0);if(fx.length>=2)M[fx[fx.length-1]]=180}
+  if(d.faction==='Dogahr'&&!d.mnt){const fx=d.weapons.map(([t,a],i)=>WT[t].kind==='beam'&&(a==='FX'||a==='ALL')?i:-1).filter(i=>i>=0);if(fx.length>=2)M[fx[fx.length-1]]=180}   /* Dec 12: the forward pair is 360° on every Dogahr hull but the Heavy Cruiser and Dreadnought; the second of the pair is still the underslung one */
   return d._mnt=M}
 function setRoll(s){for(const w of s.weapons)if(w.arc0)w.arc=mountArc(w.arc0,w.mnt,s.roll);for(const p of s.pd)if(p.arc0)p.arc=mountArc(p.arc0,p.mnt,s.roll)}
 const rollGap=s=>/Dreadnought/.test(s.d.cls)||s.d.ptsCls==='Dreadnought'||s.d.pivotMax===1?3:s.d.big?2:1;
@@ -4044,11 +4046,11 @@ return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Built from your overhead, side an
 };
 
 /* Space Hex Tactics — 3D model of the destroyer (Dogahr Destroyer). Extrapolated (Dec 12): the hull is built by the shared Dogahr builder in dogahr_family.js from the measurements below,
-   which come from this ship's overhead sprite at the Heavy Cruiser's scale. One medium coilgun on the nose face with the fifth missile launcher beside it (David: the Destroyer trades one fore coilgun for a fifth launcher); two launchers on each diagonal face. */
+   which come from this ship's overhead sprite at the Heavy Cruiser's scale. One medium coilgun on the nose face with the fifth missile launcher below it (David: the Destroyer trades one fore coilgun for a fifth launcher); two launchers on each diagonal face. */
 (window.SY_MODELS=window.SY_MODELS||{}).destroyer=function(THREE){return SY_dogahrKit(THREE,{L:9.06,HW:2.87,FW:0.78,HH:0.78,XD0:4.18,XD1:4.88,DW:1.48,NX:2.09,NY:0.78,cg:[.36],noseLn:[-.36],diagLn:2,note:"Extrapolated from the overhead sprite and the Heavy Cruiser. One coilgun and the fifth launcher share the nose",key:[["#b9c2cc","Small lasers ×4"],["#e9eff6","Coilgun ×1"],["#4fd0e0","PD guns ×10"],["#f2d16b","Launchers ×5"]]})};
 
 /* Space Hex Tactics — 3D model of the dfrigate (Dogahr Frigate). Extrapolated (Dec 12): the hull is built by the shared Dogahr builder in dogahr_family.js from the measurements below,
-   which come from this ship's overhead sprite at the Heavy Cruiser's scale. Two medium coilguns side by side on the nose face; no missile launchers. The stern notch is a narrow slot. */
+   which come from this ship's overhead sprite at the Heavy Cruiser's scale. Two medium coilguns stacked vertically on the nose face; no missile launchers. The stern notch is a narrow slot. */
 (window.SY_MODELS=window.SY_MODELS||{}).dfrigate=function(THREE){return SY_dogahrKit(THREE,{L:7.67,HW:2.61,FW:0.87,HH:0.87,XD0:4.18,XD1:4.53,DW:1.92,NX:2.09,NY:0.26,cg:[.4,-.4],diagLn:0,note:"Extrapolated from the overhead sprite and the Heavy Cruiser",key:[["#b9c2cc","Small lasers ×4"],["#e9eff6","Coilguns ×2"],["#4fd0e0","PD guns ×10"]]})};
 
 /* Space Hex Tactics — 3D model of the dogahr. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
@@ -4104,8 +4106,8 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
 // ten launchers: three on each diagonal face, at three heights (side sketch); two in the front of the dorsal block and two in its ventral twin
 for(const s of[1,-1])[[.25,-.9],[.5,0],[.75,.9]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(FW-HW)*t),z));
 for(const sg of[1,-1])for(const y of[.3,-.3])launcher(XF(HH+BH/2),y,sg*(HH+BH/2));
-// the two heavy coilguns, side by side on the nose face (extrapolated). Dec 12: each sits flat on the raked face — housing, muzzle and bore lean with it
-for(const y of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(0),y,0);g.rotation.y=Math.atan(RAKE);ship.add(g);
+// the two heavy spinal coilguns on the nose face, STACKED VERTICALLY, one above the other (David, Dec 12 — not side by side). Each sits flat on the raked face: housing, muzzle and bore lean with it
+for(const z of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
   const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.8),cgM);h.position.x=.06;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.26,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.1;g.add(m);
   const o=new THREE.Mesh(new THREE.CircleGeometry(.17,14),darkM);o.rotation.y=Math.PI/2;o.position.x=.235;g.add(o)}
 // PD as drawn, 16 guns. Nose: two on the deck, two underneath, two on each side. Each block: one on its outer face, one on each side. Aft block: one on the deck near each front corner.
@@ -4131,7 +4133,7 @@ return {ship,pds,HI,base:0x258f41,MATS,L,note:"From your overhead and side sketc
    Each ship keeps its own file (destroyer.js, patrol.js, dfrigate.js), which gives this builder its measurements and weapons. Units are graph-paper squares at the Heavy Cruiser's scale
    (5.74 sprite units to a square). Everything here is extrapolated from the overhead sprites and the Heavy Cruiser — David has not sketched these ships yet.
    S: L length, HW/FW half-widths of the aft block and forward hull, HH half-height, XD0→XD1 the diagonal (ending at half-width DW), NX/NY the stern notch (depth, half-width),
-      cg: y-positions of the coilguns on the nose face, noseLn: y-positions of launchers on the nose face, diagLn: launchers on each diagonal face, note, key */
+      cg: heights of the coilguns on the nose face (they are stacked vertically), noseLn: heights of launchers on the nose face, diagLn: launchers on each diagonal face, note, key */
 window.SY_dogahrKit=function(THREE,S){
 const {L,HW,FW,HH,XD0,XD1,DW,NX,NY}=S;
 const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
@@ -4166,11 +4168,11 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
   const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.63,y,z);ship.add(mc)}
 // launchers on the diagonal faces, at stepped heights
 {const n=S.diagLn||0;for(const s of[1,-1])for(let i=0;i<n;i++){const t=n===1?.5:.28+.44*i/(n-1),z=n===1?0:(-.3+.6*i/(n-1));launcher(XD0+(XD1-XD0)*t,s*(HW+(DW-HW)*t),z)}}
-// the nose face: medium coilguns, and (Destroyer) the launcher that takes one coilgun's place
-for(const y of S.cg||[]){const g=new THREE.Group();g.position.set(NOSE(0),y,0);g.rotation.y=Math.atan(RAKE);ship.add(g);
+// the nose face: the spinal coilguns are stacked vertically (David, Dec 12), and on the Destroyer a launcher takes the lower coilgun's place. S.cg and S.noseLn are heights on the nose face
+for(const z of S.cg||[]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
   const h=new THREE.Mesh(new THREE.BoxGeometry(.18,.5,.5),cgM);h.position.x=.05;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.24,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.09;g.add(m);
   const o=new THREE.Mesh(new THREE.CircleGeometry(.105,14),darkM);o.rotation.y=Math.PI/2;o.position.x=.215;g.add(o)}
-for(const y of S.noseLn||[])launcher(NOSE(0)-.12,y,0);
+for(const z of S.noseLn||[])launcher(NOSE(z)-.12,0,z);
 // PD, 10 guns (4 mounts at 2.5 each; placement is a guess). Nose 6: two on the deck, two underneath, one on each side. Aft block 4: deck and underside near each front corner.
 for(const y of[FW*.55,-FW*.55]){pd([L-.5,y,HH],[0,0,1]);pd([NOSE(-HH)-.5,y,-HH],[0,0,-1])}
 for(const s of[1,-1]){pd([NOSE(0)-.55,s*FW,0],[0,s,0]);pd([XD0-.6,s*(HW-.45),HH],[0,0,1]);pd([XD0-.6,s*(HW-.45),-HH],[0,0,-1])}
@@ -4184,6 +4186,84 @@ for(const s of[1,-1]){pd([NOSE(0)-.55,s*FW,0],[0,s,0]);pd([XD0-.6,s*(HW-.45),HH]
  for(const s of[1,-1])for(const y of[HW-.35,-(HW-.35)])th('axial',[1.3,y,s*HH],[0,0,s],.11)}
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0x258f41,MATS,L,note:S.note,key:S.key};
+};
+
+/* Space Hex Tactics — 3D model of the earthcl (Earthling Light Cruiser). One file per ship: the Shipyard and the game's 3D viewer both build the ship from this file.
+   Units are graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
+(window.SY_MODELS=window.SY_MODELS||{}).earthcl=function(THREE){
+const L=11.83;
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.62,metalness:.35,flatShading:true,...o});
+/* Earthling blue */
+const hullM=M(0x2f6fd0,{roughness:.55,metalness:.25}),hull2=M(0x234f9c,{roughness:.6,metalness:.25}),wingM=M(0x2a63bc,{roughness:.55,metalness:.25}),darkM=M(0x1c1f24,{roughness:.8}),
+      lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),pdM=M(0x4fd0e0,{emissive:0x0c4a55}),lnM=M(0xf2d16b),tpM=M(0xb48cf0,{emissive:0x24143f}),
+      cgM=M(0xe9eff6,{metalness:.6,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),engM=M(0x2a2d33,{metalness:.7,roughness:.4}),glowM=new THREE.MeshBasicMaterial({color:0xffc27a});
+/* Dec 11 (David): every gun is hull blue, with grey muzzles; the Colours button shows each weapon type in its own colour */
+const HI=[[lasM,0x4a5059,0],[pdM,0x4fd0e0,0x0c4a55],[tpM,0xb48cf0,0x24143f]];   /* Dec 11 (David): launchers (yellow) and coilgun housings (white) keep their colours all the time; laser turrets, PD guns and torpedo tubes are hull red until Colours is tapped */
+const ship=new THREE.Group();
+const add=(m,g=ship)=>(g.add(m),m);
+/* EARTHLING LIGHT CRUISER — extrapolated (Dec 12). David has not sketched her; this applies the design logic settled on the other ships to her overhead sprite:
+   - plan from the sprite at 6 units to a square: a long dart, widest (4.7) near the stern and tapering to a small nose, with a swept stub wing each side of the stern reaching 8.7 across;
+   - human hulls are flat underneath with a trapezoidal section, wider at the keel, low in profile with ONE step down (Albatross);
+   - missile launchers are slung under the keel, square at the mouth, tapering back into the hull, angled away from the ship (Albatross, Peregrine);
+   - medium lasers are twin-barrelled domes on the sloped sides; her four cover the left-rear and right-rear arcs, so they sit two a side on the aft half;
+   - spinal weapons face forward at the nose: the coilgun on the nose face, the heavy torpedo slung under the nose as on the Earthling Heavy Cruiser;
+   - a hangar on the blank side between the turrets (Albatross); PD spread nose / amidships / stern, with one on each face of the wing tips;
+   - engines on the stern face; side thrusters at bow and stern, fore thrusters on the nose face, axial thrusters out on the stub wings. */
+const ST=[[1.0,1.67,1.7],[2.83,2.33,1.9],[6.2,1.61,1.9],[6.6,1.52,1.4],[L,.5,.85]];   // stations: [x, half-width at the keel, deck height]
+const DK=.55;                                                                        // the deck is this fraction of the keel's width
+const lerp=(x,i)=>{for(let k=0;k<ST.length-1;k++){const a=ST[k],b=ST[k+1];if(x<=b[0]||k===ST.length-2){const t=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return a[i]+(b[i]-a[i])*t}}};
+const KW=x=>lerp(x,1),HT=x=>lerp(x,2),SP=(x,u,s)=>new THREE.Vector3(x,s*KW(x)*(1-(1-DK)*u),u*HT(x));   // SP = a point on the side: u = 0 at the keel, 1 at the deck
+{const P=[],quad=(a,b,c,d)=>P.push(...a,...b,...c,...a,...c,...d);
+ for(let i=0;i<ST.length-1;i++){const [x0,k0,h0]=ST[i],[x1,k1,h1]=ST[i+1],d0=k0*DK,d1=k1*DK;
+   quad([x0,k0,0],[x0,-k0,0],[x1,-k1,0],[x1,k1,0]);quad([x0,-d0,h0],[x0,d0,h0],[x1,d1,h1],[x1,-d1,h1]);quad([x0,k0,0],[x1,k1,0],[x1,d1,h1],[x0,d0,h0]);quad([x0,-k0,0],[x0,-d0,h0],[x1,-d1,h1],[x1,-k1,0])}
+ const [xa,ka,ha]=ST[0],[xn,kn,hn]=ST[ST.length-1];quad([xa,-ka,0],[xa,ka,0],[xa,ka*DK,ha],[xa,-ka*DK,ha]);quad([xn,kn,0],[xn,-kn,0],[xn,-kn*DK,hn],[xn,kn*DK,hn]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();const m=new THREE.Mesh(g,hullM);m.material.side=THREE.DoubleSide;add(m)}
+/* the swept stub wings: a plate at mid height each side of the stern, reaching back past it (the tabs of the sprite) */
+const WZ=.8,WTH=.26;
+for(const s of[1,-1]){const sh=new THREE.Shape();[[2.83,1.75],[1.17,4.33],[0,4.33],[1.0,1.25]].forEach(([x,y],i)=>i?sh.lineTo(x,s*y):sh.moveTo(x,s*y));sh.closePath();
+  const e=new THREE.ExtrudeGeometry(sh,{depth:WTH,bevelEnabled:false});e.translate(0,0,WZ-WTH/2);const m=new THREE.Mesh(e,wingM);m.material.side=THREE.DoubleSide;add(m)}
+/* a frame standing on a surface: local x = forward, local z = the outward normal n */
+function frameN(p,n){const g=new THREE.Group();g.position.set(...p);const Z=new THREE.Vector3(...n).normalize(),X=new THREE.Vector3(1,0,0);X.sub(Z.clone().multiplyScalar(X.dot(Z))).normalize();
+  const Y=new THREE.Vector3().crossVectors(Z,X);g.setRotationFromMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));ship.add(g);return g}
+const onSide=(x,u,s)=>{const e=.01,dx=SP(x+e,u,s).sub(SP(x-e,u,s)),du=SP(x,u+e,s).sub(SP(x,u-e,s)),n=s>0?du.cross(dx):dx.cross(du);return frameN(SP(x,u,s).toArray(),n.toArray())};
+const onDeck=(x,y)=>frameN([x,y,HT(x)],[-(HT(x+.01)-HT(x-.01))/.02,0,1]),onKeel=(x,y)=>frameN([x,y,0],[0,0,-1]);
+const pds=[];
+function pdGun(){const g=new THREE.Group();const d=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8,0,Math.PI*2,0,Math.PI/2),pdM);d.rotation.x=Math.PI/2;g.add(d);
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,6),muzM);b.rotation.z=-Math.PI/2;b.position.set(.2,0,.09);g.add(b);return g}
+const pd=f=>{const q=pdGun();f.add(q);pds.push(f);return f};
+/* a laser turret: a dome with one barrel per size step (small 1, medium 2, heavy 3) */
+function turret(f,sc,ys){const d=new THREE.Mesh(new THREE.SphereGeometry(.56*sc,18,12,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;f.add(d);
+  for(const y of ys){const b=new THREE.Mesh(new THREE.CylinderGeometry(.07*sc,.07*sc,1.15*sc,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(.85*sc,y*sc,.22*sc);f.add(b)}}
+// four medium lasers (two barrels), two on each sloped side of the aft half: they cover the left-rear and right-rear arcs
+for(const s of[1,-1])for(const x of[2.3,4.9])turret(onSide(x,.55,s),.8,[-.2,.2]);
+/* a hangar on the blank side between the two turrets */
+[1,-1].forEach(s=>{const g=onSide(3.6,.52,s);const fr=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.05,.05),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(1.04,.9,.05),darkM);dr.position.z=.025;g.add(dr);const sm=new THREE.Mesh(new THREE.BoxGeometry(1.04,.03,.05),muzM);sm.position.z=.035;g.add(sm);
+  for(const y of[-.33,.33]){const st=new THREE.Mesh(new THREE.BoxGeometry(.62,.025,.05),lnM);st.position.set(0,y,.03);g.add(st)}});
+/* six missile launchers under the keel, three rows of two: square at the mouth, tapering back up into the keel, each mouth angled 14 degrees down and away from the hull */
+{const TH=14*Math.PI/180,B=[.75,.62],T=[B[0]+.5*Math.sin(TH),B[1]-.5*Math.cos(TH)],C=[(B[0]+T[0])/2,(B[1]+T[1])/2];
+ for(const [x,y0] of[[3.0,.85],[5.5,.68],[8.0,.45]])for(const y of[-y0,y0]){const g0=onKeel(x,y),g=new THREE.Group();g.scale.setScalar(1.05);g0.add(g);
+  const sh=new THREE.Shape();sh.moveTo(-1.5,0);sh.lineTo(.6,0);sh.lineTo(T[0],T[1]);sh.lineTo(B[0],B[1]);sh.closePath();
+  const e=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});e.translate(0,0,-.25);const b=new THREE.Mesh(e,lnM);b.rotation.x=Math.PI/2;g.add(b);
+  const q=new THREE.Group();q.position.set(C[0],0,C[1]);q.rotation.y=-TH;g.add(q);
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.x=.005;q.add(t);
+  const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;q.add(mb);
+  const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.x=.33;q.add(mc)}}
+// spinal weapons: the medium coilgun on the nose face; the heavy energy torpedo tube slung under the nose
+{const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.4,.36),cgM);h.position.set(L+.08,0,.52);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.24,10),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.12,0,.52);ship.add(m);
+ const tb=new THREE.CylinderGeometry(.36,.36,1.9,6,1,false,Math.PI/6);tb.rotateZ(-Math.PI/2);const t=new THREE.Mesh(tb,tpM);t.position.set(L-.9,0,-.3);ship.add(t);
+ const mo=new THREE.CylinderGeometry(.25,.25,.1,6,1,false,Math.PI/6);mo.rotateZ(-Math.PI/2);const k=new THREE.Mesh(mo,muzM);k.position.set(L+.06,0,-.3);ship.add(k)}
+// PD, 15 guns (6 mounts at 2.5 each; placement is a guess). Nose 5: one on the deck, one each side, two under. Amidships 4: two on the deck, one low on each side. Stern 6: one on each face of each wing tip, two on the aft deck.
+pd(onDeck(10.5,0));for(const s of[1,-1]){pd(onSide(10.3,.5,s));pd(onKeel(9.5,s*.4));pd(onDeck(5.6,s*.45));pd(onSide(7.4,.2,s));pd(onDeck(1.7,s*.5));
+  pd(frameN([.5,s*4.05,WZ+WTH/2],[0,0,1]));pd(frameN([.5,s*4.05,WZ-WTH/2],[0,0,-1]))}
+// engines (a guess): one main bell and two smaller ones on the stern face
+{const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(1.0-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(1.0-.06,y,z);ship.add(c)};
+ bell(0,.95,.7,.8);bell(1.0,.5,.4,.5);bell(-1.0,.5,.4,.5)}
+/* manoeuvring thrusters: side thrusters low on each flank at bow and stern, fore thrusters on the nose face, axial thrusters on both faces of the stub wings */
+{const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z),sideTh=(x,u,s,z)=>{const f=onSide(x,u,s),n=new THREE.Vector3(0,0,1).applyQuaternion(f.quaternion);ship.remove(f);th('side',SP(x,u,s).addScaledVector(n,.035).toArray(),n.toArray(),z)}   /* .035 out: the hull's panels are flat between stations, so the true surface sits a hair outside the smooth curve */;
+ for(const s of[1,-1]){sideTh(9.2,.45,s,.12);sideTh(3.3,.1,s,.14);th('fore',[L,s*.3,.22],[1,0,0],.08);th('axial',[.6,s*3.4,WZ+WTH/2],[0,0,1],.11);th('axial',[.6,s*3.4,WZ-WTH/2],[0,0,-1],.11)}}
+const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
+return {ship,pds,HI,base:0x2a63bc,MATS,L,note:"Extrapolated from the overhead sprite, applying the design logic of the ships already settled",key:[["#b9c2cc","Laser turrets ×4 (medium)"],["#e9eff6","Coilgun ×1"],["#b48cf0","Torpedo tube ×1"],["#4fd0e0","PD guns ×15"],["#f2d16b","Launchers ×6"]]};
 };
 
 /* Space Hex Tactics — 3D model of the lcruiser (Dogahr Light Cruiser). One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
@@ -4229,8 +4309,8 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
   const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.63,y,z);ship.add(mc)}
 // six launchers: three on each diagonal face, at three heights
 for(const s of[1,-1])[[.2,-.6],[.5,0],[.8,.6]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(DW-HW)*t),z));
-// the two heavy coilguns, side by side on the raked nose face
-for(const y of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(0),y,0);g.rotation.y=Math.atan(RAKE);ship.add(g);
+// the two heavy spinal coilguns on the raked nose face, stacked vertically (David, Dec 12)
+for(const z of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
   const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.7),cgM);h.position.x=.06;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.26,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.1;g.add(m);
   const o=new THREE.Mesh(new THREE.CircleGeometry(.15,14),darkM);o.rotation.y=Math.PI/2;o.position.x=.235;g.add(o)}
 // PD, 15 guns (6 mounts at 2.5 each; placement is a guess). Nose 8: two on the deck, two underneath, two on each side. Aft block 7: deck and underside near each front corner, the deck at each stern corner, one on the centreline ahead of the notch.
@@ -4251,7 +4331,7 @@ return {ship,pds,HI,base:0x258f41,MATS,L,note:"Extrapolated from the overhead sp
 };
 
 /* Space Hex Tactics — 3D model of the patrol (Dogahr Patrol Destroyer). Extrapolated (Dec 12): the hull is built by the shared Dogahr builder in dogahr_family.js from the measurements below,
-   which come from this ship's overhead sprite at the Heavy Cruiser's scale. Two medium coilguns side by side on the nose face; two launchers on each diagonal face. */
+   which come from this ship's overhead sprite at the Heavy Cruiser's scale. Two medium coilguns stacked vertically on the nose face; two launchers on each diagonal face. */
 (window.SY_MODELS=window.SY_MODELS||{}).patrol=function(THREE){return SY_dogahrKit(THREE,{L:9.06,HW:2.87,FW:0.78,HH:0.78,XD0:4.18,XD1:4.88,DW:1.48,NX:2.09,NY:0.78,cg:[.36,-.36],diagLn:2,note:"Extrapolated from the overhead sprite and the Heavy Cruiser",key:[["#b9c2cc","Small lasers ×4"],["#e9eff6","Coilguns ×2"],["#4fd0e0","PD guns ×10"],["#f2d16b","Launchers ×4"]]})};
 
 /* Space Hex Tactics — 3D model of the peregrine. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
@@ -4477,13 +4557,19 @@ function b3Ent(s){const b=B3,T=b.T,d=s.d,build=SY_modelFor(s.key||''),model=buil
   const box=new T.Box3().setFromObject(model.ship),c=box.getCenter(new T.Vector3());let x0=1e9,x1=-1e9;for(const p of d.shape||[])if(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0])}if(x0>x1){x0=-30;x1=30}
   const spr=.75*(d.spr||1),k=(x1-x0)*spr/Math.max(1,model.L),g=new T.Group(),tilt=new T.Group();g.add(tilt);tilt.add(model.ship);model.ship.scale.setScalar(k);model.ship.position.set(x0*spr,-c.y*k,-c.z*k);b.scene.add(g);
   /* give each weapon the mount of its kind that best suits its arc; no mount of that kind (or a placeholder) means the ship's centre */
-  const pick=(kind,arc,used)=>{const L=M[kind];if(!L.length)return null;const v=B3DIR[arc]||[0,0,0];let bi=0,bs=-1e9;L.forEach((m,i)=>{const dx=m.p.x-c.x,dy=m.p.y-c.y,dz=m.p.z-c.z,n=Math.hypot(dx,dy,dz)||1,sc=(dx*v[0]+dy*v[1]+dz*v[2])/n-(used.has(i)?10:0);if(sc>bs){bs=sc;bi=i}});used.add(bi);return L[bi]};
+  const pick=(kind,arc,used)=>{const L=M[kind];if(!L.length)return null;const v=B3DIR[arc]||[0,0,0];let bi=0,bs=-1e9;L.forEach((m,i)=>{const dx=m.p.x-c.x,dy=m.p.y-c.y,dz=m.p.z-c.z,n=Math.hypot(dx,dy,dz)||1,sc=(kind==='las'&&arc==='ALL'?-Math.abs(dy)/n+dx/n*.1+dz/n*.05:(dx*v[0]+dy*v[1]+dz*v[2])/n)-(used.has(i)?10:0);   // a 360° laser belongs on a centreline turret (deck first, then the underslung one), not on a flank
+   if(sc>bs){bs=sc;bi=i}});used.add(bi);return L[bi]};
   const used={},mt={},all=new Set();(s.weapons||[]).forEach((w,i)=>{const kd=B3KIND(w.T&&w.T.kind),m=pick(kd,w.arc0||w.arc,used[kd]||(used[kd]=new Set()));mt['w'+i]=m;if(m){m.keys.push('w'+i);all.add(m)}});
   (s.pd||[]).forEach((p,i)=>{const m=M.pd.length?M.pd[i%M.pd.length]:null;mt['pd'+i]=m;if(m){m.keys.push('pd'+i);all.add(m)}});
   /* thrusters: from each nozzle's place and direction, which way it turns the ship (yaw), rolls it, or pushes it sideways */
   const thr=(model.ship.userData.thr||[]).map(t=>({...t,yaw:-(t.p.x-c.x)*t.d.y,roll:-((t.p.y-c.y)*t.d.z-(t.p.z-c.z)*t.d.y),fy:-t.d.y}));
   const base={};for(const n of['hullM','hull2','wingM','phM'])if(model.MATS[n])base[n]=model.MATS[n].color.getHex();
-  const e={g,tilt,model,mt,M,mounts:[...all],eng,thr,base,k,U:spr/k,x0,cy:c.y,ln:0,roll:0,lvl:-1,mlvl:0,marks:null};b.ents.set(s,e);return e}
+  /* the shield: a faint bubble round the ship, brightest at its rim, that flares when the ship is hit (Dec 12, David) */
+  const sz=box.getSize(new T.Vector3()),bub=new T.Mesh(b.bubG||(b.bubG=new T.SphereGeometry(1,28,18)),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{uCol:{value:new T.Color(0x58b8ff)},uOp:{value:0},uFl:{value:0}},
+    vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalize(normalMatrix*normal);vV=isOrthographic?vec3(0.0,0.0,1.0):normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 uCol;uniform float uOp;uniform float uFl;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2);gl_FragColor=vec4(uCol*(f*uOp+uFl*(0.2+0.8*f)),1.0);}'}));
+  bub.scale.set(sz.x*k*.62,Math.max(sz.y,sz.z)*k*.66,Math.max(sz.y,sz.z)*k*.66);bub.position.set(x0*spr+c.x*k,0,0);bub.renderOrder=5;g.add(bub);
+  const e={bub,g,tilt,model,mt,M,mounts:[...all],eng,thr,base,k,U:spr/k,x0,cy:c.y,ln:0,roll:0,lvl:-1,mlvl:0,marks:null};b.ents.set(s,e);return e}
 function b3Mount(s,key,out){const e=B3.ents.get(s),m=e&&(e.mt[key]||(key&&key.startsWith('pcr')?e.M.cg[0]:null));if(!e||!m){const q=posOf(s);return out.set(q.x,-q.y,B3Z)}
   if(m.node)return m.node.localToWorld(out.set(.5,0,.15));return e.model.ship.localToWorld(out.copy(m.p))}
 /* Hull damage (Dec 12, David): bright orange gashes in the hull itself — no shapes added on top of the ship.
@@ -4520,9 +4606,10 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
     e.roll+=(((s.roll||0)*Math.PI/2)-e.roll)*.15;e.tilt.rotation.x=e.roll+(typeof evading==='function'&&evading(s)&&jinkP(s)<1?Math.sin(jinkP(s)*Math.PI*2)*.5:0);
     /* damage: the hull darkens in three steps as it is lost, a dead hulk goes grey, and a hit flashes it */
-    const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.07*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.55,fl*.6,fl*.7)}}
+    const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.07*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.22,fl*.16,fl*.1)   /* Dec 12: a hit flash is a brief warm glow — it had been washing the whole hull white */}}
     if(e.model.MATS.glowM)e.model.MATS.glowM.color.setHex(s.dead?0x221a14:(s.burnFx||0)>.05?0xffe2b0:0xd9914e);
     const mlv=s.dead?3:lvl;if(mlv!==e.mlvl)b3Marks(s,e,mlv);
+    {const gl=s.dead?0:genLvl(s),sh=s.shield+reinfAmt(s),on=gl>0&&sh>0;e.bub.visible=on;if(on){e.bub.material.uniforms.uOp.value=.1+.3*Math.min(1,sh/Math.max(1,s.d.shield))*gl+(reinfAmt(s)>0?.12:0);e.bub.material.uniforms.uFl.value=Math.min(1,(s.flash||0)*2.2)}}
     e.g.updateMatrixWorld(true);
     /* weapon systems: a destroyed weapon or PD gun is a charred, smouldering wreck knocked askew (enemy ships only once their weapons are scanned). A firing turret swivels to its target, then eases back. */
     const seeW=fr(s)||scanWeapons(s),ms=e.model.ship,ws=e.k*mul;
@@ -4587,7 +4674,7 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
       else if(ty==='bolt'){const p=at(k);ball(p[0],p[1],p[2],(f.r||3)*1.6,f.col,.5);ball(p[0],p[1],p[2],(f.r||3)*.8,'#fffbe8',1)}
       else if(ty==='smis'){const fl=Math.min(1,k/.8),e=fl*fl*(3-2*fl),p=at(e),t=at(Math.max(0,e-.2));if(fl<1){rod(t[0],t[1],t[2],p[0],p[1],p[2],.5,f.color,.7);ball(p[0],p[1],p[2],1.2,'#ffffff',1)}else ball(x2,y2,z2,2+6*(k-.8)/.2,f.color,Math.max(0,1-(k-.8)/.2))}
       continue}
-    if(ty==='ring'){ring(f.x,-f.y,Z,Math.max(3,f.r*(1-a)),f.color,a);ball(f.x,-f.y,Z,Math.max(2,f.r*.45*(1-a)),f.color,a*.5)}
+    if(ty==='ring'){ring(f.x,-f.y,Z,Math.max(3,f.r*(1-a)),f.color,a);ball(f.x,-f.y,Z,Math.max(1.5,f.r*.16*(1-a)),f.color,a*.4)}
     else if(ty==='p')ball(f.x,-f.y,Z+((f.x*7+f.y*13)%9-4),.45,f.color,Math.min(1,f.t*2));
     else if(ty==='deb'){/* debris: small tumbling plates, as in 2D; embers glow */if(f.ember)ball(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6),.5,'#ff8a2a',Math.min(1,f.t*1.2));else{const m=b.bits.get();m.position.set(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6));m.rotation.set(f.rot||0,(f.rot||0)*.7,f.rot||0);m.scale.setScalar(Math.max((f.sz||1.5)*.42,px*.5));m.material.color.set(f.color);m.material.opacity=Math.min(1,f.t*1.2)}}
     else if(ty==='ghost')b3MslSet(b.msl.get(),f.x,-f.y,Z,f.h||0,f.col,f.ic,'',1)}
