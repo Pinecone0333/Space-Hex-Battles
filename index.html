@@ -1132,9 +1132,9 @@ function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;if(act
 function applyQueue(s){let nbx=0;
   for(const a of s.queue){if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
     if(a.type==='burn'&&nbx===3)critBurn(s);
-    if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1}
-    else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF}
-    else if(a.type==='roll'){s.roll=((s.roll||0)+a.dir+4)%4;s.lastRollT=T;setRoll(s);log(`${s.name} rolls ${a.dir>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}
+    if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;s.thr3={k:a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'',t:1}}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
+    else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;s.thr3={k:a.dir>0?'pivR':'pivL',t:1}}
+    else if(a.type==='roll'){s.roll=((s.roll||0)+a.dir+4)%4;s.lastRollT=T;s.thr3={k:a.dir>0?'rollR':'rollL',t:1};setRoll(s);log(`${s.name} rolls ${a.dir>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}
     else if(a.type==='evade'){s.evadeT=T}
     else if(a.type==='gen'){const on=genLvl(s)>0;s.gen={lvl:a.lvl,from:on&&a.lvl>0?s.gen.from:T+1};s.genLvl=a.lvl;if(a.lvl<1){s.shield=Math.min(s.shield,s.d.shield*a.lvl);s.reinf=[]}}   // renewing while running extends seamlessly
     else if(a.type==='reinf'){s.reinf.push({amt:a.n,exp:T+IMP});if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
@@ -3742,7 +3742,7 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
     if(phase==='resolving'&&MP.role!=='guest'){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
     for(const f of fx){if(!f._cc&&SCEN&&SCENARIOS[SCEN.id].cull){f._cc=1;const ax=f.x1??f.x,ay=f.y1??f.y;if(ax!=null&&!inCam(ax,ay)&&(f.x2==null||!inCam(f.x2,f.y2))&&f.type!=='hvis'&&f.type!=='wvis'&&f.type!=='hulk'){f.d=0;f.t=0;f.snd=null;continue}}if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
-    for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2)}
+    for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2);if(s.thr3&&s.thr3.t>0)s.thr3.t=Math.max(0,s.thr3.t-dt*1.2)}
     if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);if(!b3Render())render();requestAnimationFrame(loop)}   /* Dec 11: b3Render (battle3d.js) draws the frame itself when the 3D view is on */
   requestAnimationFrame(loop)}
 
@@ -3776,6 +3776,14 @@ function playVox(id){try{if(typeof initAudio==='function')initAudio();if(!AC||!s
 window.SY_MODELS=window.SY_MODELS||{};
 window.SY_modelFor=function(k){const M=window.SY_MODELS;return M[k]||M[String(k).replace(/[0-9.]+$/,'')]||null};
 window.SY_PART={hullM:'hull',hull2:'hull',wingM:'wing or fin',darkM:'hangar door',lasM:'laser turret',barM:'barrel',pdM:'PD gun',lnM:'missile launcher',tpM:'torpedo tube',cgM:'coilgun',muzM:'barrel or muzzle',mslM:'missile',engM:'engine',glowM:'engine',phM:'placeholder box'};
+/* A manoeuvring thruster on a model: a small nozzle at p whose exhaust leaves along d (model squares). kind = 'side' | 'fore' | 'axial'.
+   The model keeps the list in ship.userData.thr; the 3D battle view works out from each nozzle's place and direction which ones fire for a pivot, a reverse burn or a roll. */
+window.SY_PART.thrM='manoeuvring thruster';
+window.SY_thruster=function(THREE,ship,kind,p,d,size){const u=ship.userData,M=u.thrM||(u.thrM=Object.assign(new THREE.MeshStandardMaterial({color:0x2b3038,roughness:.5,metalness:.7,side:THREE.DoubleSide}),{name:'thrM'})),K=u.thrK||(u.thrK=Object.assign(new THREE.MeshBasicMaterial({color:0x07090c}),{name:'thrM'}));
+  const D=new THREE.Vector3(...d).normalize(),P=new THREE.Vector3(...p),m=new THREE.Mesh(new THREE.CylinderGeometry(size*.6,size*.85,size*.8,10,1,true),M);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),D);m.position.copy(P).addScaledVector(D,size*.3);ship.add(m);
+  const c=new THREE.Mesh(new THREE.CircleGeometry(size*.6,10),K);c.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),D);c.position.copy(P).addScaledVector(D,size*.12);ship.add(c);
+  (u.thr=u.thr||[]).push({kind,p:P,d:D,size})};
 /* info: {shape:[[x,y],…] the 2D sprite outline (a null entry separates extra contours), color:'#rrggbb'}. The sprites are drawn at 6 units to a square. */
 window.SY_placeholder=function(THREE,info){
   const cs=[[]];for(const p of info.shape||[]){if(!p)cs.push([]);else cs[cs.length-1].push(p)}
@@ -3919,6 +3927,12 @@ for(const s of[1,-1]){const g=new THREE.CylinderGeometry(.34,.34,.14,6,1,false,M
 {const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
  bell(0,1.45,.7,.8);bell(1.15,.6,.4,.5);bell(-1.15,.6,.4,.5)}
 
+/* Manoeuvring thrusters (Dec 12, David: extrapolate logical places). Side thrusters at bow and stern on each flank (a pivot fires one bow and the opposite stern), fore thrusters on the nose face for reverse burns, axial thrusters out on the wings or hull edges for rolling. */
+{const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
+ const sp=(x,z,s)=>[x,s*halfW(z),z],sn=s=>[0,s*H1,HB-HT];
+ for(const s of[1,-1]){th('side',sp(8.3,.95,s),sn(s),.15);th('side',sp(1.0,.45,s),sn(s),.15)}                                // each flank: ahead of the side turret, and at the stern below the wing
+ for(const y of[.85,-.85])th('fore',[L,y,1.45],[1,0,0],.13);                                                                 // nose face, either side of the coilgun
+ for(const s of[1,-1]){for(const y of[4.0,-4.0])th('axial',[.5,y,1.1+s*.15],[0,0,s],.11);th('axial',[.5,s*.15,4.2],[0,s,0],.11);th('axial',[.5,s*.15,-1.2],[0,s,0],.11)}}   // both faces of the wings and of the dorsal and ventral fins
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sprite and your side sketch",key:[["#b9c2cc", "Laser turrets \u00d73 (triple)"], ["#e9eff6", "Coilgun \u00d71"], ["#4fd0e0", "PD guns \u00d720"], ["#f2d16b", "Launchers \u00d74"], ["#b48cf0", "Torpedo tubes \u00d72"]]};
 };
@@ -4020,6 +4034,11 @@ for(const s of[1,-1]){const g=new THREE.CylinderGeometry(.3,.3,.14,6,1,false,Mat
   const h=new THREE.CylinderGeometry(.2,.2,.16,6,1,false,Math.PI/6);h.rotateZ(-Math.PI/2);h.scale(1,1.55,1);const k=new THREE.Mesh(h,muzM);k.position.set(L+.1,s*.6,0);ship.add(k)}
 
 
+/* Manoeuvring thrusters (Dec 12, David: extrapolate logical places). Side thrusters at bow and stern on each flank (a pivot fires one bow and the opposite stern), fore thrusters on the nose face for reverse burns, axial thrusters out on the wings or hull edges for rolling. */
+{const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
+ for(const s of[1,-1]){th('side',[9.3,s*1.5,0],[0,s,0],.14);th('side',[2.7,s*2.5,0],[0,s,0],.16)}                       // port and starboard corners: forward hull and aft hull
+ for(const y of[.75,-.75])for(const z of[.85,-.85])th('fore',[L,y,z],[1,0,0],.13);                                           // four on the nose face, clear of the tubes and coilguns
+ for(const s of[1,-1]){th('axial',[.55,s*.16,4.3],[0,s,0],.12);th('axial',[.55,s*.16,-4.3],[0,s,0],.12);th('axial',[.55,4.3,s*.16],[0,0,s],.12);th('axial',[.55,-4.3,s*.16],[0,0,s],.12)}}   // both faces of all four wings, well out from the hull
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Built from your overhead, side and front sketches",key:[["#b9c2cc", "Laser turrets \u00d78"], ["#e9eff6", "Coilguns \u00d72"], ["#4fd0e0", "PD guns \u00d720"], ["#f2d16b", "Launchers \u00d74"], ["#b48cf0", "Torpedo tubes \u00d72"]]};
 };
@@ -4077,9 +4096,10 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
 // ten launchers: three on each diagonal face, at three heights (side sketch); two in the front of the dorsal block and two in its ventral twin
 for(const s of[1,-1])[[.25,-.9],[.5,0],[.75,.9]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(FW-HW)*t),z));
 for(const sg of[1,-1])for(const y of[.3,-.3])launcher(XF(HH+BH/2),y,sg*(HH+BH/2));
-// the two heavy coilguns, side by side on the nose face (extrapolated)
-for(const y of[.65,-.65]){const h=new THREE.Mesh(new THREE.BoxGeometry(.24,.8,.8),cgM);h.position.set(NOSE(0)+.1,y,0);h.rotation.y=-Math.atan(RAKE);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.3,14),muzM);m.rotation.z=-Math.PI/2;m.position.set(NOSE(0)+.14,y,0);ship.add(m);
-  const o=new THREE.Mesh(new THREE.CircleGeometry(.17,14),darkM);o.rotation.y=Math.PI/2;o.position.set(NOSE(0)+.295,y,0);ship.add(o)}
+// the two heavy coilguns, side by side on the nose face (extrapolated). Dec 12: each sits flat on the raked face — housing, muzzle and bore lean with it
+for(const y of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(0),y,0);g.rotation.y=Math.atan(RAKE);ship.add(g);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.8),cgM);h.position.x=.06;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.26,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.1;g.add(m);
+  const o=new THREE.Mesh(new THREE.CircleGeometry(.17,14),darkM);o.rotation.y=Math.PI/2;o.position.x=.235;g.add(o)}
 // PD as drawn, 16 guns. Nose: two on the deck, two underneath, two on each side. Each block: one on its outer face, one on each side. Aft block: one on the deck near each front corner.
 for(const y of[.9,-.9]){pd([L-.7,y,HH],[0,0,1]);pd([NOSE(-HH)-.7,y,-HH],[0,0,-1])}
 for(const s of[1,-1])for(const z of[.8,-.8])pd([NOSE(z)-.7,s*FW,z],[0,s,0]);
@@ -4089,6 +4109,11 @@ for(const s of[1,-1])pd([4.5,s*4.25,HH],[0,0,1]);
 {const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
  bell(3.55,0,.95,.9);bell(-3.55,0,.95,.9);bell(0,0,.75,.8)}
 
+/* Manoeuvring thrusters (Dec 12, David: extrapolate logical places). Side thrusters at bow and stern on each flank (a pivot fires one bow and the opposite stern), fore thrusters on the nose face for reverse burns, axial thrusters out on the wings or hull edges for rolling. */
+{const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
+ for(const s of[1,-1]){th('side',[10.4,s*FW,0],[0,s,0],.2);th('side',[.9,s*HW,0],[0,s,0],.22)}                           // forward hull sides, and the flanks of the aft block at the stern
+ for(const y of[1.05,-1.05])for(const z of[1.05,-1.05])th('fore',[NOSE(z),y,z],[1,0,-RAKE],.17);                             // four on the raked nose face, outside the coilguns
+ for(const s of[1,-1])for(const y of[4.3,-4.3])th('axial',[1.0,y,s*HH],[0,0,s],.18)}                                          // top and bottom of the aft block, out at its edges
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0x258f41,MATS,L,note:"From your overhead and side sketches; the front is extrapolated",key:[["#b9c2cc", "Laser turrets \u00d74 (triple)"], ["#e9eff6", "Coilguns \u00d72"], ["#4fd0e0", "PD guns \u00d716"], ["#f2d16b", "Launchers \u00d710"]]};
 };
@@ -4170,6 +4195,12 @@ turret3(onDeck(5.0,0),.72,[-.17,.17]);turret3(onSide(4.1,.65,1),.5,[0]);turret3(
 {const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
  bell(0,.95,.5,.6);bell(.8,.42,.28,.4);bell(-.8,.42,.28,.4)}
 
+/* Manoeuvring thrusters (Dec 12, David: extrapolate logical places). Side thrusters at bow and stern on each flank (a pivot fires one bow and the opposite stern), fore thrusters on the nose face for reverse burns, axial thrusters out on the wings or hull edges for rolling. */
+{const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
+ const sp=(x,z,s)=>[x,s*halfW(z),z],sn=s=>[0,s*H1,HB-HT];
+ for(const s of[1,-1]){th('side',sp(4.95,.65,s),sn(s),.1);th('side',sp(.8,.3,s),sn(s),.1)}
+ for(const y of[.6,-.6])th('fore',[L,y,1.0],[1,0,0],.09);
+ for(const s of[1,-1]){for(const y of[3.2,-3.2])th('axial',[.45,y,.75+s*.12],[0,0,s],.08);th('axial',[.4,s*.12,2.9],[0,s,0],.08);th('axial',[.4,s*.12,-1.0],[0,s,0],.08)}}
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sprite and the Albatross",key:[["#b9c2cc", "Laser turrets \u00d73"], ["#e9eff6", "Coilgun \u00d71"], ["#4fd0e0", "PD guns \u00d716"], ["#f2d16b", "Launchers \u00d72"], ["#b48cf0", "Torpedo tube \u00d71"]]};
 };
@@ -4251,7 +4282,7 @@ function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textConten
   const b=document.createElement('button');b.id='b3btn';b.className='btn';b.style.cssText='font-size:13px;padding:5px 9px;border-color:#ffd24d;color:#ffe9a6';
   b.title='PLAYTEST: draws the battle in 3D. Overhead keeps the normal map with 3D ships on it; Chase follows your ship in third person; Free lets you orbit. Rules and controls are unchanged. Ships without a 3D model show as a grey box with their 2D sprite. Can be changed during a battle.';
   b.addEventListener('click',e=>{e.stopPropagation();const o=['off','top','chase','free'];setB3(o[(o.indexOf(B3MODE)+1)%4],true);try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(x){}});box.insertBefore(b,box.firstChild);
-  const st=document.createElement('style');st.textContent='#b3bar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:3px;align-items:center;background:#0b121bd9;border:1px solid #3a3320;border-radius:8px;padding:3px 5px;font-size:12px}#b3bar span{color:#ffd24d;margin-right:2px}#b3bar .btn{font-size:12px;padding:4px 7px;margin:0}body.mob #b3bar{top:94px}body.cine #b3bar{display:none!important}#b3d{position:fixed;inset:0;display:none}#b3d canvas{display:block;width:100%;height:100%;touch-action:none}';document.head.appendChild(st);
+  const st=document.createElement('style');st.textContent='#b3bar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:3px;align-items:center;background:#0b121bd9;border:1px solid #3a3320;border-radius:8px;padding:3px 5px;font-size:12px}#b3bar span{color:#ffd24d;margin-right:2px}#b3bar .btn{font-size:12px;padding:4px 7px;margin:0}body.cine #b3bar{display:none!important}#b3d{position:fixed;inset:0;display:none}#b3d canvas{display:block;width:100%;height:100%;touch-action:none}';document.head.appendChild(st);
   const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>🧪 3D</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k]+'</button>').join('');
   bar.addEventListener('click',e=>{const x=e.target.closest('[data-b3]');if(x)setB3(x.dataset.b3)});document.body.appendChild(bar);b3Buttons();if(B3MODE!=='off')setB3(B3MODE,true)};add()}
 function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.createElement('div');el.id='b3d';cv.parentNode.insertBefore(el,cv.nextSibling);
@@ -4265,10 +4296,13 @@ function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.
   const ground=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:gtex}));scene.add(ground);
   const pool=(make)=>{const L=[];let n=0;return{get(){let o=L[n];if(!o){o=make();L.push(o);scene.add(o)}n++;o.visible=true;return o},end(){for(let i=n;i<L.length;i++)L[i].visible=false;n=0}}};
   const add=()=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false});
-  const rodG=new T.CylinderGeometry(1,1,1,8,1,true),ballG=new T.SphereGeometry(1,12,8),ringG=new T.RingGeometry(.94,1,40),coneG=new T.ConeGeometry(1,3.2,8);coneG.rotateZ(-Math.PI/2);
+  const rodG=new T.CylinderGeometry(1,1,1,8,1,true),ballG=new T.SphereGeometry(1,12,8),ringG=new T.RingGeometry(.94,1,40),flameG=new T.ConeGeometry(1,1,10,1,true);flameG.translate(0,.5,0);   // a flame: base at the nozzle, tip one unit out along +y
+  const po={polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3};
   Object.assign(B3,{T,el,R,scene,ortho,persp,ctl,ground,gc,gctx:gc.getContext('2d'),gtex,GS,ents:new Map(),needCam:true,frame:0,
     rods:pool(()=>new T.Mesh(rodG,add())),balls:pool(()=>new T.Mesh(ballG,add())),rings:pool(()=>{const m=new T.Mesh(ringG,add());m.material.side=T.DoubleSide;return m}),
-    msl:pool(()=>new T.Mesh(coneG,new T.MeshBasicMaterial())),stalks:pool(()=>new T.Mesh(rodG,new T.MeshBasicMaterial({transparent:true,opacity:.4,depthWrite:false}))),
+    msl:pool(()=>b3MslMesh()),bits:pool(()=>new T.Mesh(new T.BoxGeometry(2,1.2,.8),new T.MeshBasicMaterial({transparent:true}))),flames:pool(()=>new T.Mesh(flameG,add())),
+    wreckM:new T.MeshStandardMaterial({color:0x14110e,roughness:.95,metalness:.1,emissive:0x9a3206,emissiveIntensity:.15}),gashM:new T.MeshBasicMaterial({color:0xff6a10,side:T.DoubleSide,...po}),gashC:new T.MeshBasicMaterial({color:0xffd27a,side:T.DoubleSide,...po}),
+    zAx:new T.Vector3(0,0,1),yAx:new T.Vector3(0,1,0),q1:new T.Quaternion(),q2:new T.Quaternion(),v3:new T.Vector3(),aim:new Map(),stalks:pool(()=>new T.Mesh(rodG,new T.MeshBasicMaterial({transparent:true,opacity:.4,depthWrite:false}))),
     v1:new T.Vector3(),v2:new T.Vector3(),up:new T.Vector3(0,1,0),ray:new T.Raycaster(),ready:true});
   /* a tap (not a drag) in Chase or Free: find the ship or the spot on the hex plane under it and hand it to the normal click handler */
   let down=null;const dom=R.domElement;
@@ -4285,22 +4319,56 @@ function b3Pick(cx,cy){const b=B3,r=b.R.domElement.getBoundingClientRect(),v=new
 /* ---- ships ---- */
 const B3DIR={FX:[1,0,.3],S:[1,0,0],LF:[.7,.7,0],RF:[.7,-.7,0],LS:[0,1,0],RS:[0,-1,0],LX:[-.3,1,0],RX:[-.3,-1,0],LR:[-.7,.7,0],RR:[-.7,-.7,0],AX:[-1,0,0],ALL:[0,0,1]};
 const B3KIND=k=>k==='beam'?'las':k==='missile'?'ln':k==='slug'||k==='pcr'||k==='pcrh'||k==='rail'?'cg':k==='pd'?'pd':'tp';
+/* A missile: grey body, nose and fins in its owner's colour (interceptors amber), four warheads riding outside a splitter, and a flickering exhaust — the 2D sprite's proportions */
+function b3MslMesh(){const b=B3,T=b.T,G=b.mslG||(b.mslG={body:new T.CylinderGeometry(1.5,1.5,9,10).rotateZ(-Math.PI/2).translate(-1.5,0,0),nose:new T.ConeGeometry(1.5,4,10).rotateZ(-Math.PI/2).translate(5,0,0),fin:new T.BoxGeometry(3.2,.3,1.7).translate(-5.2,0,0),wh:new T.SphereGeometry(1.3,8,6),fl:new T.ConeGeometry(1.4,1,8,1,true).rotateZ(Math.PI/2).translate(-.5,0,0),
+    bm:new T.MeshStandardMaterial({color:0xc9ced6,roughness:.5,metalness:.35}),fm:new T.MeshBasicMaterial({color:0xff9a30,transparent:true,opacity:.75,blending:T.AdditiveBlending,depthWrite:false})});
+  const g=new T.Group(),tip=new T.MeshStandardMaterial({roughness:.5,metalness:.2});g.add(new T.Mesh(G.body,G.bm),new T.Mesh(G.nose,tip));
+  for(let i=0;i<4;i++){const h=new T.Group();h.rotation.x=i*Math.PI/2+Math.PI/4;const q=new T.Mesh(G.fin,tip);q.position.z=1.9;h.add(q);g.add(h)}
+  const wh=new T.Group();for(const [x,y] of[[1,-3.2],[1,3.2],[-2,-3.2],[-2,3.2]]){const m=new T.Mesh(G.wh,tip);m.position.set(x,y,0);wh.add(m)}g.add(wh);
+  const fl=new T.Mesh(G.fl,G.fm);fl.position.x=-6;g.add(fl);g.userData={tip,wh,fl};return g}
+function b3MslSet(o,x,y,z,h,col,ic,kind,mul){const u=o.userData;u.tip.color.set(ic?'#ffd27a':col);u.tip.emissive.set(ic?'#ffd27a':col).multiplyScalar(.35);u.wh.visible=kind==='split';u.fl.scale.set(4+Math.random()*3,1,1);
+  o.position.set(x,y,z);o.rotation.set(0,0,-h);o.scale.setScalar((kind==='sub'?.6:kind==='split'?1.25:ic?.8:1)*.72*mul)}
 function b3Ent(s){const b=B3,T=b.T,d=s.d,build=SY_modelFor(s.key||''),model=build?build(T):SY_placeholder(T,{shape:d.shape,color:s.color||d.color});
   for(const k in model.MATS)model.MATS[k].name=model.MATS[k].name||k;
-  /* where each kind of weapon sits on the model, read off the meshes: laser domes, coilgun housings, torpedo tubes, launchers, PD guns */
-  model.ship.updateMatrixWorld(true);const M={las:[],cg:[],tp:[],ln:[],pd:[]},bx=new T.Box3();
-  model.ship.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const n=o.material.name,t=o.geometry.type,k=n==='lasM'&&t==='SphereGeometry'?'las':n==='cgM'?'cg':n==='tpM'?'tp':n==='lnM'&&t!=='BoxGeometry'?'ln':n==='pdM'&&t==='SphereGeometry'?'pd':null;if(k)M[k].push(bx.setFromObject(o).getCenter(new T.Vector3()))});
+  for(const [m] of model.HI){m.color.setHex(model.base);m.emissive.setHex(0);m.metalness=.25;m.roughness=.55}   // in battle the guns wear the hull's paint (the Colours highlight is for the viewers)
+  /* where each kind of weapon sits on the model, read off the meshes: laser domes, coilgun housings, torpedo tubes, launchers, PD guns.
+     A laser turret or a PD gun is its own little group (dome and barrels), so that group is what swivels; the others are fixed. */
+  model.ship.updateMatrixWorld(true);const M={las:[],cg:[],tp:[],ln:[],pd:[]},bx=new T.Box3(),eng=[];
+  model.ship.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const n=o.material.name,t=o.geometry.type,k=n==='lasM'&&t==='SphereGeometry'?'las':n==='cgM'?'cg':n==='tpM'?'tp':n==='lnM'&&t!=='BoxGeometry'?'ln':n==='pdM'&&t==='SphereGeometry'?'pd':null;
+    if(n==='glowM'){const sz=bx.setFromObject(o).getSize(new T.Vector3());eng.push({p:bx.getCenter(new T.Vector3()),r:Math.max(sz.y,sz.z)/2})}
+    if(!k)return;const turret=(k==='las'||k==='pd')&&o.parent!==model.ship,node=turret?o.parent:null,meshes=[];(node||o).traverse(q=>{if(q.isMesh)meshes.push(q)});
+    M[k].push({p:bx.setFromObject(o).getCenter(new T.Vector3()),node,q0:node?node.quaternion.clone():null,meshes,orig:meshes.map(q=>q.material),th:0,hold:0,dead:false,keys:[]})});
   const box=new T.Box3().setFromObject(model.ship),c=box.getCenter(new T.Vector3());let x0=1e9,x1=-1e9;for(const p of d.shape||[])if(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0])}if(x0>x1){x0=-30;x1=30}
-  const k=(x1-x0)*.75*(d.spr||1)/Math.max(1,model.L),g=new T.Group(),tilt=new T.Group();g.add(tilt);tilt.add(model.ship);model.ship.scale.setScalar(k);model.ship.position.set(x0*.75*(d.spr||1),-c.y*k,-c.z*k);b.scene.add(g);
+  const spr=.75*(d.spr||1),k=(x1-x0)*spr/Math.max(1,model.L),g=new T.Group(),tilt=new T.Group();g.add(tilt);tilt.add(model.ship);model.ship.scale.setScalar(k);model.ship.position.set(x0*spr,-c.y*k,-c.z*k);b.scene.add(g);
   /* give each weapon the mount of its kind that best suits its arc; no mount of that kind (or a placeholder) means the ship's centre */
-  const pick=(kind,arc,used)=>{const L=M[kind];if(!L.length)return null;const v=B3DIR[arc]||[0,0,0];let bi=0,bs=-1e9;L.forEach((p,i)=>{const dx=p.x-c.x,dy=p.y-c.y,dz=p.z-c.z,n=Math.hypot(dx,dy,dz)||1,sc=(dx*v[0]+dy*v[1]+dz*v[2])/n-(used.has(i)?10:0);if(sc>bs){bs=sc;bi=i}});used.add(bi);return L[bi]};
-  const used={},mt={};(s.weapons||[]).forEach((w,i)=>{const kd=B3KIND(w.T&&w.T.kind);mt['w'+i]=pick(kd,w.arc0||w.arc,used[kd]||(used[kd]=new Set()))});
-  (s.pd||[]).forEach((p,i)=>{mt['pd'+i]=M.pd.length?M.pd[i%M.pd.length]:null});
+  const pick=(kind,arc,used)=>{const L=M[kind];if(!L.length)return null;const v=B3DIR[arc]||[0,0,0];let bi=0,bs=-1e9;L.forEach((m,i)=>{const dx=m.p.x-c.x,dy=m.p.y-c.y,dz=m.p.z-c.z,n=Math.hypot(dx,dy,dz)||1,sc=(dx*v[0]+dy*v[1]+dz*v[2])/n-(used.has(i)?10:0);if(sc>bs){bs=sc;bi=i}});used.add(bi);return L[bi]};
+  const used={},mt={},all=new Set();(s.weapons||[]).forEach((w,i)=>{const kd=B3KIND(w.T&&w.T.kind),m=pick(kd,w.arc0||w.arc,used[kd]||(used[kd]=new Set()));mt['w'+i]=m;if(m){m.keys.push('w'+i);all.add(m)}});
+  (s.pd||[]).forEach((p,i)=>{const m=M.pd.length?M.pd[i%M.pd.length]:null;mt['pd'+i]=m;if(m){m.keys.push('pd'+i);all.add(m)}});
+  /* thrusters: from each nozzle's place and direction, which way it turns the ship (yaw), rolls it, or pushes it sideways */
+  const thr=(model.ship.userData.thr||[]).map(t=>({...t,yaw:-(t.p.x-c.x)*t.d.y,roll:-((t.p.y-c.y)*t.d.z-(t.p.z-c.z)*t.d.y),fy:-t.d.y}));
   const base={};for(const n of['hullM','hull2','wingM','phM'])if(model.MATS[n])base[n]=model.MATS[n].color.getHex();
-  const e={g,tilt,model,mt,M,base,ln:0,roll:0,lvl:-1};b.ents.set(s,e);return e}
-function b3Mount(s,key,out){const e=B3.ents.get(s),p=e&&(e.mt[key]||(key&&key.startsWith('pcr')?e.M.cg[0]:null));if(!e||!p){const q=posOf(s);return out.set(q.x,-q.y,B3Z)}return e.model.ship.localToWorld(out.copy(p))}
+  const e={g,tilt,model,mt,M,mounts:[...all],eng,thr,base,k,U:spr/k,x0,cy:c.y,ln:0,roll:0,lvl:-1,mlvl:0,marks:null};b.ents.set(s,e);return e}
+function b3Mount(s,key,out){const e=B3.ents.get(s),m=e&&(e.mt[key]||(key&&key.startsWith('pcr')?e.M.cg[0]:null));if(!e||!m){const q=posOf(s);return out.set(q.x,-q.y,B3Z)}
+  if(m.node)return m.node.localToWorld(out.set(.5,0,.15));return e.model.ship.localToWorld(out.copy(m.p))}
+/* Hull damage (Dec 12, David): bright orange gashes in the hull itself — no shapes added on top of the ship.
+   The gashes are the 2D sprite's crack patterns for the same damage level (same seed, so the same places), 2 / 4 / 6 of them, each point dropped straight down
+   onto the top of the model so the gash follows the surface; they get wider and hotter as the damage level rises, and they flicker. */
+function b3Marks(s,e,lvl){const b=B3,T=b.T,ms=e.model.ship;if(e.marks){ms.remove(e.marks);e.marks.traverse(o=>{if(o.geometry)o.geometry.dispose()})}e.marks=null;e.mlvl=lvl;if(!lvl)return;
+  const M=dmgMarks(hullD(s.d),dmgVar(s,lvl)),nC=[0,2,4,6][lvl],G=new T.Group(),U=e.U,w=(lvl>=3?.085:lvl>=2?.065:.05);
+  const par=ms.parent,pos=ms.position.clone(),sc=ms.scale.x;par.remove(ms);ms.position.set(0,0,0);ms.scale.setScalar(1);ms.updateMatrixWorld(true);
+  const ray=new T.Raycaster(),down=new T.Vector3(0,0,-1),ok={hullM:1,hull2:1,wingM:1,phM:1};
+  const hit=q=>{ray.set(new T.Vector3((q[0]-e.x0)*U,-q[1]*U+e.cy,80),down);for(const h of ray.intersectObject(ms,true)){if(!h.face||!h.object.isMesh)continue;const m=Array.isArray(h.object.material)?h.object.material[h.face.materialIndex]:h.object.material;if(!ok[m.name])continue;
+      const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.z<0)n.negate();return{p:h.point.clone(),n}}return null};
+  const A=[],C=[],quad=(P,a,z,na,nz,hw,off)=>{const d=z.clone().sub(a);if(d.lengthSq()<1e-8)return;const sa=new T.Vector3().crossVectors(na,d).normalize().multiplyScalar(hw),sz=new T.Vector3().crossVectors(nz,d).normalize().multiplyScalar(hw),a0=a.clone().addScaledVector(na,off),z0=z.clone().addScaledVector(nz,off);
+    const p=[a0.clone().sub(sa),a0.clone().add(sa),z0.clone().add(sz),z0.clone().sub(sz)];for(const i of[0,1,2,0,2,3])P.push(p[i].x,p[i].y,p[i].z)};
+  for(let i=0;i<nC;i++)for(const l of M.cracks[i].lines){let prev=hit(l[0]);for(let j=1;j<l.length;j++){const cur=hit(l[j]);if(prev&&cur&&Math.abs(prev.p.z-cur.p.z)<.5){const t=1-(j-1)/l.length*.5;quad(A,prev.p,cur.p,prev.n,cur.n,w*t,.012);quad(C,prev.p,cur.p,prev.n,cur.n,w*t*.4,.02)}prev=cur}}
+  const mesh=(P,m)=>{if(!P.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));G.add(new T.Mesh(g,m))};mesh(A,b.gashM);mesh(C,b.gashC);
+  ms.position.copy(pos);ms.scale.setScalar(sc);par.add(ms);ms.add(G);e.marks=G}
 /* ---- one frame ---- */
+let b3Tick=0;
 function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof ships!=='undefined'&&ships.length&&phase!=='select';if(bar)bar.style.display=inBattle?'flex':'none';
+  /* on a phone the camera bar sits just under the two status cards at the top, whatever their height (Dec 12: it was hiding behind them) */
+  if(bar&&inBattle&&b3Tick++%20===0){let top=6;if(typeof MOB!=='undefined'&&MOB)for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}bar.style.top=top+'px'}
   if(!b3on()||!inBattle){if(B3&&B3.el)B3.el.style.display='none';return false}
   const b=B3,T=b.T,top=B3MODE==='top',dpr=devicePixelRatio;b.el.style.display='block';b.frame++;
   const w=innerWidth,h=innerHeight;if(b.w!==w||b.h!==h){b.w=w;b.h=h;b.R.setSize(w,h)}
@@ -4308,24 +4376,41 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   /* ships */
   const mul=top?Math.max(1,.35*dpr/(cam.s*.75)):1;
   for(const [s,e] of b.ents)if(!ships.includes(s)){b.scene.remove(e.g);e.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});b.ents.delete(s)}
-  for(const s of ships){const vis=!s.dead||hulkShown(s);let e=b.ents.get(s);if(!vis){if(e)e.g.visible=false;continue}if(!e)e=b3Ent(s);const p=posOf(s);
+  /* which mounts are firing (or about to): they turn to face what they are shooting at */
+  b.aim.clear();for(const f of fx)if(f.b3s!=null&&f.x1!=null&&f.b3k)b.aim.set(f.b3s+':'+f.b3k,f);
+  const now=performance.now()/1000,gl=.5+.5*Math.sin(now*7);b.gashM.color.setRGB(1,.3+.14*gl,.04);b.gashC.color.setRGB(1,.72+.2*gl,.35+.2*gl);b.wreckM.emissiveIntensity=.08+.16*gl;   // gashes and wrecked weapons smoulder
+  for(let si=0;si<ships.length;si++){const s=ships[si],vis=!s.dead||hulkShown(s);let e=b.ents.get(s);if(!vis){if(e)e.g.visible=false;continue}if(!e)e=b3Ent(s);const p=posOf(s);
     if(top){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(s.drawAng==null)s.drawAng=fAng(f)}
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
     e.roll+=(((s.roll||0)*Math.PI/2)-e.roll)*.15;e.tilt.rotation.x=e.roll+(typeof evading==='function'&&evading(s)&&jinkP(s)<1?Math.sin(jinkP(s)*Math.PI*2)*.5:0);
     /* damage: the hull darkens in three steps as it is lost, a dead hulk goes grey, and a hit flashes it */
-    const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.17*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.55,fl*.6,fl*.7)}}
-    if(e.model.MATS.glowM)e.model.MATS.glowM.color.setHex(s.dead?0x221a14:0xffc27a).multiplyScalar(s.dead?1:1+(s.burnFx||0)*1.5);
-    e.g.updateMatrixWorld(true)}
+    const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.07*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.55,fl*.6,fl*.7)}}
+    if(e.model.MATS.glowM)e.model.MATS.glowM.color.setHex(s.dead?0x221a14:(s.burnFx||0)>.05?0xffe2b0:0xd9914e);
+    const mlv=s.dead?3:lvl;if(mlv!==e.mlvl)b3Marks(s,e,mlv);
+    e.g.updateMatrixWorld(true);
+    /* weapon systems: a destroyed weapon or PD gun is a charred, smouldering wreck knocked askew (enemy ships only once their weapons are scanned). A firing turret swivels to its target, then eases back. */
+    const seeW=fr(s)||scanWeapons(s),ms=e.model.ship,ws=e.k*mul;
+    for(const m of e.mounts){let dead=false,f=null;if(seeW)for(const key of m.keys){const w=key[0]==='w'?s.weapons[+key.slice(1)]:s.pd[+key.slice(2)];if(w&&!w.alive)dead=true}for(const key of m.keys)f=f||b.aim.get(si+':'+key);
+      if(dead!==m.dead){m.dead=dead;m.meshes.forEach((o,i)=>{o.material=dead?b.wreckM:m.orig[i]})}
+      if(m.node){let want=0;if(f&&!dead){m.node.parent.getWorldQuaternion(b.q1).multiply(m.q0);m.node.getWorldPosition(b.v3);b.v2.set(f.x2-b.v3.x,-f.y2-b.v3.y,B3Z-b.v3.z).applyQuaternion(b.q1.invert());want=Math.atan2(b.v2.y,b.v2.x);m.hold=45}else if(m.hold>0){m.hold--;want=m.th}
+        let dA=want-m.th;while(dA>Math.PI)dA-=2*Math.PI;while(dA<-Math.PI)dA+=2*Math.PI;if(Math.abs(dA)>1e-3||dead||m.th){m.th+=dA*.22;m.node.quaternion.copy(m.q0).multiply(b.q2.setFromAxisAngle(b.zAx,m.th));if(dead)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.yAx,.42))}}
+}
+    /* engines and thrusters: the main engines burn on a forward burn (a faint idle glow otherwise); a reverse burn fires the fore thrusters; a pivot or a turning burn fires one bow thruster and the opposite stern thruster; a roll fires the axial thrusters; evading fires a whole flank */
+    if(!s.dead){const t3=s.thr3&&s.thr3.t>0?s.thr3:null,rev=t3&&t3.k==='rev',burn=rev?0:(s.burnFx||0),jk=typeof evading==='function'&&evading(s)&&jinkP(s)<1?Math.sin(jinkP(s)*Math.PI*2):0;
+      const flame=(pl,dl,r,len,col,al)=>{ms.localToWorld(b.v3.copy(pl));b.v2.copy(dl).transformDirection(ms.matrixWorld);for(let i=0;i<2;i++){const o=b.flames.get();o.position.copy(b.v3);o.quaternion.setFromUnitVectors(b.up,b.v2);o.scale.set(r*ws*(i?.5:1),len*ws*(i?.6:1),r*ws*(i?.5:1));o.material.color.set(i?'#ffffff':col);o.material.opacity=al*(i?.9:.6)}};
+      for(const en of e.eng){const fl=.8+.4*Math.random();flame(en.p,b.v1.set(-1,0,0),en.r*.85,en.r*(burn>0?(2.5+6*burn)*fl:1.1*fl),burn>0?'#ffb45a':'#ff9a50',burn>0?Math.min(1,.5+burn):.35)}
+      if(t3||jk)for(const t of e.thr){const on=t3&&(t3.k==='rev'?t.kind==='fore':t3.k==='pivR'?t.kind==='side'&&t.yaw<-.01:t3.k==='pivL'?t.kind==='side'&&t.yaw>.01:t3.k==='rollR'?t.kind==='axial'&&t.roll>.01:t3.k==='rollL'?t.kind==='axial'&&t.roll<-.01:false),lv=on?t3.t:jk&&t.kind==='side'&&t.fy*jk>0?Math.abs(jk):0;
+        if(lv>0)flame(t.p,t.d,t.size*.75,t.size*(4+3*Math.random())*Math.min(1,lv*1.5),'#bfe0ff',Math.min(1,lv*1.6))}}}
+  b.flames.end();
   /* thin stalks from each ship down to its hex (Chase and Free) */
   if(!top)for(const s of ships){if(s.dead)continue;const p=posOf(s),m=b.stalks.get();m.material.color.set(REL[rel(s)]);m.position.set(p.x,-p.y,B3Z/2);m.rotation.set(Math.PI/2,0,0);m.scale.set(.35,B3Z,.35)}
   b.stalks.end();
   /* missiles: a small dart at the ships' height. A missile on its first move leaves from one of its ship's launchers */
   const aK=animK();
-  for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),o=b.msl.get(),sz=(m.intercept?1.5:m.sub?1.3:m.split?2.6:2.1)*Math.max(1,mul*.8);o.material.color.set(m.intercept?'#e8f6ff':m.owner.d.laser);
+  for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),o=b.msl.get();
     b.v1.set(p.x,-p.y,B3Z);if(m._b3===undefined){const e=b.ents.get(m.owner);m._b3=null;if(e&&e.M.ln.length&&m.ppx&&phase==='moving'&&Math.hypot(m.ppx.x-m.owner.px.x,m.ppx.y-m.owner.px.y)<HS*1.5){const q=posOf(m.owner);m._b3=e.model.ship.localToWorld(b.v2.copy(e.M.ln[e.ln++%e.M.ln.length])).clone().sub(new T.Vector3(q.x,-q.y,B3Z))}}
     if(m._b3&&phase==='moving'&&aK<1)b.v1.addScaledVector(m._b3,1-aK);else if(m._b3&&phase!=='moving')m._b3=null;
-    o.position.copy(b.v1);o.rotation.set(0,0,-(m.h||0));o.scale.setScalar(sz)}
-  b.msl.end();
+    b3MslSet(o,b.v1.x,b.v1.y,b.v1.z,m.h||0,m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'',Math.max(1,mul*.8))}
   b3Fx(top?1.3/cam.s:.9);
   /* cameras */
   const C=camShip();
@@ -4365,10 +4450,10 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
       else if(ty==='smis'){const fl=Math.min(1,k/.8),e=fl*fl*(3-2*fl),p=at(e),t=at(Math.max(0,e-.2));if(fl<1){rod(t[0],t[1],t[2],p[0],p[1],p[2],.5,f.color,.7);ball(p[0],p[1],p[2],1.2,'#ffffff',1)}else ball(x2,y2,z2,2+6*(k-.8)/.2,f.color,Math.max(0,1-(k-.8)/.2))}
       continue}
     if(ty==='ring'){ring(f.x,-f.y,Z,Math.max(3,f.r*(1-a)),f.color,a);ball(f.x,-f.y,Z,Math.max(2,f.r*.45*(1-a)),f.color,a*.5)}
-    else if(ty==='p')ball(f.x,-f.y,Z+((f.x*7+f.y*13)%9-4),1,f.color,Math.min(1,f.t*2));
-    else if(ty==='deb')ball(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6),(f.sz||1.5)*1.1,f.ember?'#ff8a2a':f.color,Math.min(1,f.t*1.2));
-    else if(ty==='ghost'){const o=b.msl.get();o.material.color.set(f.col);o.position.set(f.x,-f.y,Z);o.rotation.set(0,0,-(f.h||0));o.scale.setScalar(f.ic?1.5:2.1)}}
-  b.rods.end();b.balls.end();b.rings.end()}
+    else if(ty==='p')ball(f.x,-f.y,Z+((f.x*7+f.y*13)%9-4),.45,f.color,Math.min(1,f.t*2));
+    else if(ty==='deb'){/* debris: small tumbling plates, as in 2D; embers glow */if(f.ember)ball(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6),.5,'#ff8a2a',Math.min(1,f.t*1.2));else{const m=b.bits.get();m.position.set(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6));m.rotation.set(f.rot||0,(f.rot||0)*.7,f.rot||0);m.scale.setScalar(Math.max((f.sz||1.5)*.42,px*.5));m.material.color.set(f.color);m.material.opacity=Math.min(1,f.t*1.2)}}
+    else if(ty==='ghost')b3MslSet(b.msl.get(),f.x,-f.y,Z,f.h||0,f.col,f.ic,'',1)}
+  b.rods.end();b.balls.end();b.rings.end();b.msl.end();b.bits.end()}
 
 // =====================================================================
 //  ONLINE PLAY, up to 8 players (PeerJS, browser-to-browser; Nov 21, David)
