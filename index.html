@@ -4484,6 +4484,7 @@ function openModelViewer(){let el=$('mv3d');if(el)el.remove();el=document.create
    In Chase and Free the 2D map (grid, hex outlines, firing arcs, range line, drift arrows, labels) is drawn onto the hex plane, and a tap is
    traced onto that plane (or onto a ship) and handed to the normal click handler, so selecting and targeting work the same way.
    World: 3D x = map x, 3D y = −map y, z = up. Ship centres ride B3Z above the hex plane, on a thin stalk down to their hex. */
+let B3DIRTY=false;addEventListener('pointerup',()=>{B3DIRTY=true},true);addEventListener('keydown',()=>{B3DIRTY=true},true);   // something was clicked or pressed: the map drawn on the 3D hex plane may be out of date
 let B3=null,B3MODE='off';try{const m=localStorage.getItem('shtB3');if(['top','chase','free'].includes(m))B3MODE=m}catch(e){}
 const B3Z=22,B3NAMES={off:'Off',top:'Overhead',chase:'Chase',free:'Free'};
 let G3=null;                                            // set while the 2D map is being drawn onto the hex plane's texture
@@ -4511,7 +4512,7 @@ function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.
   const ctl=new SY3.OrbitControls(persp,R.domElement);ctl.enableDamping=true;ctl.dampingFactor=.12;ctl.screenSpacePanning=false;ctl.maxPolarAngle=1.38;ctl.minDistance=40;ctl.maxDistance=4500;ctl.enabled=false;
   scene.add(new T.HemisphereLight(0xcfe0ff,0x56606c,1.2));const sun=new T.DirectionalLight(0xffffff,1.8);sun.position.set(300,-400,700);scene.add(sun);const fill=new T.DirectionalLight(0x8fb4ff,.5);fill.position.set(-400,300,200);scene.add(fill);
   /* the hex plane: the 2D map drawn onto a texture (Chase and Free only) */
-  const GS=typeof MOB!=='undefined'&&MOB?1024:2048,gc=document.createElement('canvas');gc.width=gc.height=GS;const gtex=new T.CanvasTexture(gc);gtex.colorSpace=T.SRGBColorSpace;gtex.anisotropy=R.capabilities.getMaxAnisotropy();
+  const GS=typeof MOB!=='undefined'&&MOB?1024:1536,gc=document.createElement('canvas');gc.width=gc.height=GS;const gtex=new T.CanvasTexture(gc);gtex.colorSpace=T.SRGBColorSpace;gtex.anisotropy=R.capabilities.getMaxAnisotropy();
   const ground=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:gtex}));scene.add(ground);
   const pool=(make)=>{const L=[];let n=0;return{get(){let o=L[n];if(!o){o=make();L.push(o);scene.add(o)}n++;o.visible=true;return o},end(){for(let i=n;i<L.length;i++)L[i].visible=false;n=0}}};
   const add=()=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false});
@@ -4650,7 +4651,12 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
         let dA=a-b.lastA;while(dA>Math.PI)dA-=2*Math.PI;while(dA<-Math.PI)dA+=2*Math.PI;b.lastA=a;if(dA){const ox=pc.position.x-b.ctl.target.x,oy=pc.position.y-b.ctl.target.y,c=Math.cos(-dA),s2=Math.sin(-dA);pc.position.x=b.ctl.target.x+ox*c-oy*s2;pc.position.y=b.ctl.target.y+ox*s2+oy*c}}}
     b.ctl.update();
     /* the 2D map onto the hex plane, centred under the camera's target and wide enough for the view */
-    if(b.frame%(typeof MOB!=='undefined'&&MOB?4:2)===0||b.needG){b.needG=false;const dist=pc.position.distanceTo(b.ctl.target),span=Math.max(700,Math.min(9000,dist*4.2)),cx=b.ctl.target.x,cy=-b.ctl.target.y,gs=b.GS/span;
+    /* Dec 12 (David: Chase and Free stuttered on PC). Redrawing the whole 2D map and sending it to the graphics card was happening every other frame, which is what made the motion uneven.
+       Now it is redrawn only when it has something new to show: while a turn is playing out (about 8 times a second), after a click or key press, when the camera has moved or zoomed far enough
+       to need a different piece of the map, and otherwise twice a second. Orbiting the camera redraws nothing. */
+    const dist=pc.position.distanceTo(b.ctl.target),spanQ=700*Math.pow(1.3,Math.max(0,Math.min(10,Math.round(Math.log(Math.max(700,dist*4.2)/700)/Math.log(1.3))))),tnow=performance.now(),since=tnow-(b.gT||0),
+      moved=b.gC?Math.hypot(b.ctl.target.x-b.gC.x,-b.ctl.target.y-b.gC.y)>b.gC.span*.04:true,busy=phase!=='decide'||fx.length>0;
+    if(b.needG||spanQ!==b.spanQ||moved&&since>80||busy&&since>(typeof MOB!=='undefined'&&MOB?200:120)||B3DIRTY&&since>50||since>500){b.needG=false;B3DIRTY=false;b.gT=tnow;b.spanQ=spanQ;const span=spanQ,cx=b.ctl.target.x,cy=-b.ctl.target.y,gs=b.GS/span;b.gC={x:cx,y:cy,span};
       const o={ctx,W,Hh,x:cam.x,y:cam.y,s:cam.s};ctx=b.gctx;W=Hh=b.GS;cam.x=cx;cam.y=cy;cam.s=gs;G3={cx:b.GS/2,cy:b.GS/2};try{render()}finally{ctx=o.ctx;W=o.W;Hh=o.Hh;cam.x=o.x;cam.y=o.y;cam.s=o.s;G3=null}
       b.gtex.needsUpdate=true;b.ground.scale.set(span,span,1);b.ground.position.set(cx,-cy,0)}
     b.ground.visible=true;b.R.setClearColor(0x04070c,1);b.R.render(b.scene,pc)}
