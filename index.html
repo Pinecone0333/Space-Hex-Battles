@@ -1118,12 +1118,20 @@ function aiSpinQueue(s,q){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0
    - at once, when a burn this impulse was planned for the new heading, or when guns that are ready (or ready within two impulses) would bear after the turn and do not now;
    - otherwise at the rate where the energy saved is worth more than the impulses lost.
    It stops the spin when it is on the heading it wants. If it cannot afford the turn a burn depended on, the burn waits. */
-function aiSpin12(s,q,r){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0);let rest=q.filter(x=>x.type!=='pivot');const s0=s.spin||0,F=spinFull(s);if(!want&&!s0)return rest;
+/* a setting for one side only in test games: AIV.keyM / AIV.keyD override AIV.key */
+const avF=(k,s)=>AIV[k+s.d.faction[0]]??AIV[k];
+/* how fast the line of sight to the target is swinging, in 7.5° units an impulse (+ = the way a right pivot turns), from where both ships will be after one impulse of drift */
+function losRate(s,t){if(!t||!t.px||!s.px)return 0;const va=hp(s.vq,s.vr),vb=hp(t.vq||0,t.vr||0),a0=Math.atan2(t.px.y-s.px.y,t.px.x-s.px.x),a1=Math.atan2(t.px.y+vb.y/IMP-s.px.y-va.y/IMP,t.px.x+vb.x/IMP-s.px.x-va.x/IMP);return norm(a1-a0)/D2R/7.5}
+function aiSpin12(s,q,r){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0);let rest=q.filter(x=>x.type!=='pivot');const s0=s.spin||0,F=spinFull(s);
+  /* Dec 12, second round: a spin costs nothing to keep. When the ship is content with where its guns point and the target is swinging across the sky (a close pass), it lets a spin equal to that swing stand,
+     so its guns stay on the target for free instead of paying for a pivot each impulse and a burn to stop each one. */
+  let L=0;if(avF('spLos',s)){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const l=losRate(s,t);L=Math.abs(l)>=(avF('spLosMin',s)??.75)?Math.max(-F,Math.min(F,Math.round(l))):0}}
+  if(!want&&!s0&&!L)return rest;
   const budget=s.E-rest.reduce((a,x)=>a+(x.cost||0),0),hasBurn=rest.some(x=>x.type==='burn'),n=Math.abs(want),dw=Math.sign(want),sat=n>=maxPiv(s),pc=pivotCost(s,dw||Math.sign(s0)||1);
   let urgent=hasBurn;if(!urgent&&want){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const SG=soonGuns(s,AIV.spSoon??2),f1=((s.f+want)%NF+NF)%NF;if(SG.length&&arcScore(s,t,f1,SG)>arcScore(s,t,s.f,SG))urgent=true}}
   const mu=(urgent?(AIV.spMuH??4):(AIV.spMu??.4))*(isFinite(pc)?pc:1);let best=null,bs=1e9,bp=null;
   for(let t=-2*F;t<=2*F;t++){const d=t-s0,c0=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(c0)||c0>budget+1e-9)continue;const p=spinPlan(s,d?[d]:[]);let sc;
-    if(!want)sc=c0+Math.abs(t)*(AIV.spIdle??3)*pc/F;
+    if(!want)sc=c0+Math.abs(t-L)*(AIV.spIdle??3)*pc/F+(L&&t&&Math.abs(p.steps)>(avF('spLosOv',s)??0)?5:0);
     else if(t*dw<=0)sc=60+c0+Math.abs(t);
     else{const a0=(s.spinAcc||0)*dw,K=Math.max(1,Math.ceil((n-a0)/(Math.abs(t)/4)-1e-9)),over=Math.max(0,Math.abs(p.steps)-n);sc=c0+(sat?(AIV.spSatC??.5):1)*Math.abs(t)/F*pc+mu*(K-1)+over*10}
     if(sc<bs-1e-9){bs=sc;best=d;bp=p}}
@@ -2045,7 +2053,7 @@ const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,stg8:1,obl:1,oblF:1,roll:1};   /* Dec 10 (
 /* Dec 9 trial (David's Dec 8 records as the Dogahr): against an enemy on the move the torpedo ship caps its own speed at 16 and, outside 14 hexes, burns before it reloads guns. Tests WORSE against AI kiters (27% v 38%) — offered as a separate setting for David to fly against, not the default. */
 const AIHARD9={mob8:1,dpCap:16,thr8:1};   // no longer used by any level (Dec 12)
 /* Dec 12 (David): the script for the Rotation rules. sp12 = the AI flies its own spin (see aiSpin12) instead of having each pivot converted into a burn and a counter-burn. */
-const AIHARD12={sp12:1};
+const AIHARD12={sp12:1,spLos:1};   // spLos (second round): let a spin equal to the target's swing across the sky stand, so the guns track it for free
 function aiDecide(s){if(!SPIN_ON||typeof TUT!=='undefined'&&TUT)return aiDecideRaw(s);AIBUILD++;let r;try{r=aiDecideRaw(s)}finally{AIBUILD--}if(r&&r.queue){r.queue=(s._sp12?aiSpin12:aiSpinQueue)(s,r.queue,r);if(s.rollSpin&&!s.rollWant&&!r.queue.some(x=>x.type==='roll')){const c=rollCost(s);if(isFinite(c)&&s.E>=c){/* Dec 12: stopping a finished roll comes before everything else — other orders wait until it is paid for */if(s._sp12)while(r.queue.length&&s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)<c)r.queue.pop();if(s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)>=c)r.queue.unshift({type:'roll',dir:-s.rollSpin,cost:c})}}}return r}   /* Dec 12: with the spin rule on, the AI's pivots become spin burns */
 function aiDecideRaw(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
   const sv=[];for(const k in AIHARD)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD[k]}for(const k in AIHARD8)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD8[k]}if(lvl>=2)for(const k in AIHARD12)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD12[k]}s._sp12=!!AIV.sp12&&!!(AIV['spc'+F]??1);try{return aiDecide1(s)}finally{for(const k of sv)delete AIV[k]}}
@@ -2239,7 +2247,7 @@ function aiRoll(s,r){if(s.d.drone)return;{const q0=r.queue=r.queue||[];if(s.roll
   if(!rollReady(s)||T-(s.lastRollT??-99)<(AIV.rollGap??3))return;const c=rollCost(s);if(!isFinite(c))return;const q=r.queue=r.queue||[];if(q.some(x=>x.type==='roll'))return;
   const t=s.target;if(!t||t.dead||s.E-q.reduce((a,x)=>a+(x.cost||0),0)<c)return;
   /* Dec 12 (the Rotation script): a roll is two burns, one to start and one to stop. It is paid for out of energy the weapons do not need: after both burns the ship must still hold what it takes to finish loading every gun, torpedo and PD mount that is not ready. */
-  if(AIV.sp12&&!AIV.rlFree){let need=0;for(const w of s.weapons)if(w.alive&&w.state!=='ready'&&w.T.kind!=='missile')need+=Math.max(0,(w.T.cost||0)-(w.paid||0));for(const p2 of s.pd)if(p2.alive&&p2.state!=='ready')need+=(typeof PDT!=='undefined'&&PDT.cost)||1;if(s.E-q.reduce((a,x)=>a+(x.cost||0),0)-2*c<need*(AIV.rlNeed??1))return}
+  if(AIV.sp12&&!avF('rlFree',s)){let need=0;for(const w of s.weapons)if(w.alive&&w.state!=='ready'&&w.T.kind!=='missile')need+=Math.max(0,(w.T.cost||0)-(w.paid||0));for(const p2 of s.pd)if(p2.alive&&p2.state!=='ready')need+=(typeof PDT!=='undefined'&&PDT.cost)||1;if(s.E-q.reduce((a,x)=>a+(x.cost||0),0)-2*c<need*(avF('rlNeed',s)??1))return}
   let f=s.f;for(const x of q){if(x.type==='pivot')f=(f+x.dir+NF)%NF;else if(x.type==='burn')f=burnResult(s,x.a,f).f}
   const inb=missiles.filter(m=>!m.dead&&!m.dorm&&!m.intercept&&m.target===s&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=(AIV.rollM??14)).map(m=>({...pixToHex(m.px.x,m.px.y),px:m.px}));
   const gw=hexDist(s,t)<=(TCR_TL[s.d.tl||4]||18)+2?1:.25,r0=s.roll||0,f0=s.f,V=[0,0,0,0];
@@ -2249,7 +2257,7 @@ function aiRoll(s,r){if(s.d.drone)return;{const q0=r.queue=r.queue||[];if(s.roll
       V[k]=g*gw+Math.min(pv,inb.length)*10*(AIV.rollPD??1)}}
   finally{s.roll=r0;s.f=f0;setRoll(s)}
   let best=r0;for(let k=0;k<4;k++)if(V[k]>V[best]+1e-9)best=k;const gm=Math.min(...s.weapons.filter(w=>w.alive&&w.mnt!=null).map(w=>w.T.dmg||6),10);   /* the least it will roll for: half of its smallest gun (a flat 5 kept every destroyer and frigate upright) */
-  if(best===r0||V[best]-V[r0]<Math.max(AIV.rollMin??.5*gm,(AIV.rollPct??.2)*V[r0]))return;if(AIV.sp12&&V[best]-V[r0]<(AIV.rlK??2)*2*c)return;   /* …and the guns it brings to bear must be worth the two burns */
+  if(best===r0||V[best]-V[r0]<Math.max(AIV.rollMin??.5*gm,(AIV.rollPct??.2)*V[r0]))return;if(AIV.sp12&&V[best]-V[r0]<(avF('rlK',s)??2)*2*c)return;   /* …and the guns it brings to bear must be worth the two burns */
   const st=(best-r0+4)%4,dir=st===1?1:st===3?-1:(V[(r0+1)%4]>=V[(r0+3)%4]?1:-1);q.push({type:'roll',dir,cost:c});s.rollWant=1}
 function aiDark(s,r){if(!s.d.runDark){if(s.ai){s.msDeploy=false;   /* Dec 5 (David): …and if it inherits dark missiles (dropped while a player had the ship), it lights them as soon as it has a target */
     const t=s.target&&!s.target.dead?s.target:null;if(t&&missiles.some(m=>!m.dead&&m.dorm&&m.owner===s))s.mslLight=true}return}   /* Dec 5: an AI ship that can't run dark never drops missiles dark — it has no rule for lighting them */const t=s.target&&!s.target.dead?s.target:null;s.msDeploy=false;s.mslLight=false;if(!t){s.dark=false;return}const d=hexDist(s,t);
