@@ -140,7 +140,8 @@ body.mob .box{padding:12px 10px;max-width:100%!important}
 body.mob #start h1{font-size:18px;flex-wrap:wrap}
 body.mob .fp-g{grid-template-columns:1fr}
 /* Dec 6 (David): the settings box (Simplified / Mobile / Master / Music) wraps on any narrow screen, mobile mode or not — the Mobile switch was pushed off the left edge of a phone */
-#musicbox{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px);box-sizing:border-box}
+#musicbox{flex-wrap:wrap;justify-content:flex-end;max-width:100%;box-sizing:border-box;row-gap:6px}   /* Dec 12: kept inside its panel — with the 3D switch added it was running off the right edge on a PC */
+#musicbox>div{flex-wrap:wrap}
 @media(max-width:640px){#musicbox input[type=range]{width:62px!important}#musicbox span.dim{min-width:28px!important;font-size:11px!important}#musicbox .btn{font-size:11.5px!important;padding:4px 6px!important;min-height:0!important}#musicbox{gap:5px!important;padding:4px 6px!important}#musicbox>div{gap:4px!important}#musicbox>div>span:first-child{font-size:11.5px!important}}
 body.mob #musicbox{flex-wrap:wrap;max-width:calc(100vw - 24px)}
 body.mob #musicbox input[type=range]{width:74px!important}
@@ -4491,7 +4492,7 @@ function setB3(mode,quiet){B3MODE=mode;try{localStorage.setItem('shtB3',mode)}ca
   if(mode!=='off'&&!B3){B3={ready:false};load3D().then(b3Init).catch(e=>{B3=null;B3MODE='off';b3Buttons();if(typeof toast==='function')toast('The 3D view could not be loaded (it needs an internet connection the first time).')})}
   if(B3&&B3.ready){B3.needCam=true;B3.el.style.pointerEvents=mode==='top'||mode==='off'?'none':'auto';B3.ctl.enabled=mode==='chase'||mode==='free';B3.ctl.enablePan=mode==='free'}
   if(!quiet&&typeof log==='function'&&typeof ships!=='undefined'&&ships.length)log('3D view (playtest): '+B3NAMES[mode],'dim')}
-function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='🧪 3D battle view (playtest): '+B3NAMES[B3MODE];b.classList.toggle('aion',B3MODE!=='off')}
+function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='🧪 3D view (playtest): '+B3NAMES[B3MODE];b.classList.toggle('aion',B3MODE!=='off')}
   document.querySelectorAll('#b3bar [data-b3]').forEach(x=>x.classList.toggle('aion',x.dataset.b3===B3MODE))}
 /* the switch on the start screen (beside Rolling) and the camera buttons shown during a battle */
 {const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}if(document.getElementById('b3btn'))return;
