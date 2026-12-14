@@ -1107,7 +1107,7 @@ const spinDirs=(q,s)=>(q||[]).filter(x=>x.type==='pivot').map(x=>x.dir*(x.u||(s?
    ok(x) says whether a queued spin burn counts (paid for). Returns where in the queue the turn happens (at), the steps turned, and the spin and remainder left afterwards. */
 function spinSeq(s,q,ok){q=q||s.queue;const F=spinFull(s),val=x=>x.dir*(x.u||F);let first=-1,at=0;for(let i=0;i<q.length;i++){if(q[i].type==='pivot'&&first<0)first=i;if(first>=0&&q[i].type==='burn'&&i>first){at=i;break}at=first>=0?q.length:0}
   const g1=[],g2=[];q.forEach((x,i)=>{if(x.type==='pivot'&&(!ok||ok(x)))(i<at?g1:g2).push(val(x))});const p=spinPlan(s,g1);let sp=p.spin,trip=p.trip;for(const d of g2){const n=Math.max(-3*F,Math.min(3*F,sp+d));if(Math.abs(n)>2*F+1e-9&&Math.abs(sp)<=2*F+1e-9)trip=Math.sign(d);sp=n}
-  return{at,steps:p.steps,spin:sp,acc:p.acc,trip,last:g2.length?g2[g2.length-1]:g1.length?g1[g1.length-1]:0}}
+  return{at,steps:p.steps,spin:sp,acc:p.acc,trip,n1:g1.reduce((a,b)=>a+b,0),n2:g2.reduce((a,b)=>a+b,0)}}
 function spinF(s,q){if(!spinOn())return s.f;return((s.f+spinSeq(s,q||s.queue).steps)%NF+NF)%NF}
 const spinDeg=s=>+(Math.abs(s.spin||0)*7.5).toFixed(1)+'° an impulse';
 const spinTxt=s=>!s.spin?'':`spinning ${s.spin>0?'⟳ right':'⟲ left'} ${spinDeg(s)}`;
@@ -1221,18 +1221,21 @@ function canQueue(s,act){
   if(act.type==='pd'){const p=s.pd[act.i];const q=s.queue.filter(x=>x.type==='pd'&&x.i===act.i).length;return p.alive&&p.shots+p.pending.length+q<PDCAP}
   return true}
 function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;if(act.type==='start'&&s.weapons[act.i]&&(s.weapons[act.i].T.kind==='torp'||s.weapons[act.i].T.kind==='ap'||drains(s.weapons[act.i])))act.cost=0;if(!canQueue(s,act))return false;s.queue.push(act);return true}
-function applyQueue(s){let nbx=0;const SP=spinOn();
+/* Dec 13 (David): thruster fire is a queue of events played one after another, each long enough to see (about a second): when a ship starts a spin and stops it in the same impulse,
+   the burn that starts it plays, then the burn that stops it. They begin once the shooting is over, with the turn itself. */
+function thrEv(s,k){if(k)(s.thrQ=s.thrQ||[]).push(k)}
+function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
   /* Dec 13 (David): orders happen in the order you queue them. Burn, then a spin burn: the burn goes along the heading you have now and the ship turns afterwards. Spin burn, then burn: the ship turns first
      and the burn goes along the new heading. With no spin burn queued, a ship that is already spinning turns first, as before. All the spin burns of the impulse still add up to one turn, taken at the first of them. */
   let spDo=null,paid=null,seq=null;if(SP){let e=s.E,nb=0;paid=new Set();for(const a of s.queue){if(e<a.cost-1e-9)continue;if(a.type==='burn'&&(++nb>3||nb>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;if(a.type==='pivot'&&!isFinite(a.cost))continue;e-=a.cost;if(a.type==='pivot')paid.add(a)}
     seq=spinSeq(s,s.queue,x=>paid.has(x));let done=false;
-    spDo=()=>{if(done)return;done=true;if(seq.steps)s.f=((s.f+seq.steps)%NF+NF)%NF;s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.last)s.thr3={k:seq.last>0?'pivR':'pivL',t:1};if(seq.trip)critSpin(s,seq.trip)}}
+    spDo=()=>{if(done)return;done=true;if(seq.steps)s.f=((s.f+seq.steps)%NF+NF)%NF;s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.n1)thrEv(s,seq.n1>0?'pivR':'pivL');if(seq.trip)critSpin(s,seq.trip)}}
   let qi=-1;
   for(const a of s.queue){qi++;if(SP&&qi===seq.at)spDo();if(SP&&a.type==='pivot'){if(paid.has(a))s.E-=a.cost;continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
     if(a.type==='burn'&&nbx===3)critBurn(s);
-    if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;s.thr3={k:a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'',t:1}}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
-    else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;s.thr3={k:a.dir>0?'pivR':'pivL',t:1}}
-    else if(a.type==='roll'){s.rollSpin=Math.max(-1,Math.min(1,(s.rollSpin||0)+a.dir));s.thr3={k:a.dir>0?'rollR':'rollL',t:1};log(s.rollSpin?`${s.name} starts rolling ${s.rollSpin>0?'right':'left'}`:`${s.name} stops its roll — ${rollName(s)}`,own(s)?'':'dim')}   /* Dec 12 (David): rolling has inertia too — a burn starts it, a burn the other way stops it */
+    if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;thrEv(s,a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'')}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
+    else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;thrEv(s,a.dir>0?'pivR':'pivL')}
+    else if(a.type==='roll'){s.rollSpin=Math.max(-1,Math.min(1,(s.rollSpin||0)+a.dir));thrEv(s,a.dir>0?'rollR':'rollL');log(s.rollSpin?`${s.name} starts rolling ${s.rollSpin>0?'right':'left'}`:`${s.name} stops its roll — ${rollName(s)}`,own(s)?'':'dim')}   /* Dec 12 (David): rolling has inertia too — a burn starts it, a burn the other way stops it */
     else if(a.type==='evade'){s.evadeT=T}
     else if(a.type==='gen'){const on=genLvl(s)>0;s.gen={lvl:a.lvl,from:on&&a.lvl>0?s.gen.from:T+1};s.genLvl=a.lvl;if(a.lvl<1){s.shield=Math.min(s.shield,s.d.shield*a.lvl);s.reinf=[]}}   // renewing while running extends seamlessly
     else if(a.type==='reinf'){s.reinf.push({amt:a.n,exp:T+IMP});if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
@@ -1247,7 +1250,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();
     else if(a.type==='hold'){const w=s.weapons[a.i];w.charging=false;w.holding=true;w.state='holding'}
     else if(a.type==='pd'){s.pd[a.i].shots++}}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
   /* a rolling ship turns 90° about its long axis each time a full quarter-turn has built up: every impulse for small ships, every other for cruisers, every third for the Dreadnought */
-  if(SP)spDo();   /* the turn, if no burn followed the spin burns (or there were no orders at all) */
+  if(SP){spDo();if(seq.n2)thrEv(s,seq.n2>0?'pivR':'pivL')}   /* the turn, if no burn followed the spin burns (or there were no orders at all); then the thrusters for any spin burn made after it */
   if(rollOn()&&s.rollSpin){s.rollAcc=(s.rollAcc||0)+1/rollGap(s);if(s.rollAcc>=1-1e-9){s.rollAcc=Math.max(0,s.rollAcc-1);if(s.rollAcc<1e-6)s.rollAcc=0;s.roll=((s.roll||0)+s.rollSpin+4)%4;s.lastRollT=T;s.rollWant=0;setRoll(s);log(`${s.name} rolls ${s.rollSpin>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}}
   s.queue=[];
 }
@@ -3881,7 +3884,7 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
     if(phase==='resolving'&&MP.role!=='guest'&&!hold3){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
     if(!hold3)for(const f of fx){if(!f._cc&&SCEN&&SCENARIOS[SCEN.id].cull){f._cc=1;const ax=f.x1??f.x,ay=f.y1??f.y;if(ax!=null&&!inCam(ax,ay)&&(f.x2==null||!inCam(f.x2,f.y2))&&f.type!=='hvis'&&f.type!=='wvis'&&f.type!=='hulk'){f.d=0;f.t=0;f.snd=null;continue}}if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}if(!hold3)fx=fx.filter(f=>f.t>0);
-    for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2);if(s.thr3&&s.thr3.t>0)s.thr3.t=Math.max(0,s.thr3.t-dt*1.2)}
+    for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2);if(s.thr3&&s.thr3.t>0)s.thr3.t=Math.max(0,s.thr3.t-dt*.95);if((!s.thr3||s.thr3.t<=0)&&s.thrQ&&s.thrQ.length&&phase!=='resolving')s.thr3={k:s.thrQ.shift(),t:1}}
     if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);if(!b3Render())render();requestAnimationFrame(loop)}   /* Dec 11: b3Render (battle3d.js) draws the frame itself when the 3D view is on */
   requestAnimationFrame(loop)}
 
