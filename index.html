@@ -881,7 +881,7 @@ function boxValid(t,x,from,zone){const side=norm(Math.atan2(from.y-t.px.y,from.x
   if(x.k==='eng')return zone==='rear';if(x.k==='thrF')return zone==='front';if(x.k==='thrP')return side<0;if(x.k==='thrS')return side>0;return true}
 const engMul=s=>[1,1.5,2,Infinity][s.dmgEng||0];
 // Nov 20 (David): max pivot per impulse, in 30° steps — cruisers 60°, small ships 90°; Hunibler/Hunifer cruisers 90°, their small ships 120°; Dreadnought 30°
-const rotQ=s=>s.queue.reduce((a,x)=>a+(x.type==='pivot'?x.dir:x.type==='burn'?(BURNS[x.a].turn||0):0),0);   // net rotation queued this impulse, in 30° steps
+const rotQ=s=>s.queue.reduce((a,x)=>a+(x.type==='pivot'?(typeof spinOn==='function'&&spinOn()?0:x.dir):x.type==='burn'?(BURNS[x.a].turn||0):0),0);   // net rotation queued this impulse, in 30° steps
 const maxPiv=s=>s.plate&&!s.plateOff?1:s.d.pivotMax??(s.d.faction==='Hunibler'||s.d.faction==='Hunifer'||s.d.faction==='Billyon'||s.d.faction==="Si'gian"||s.d.faction==='Govorian'?(s.d.big?3:4):(s.d.big?2:3));   /* Dec 5 (David): Govorians turn better too — 120° an impulse for small ships, 90° for big ones */
 const foreMul=s=>[1,1.5,2,Infinity][s.dmgThrF||0];   // Nov 20 (David): fore thrusters fire the reverse burn
 /* Nov 22 (David): evasive maneuvering — jerky port + starboard thruster jinks that leave the ship in its hex. Costs one 30° pivot each way (with thruster damage); not in an impulse with a pivot. That impulse, direct fire by AND against the ship is 30% less accurate. */
@@ -1201,9 +1201,13 @@ function canQueue(s,act){
   return true}
 function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;if(act.type==='start'&&s.weapons[act.i]&&(s.weapons[act.i].T.kind==='torp'||s.weapons[act.i].T.kind==='ap'||drains(s.weapons[act.i])))act.cost=0;if(!canQueue(s,act))return false;s.queue.push(act);return true}
 function applyQueue(s){let nbx=0;const SP=spinOn();
-  if(SP){/* this impulse's rotation comes first: pay for the spin burns in order, then turn */const ok=[];for(const a of s.queue)if(a.type==='pivot'){if(isFinite(a.cost)&&s.E>=a.cost-1e-9){s.E-=a.cost;ok.push(a.dir*(a.u||spinFull(s)))}}
-    const p=spinPlan(s,ok);if(p.steps)s.f=((s.f+p.steps)%NF+NF)%NF;s.spin=p.spin;s.spinAcc=p.acc;if(ok.length)s.thr3={k:ok[ok.length-1]>0?'pivR':'pivL',t:1};if(p.trip)critSpin(s,p.trip)}
-  for(const a of s.queue){if(SP&&a.type==='pivot')continue;if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
+  /* Dec 13 (David): orders happen in the order you queue them. Burn, then a spin burn: the burn goes along the heading you have now and the ship turns afterwards. Spin burn, then burn: the ship turns first
+     and the burn goes along the new heading. With no spin burn queued, a ship that is already spinning turns first, as before. All the spin burns of the impulse still add up to one turn, taken at the first of them. */
+  let spDo=null;if(SP){let e=s.E,nb=0;const paid=new Set();for(const a of s.queue){if(e<a.cost-1e-9)continue;if(a.type==='burn'&&(++nb>3||nb>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;if(a.type==='pivot'&&!isFinite(a.cost))continue;e-=a.cost;if(a.type==='pivot')paid.add(a)}
+    const ok=[...paid].map(a=>a.dir*(a.u||spinFull(s))),p=spinPlan(s,ok);let done=false;
+    spDo=a=>{if(a&&!paid.has(a))return;if(a)s.E-=a.cost;if(done)return;done=true;if(p.steps)s.f=((s.f+p.steps)%NF+NF)%NF;s.spin=p.spin;s.spinAcc=p.acc;if(ok.length)s.thr3={k:ok[ok.length-1]>0?'pivR':'pivL',t:1};if(p.trip)critSpin(s,p.trip)};
+    if(!paid.size)spDo(null)}
+  for(const a of s.queue){if(SP&&a.type==='pivot'){spDo(a);continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
     if(a.type==='burn'&&nbx===3)critBurn(s);
     if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;s.thr3={k:a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'',t:1}}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
     else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;s.thr3={k:a.dir>0?'pivR':'pivL',t:1}}
@@ -3133,13 +3137,13 @@ function render(){const dpr=devicePixelRatio;ctx.fillStyle='#04070c';ctx.fillRec
   for(const s of ships){if(s.dead||CINE)continue;const c=hp(s.q,s.r);ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;const x=sx(c.x)+R_*.98*Math.cos(a),y=sy(c.y)+R_*.98*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.strokeStyle=REL[rel(s)]+(s===P?'':'99');ctx.lineWidth=(s===P?2.5:1.5)*dpr;ctx.stroke();ctx.lineWidth=1}
   // drift arrows: one turn of coasting
   for(const s of ships){if(s.dead||CINE||G3&&G3.busy)continue;const a=posOf(s);let vq=s.vq,vr=s.vr;
-    if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=spinF(s);for(const x of s.queue){if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}}}
+    if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=s.f,_r=!spinOn()||s.queue.some(x=>x.type==='pivot')?0:1;const _st=spinOn()?spinPlan(s,spinDirs(s.queue,s)).steps:0;if(_r)f=((f+_st)%NF+NF)%NF;for(const x of s.queue){if(x.type==='pivot'){if(!spinOn())f=(f+x.dir+NF)%NF;else if(!_r){_r=1;f=((f+_st)%NF+NF)%NF}}if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}}}
     if(vq||vr){const v=hp(vq,vr);arrow(a,{x:a.x+v.x,y:a.y+v.y},!fr(s)?REL.foe+'cc':own(s)?s.color+(s===P&&phase==='decide'?'cc':'66'):REL.ally+'99',!fr(s)?[6,4]:[3,5])}
     /* Nov 27 (David): AI-run friendly ships show their planned moves too — the drift arrow above includes their queued burns; queued pivots show as a short tick at the new heading */
-    if(fr(s)&&isAI(s)&&phase==='decide'&&s.queue&&s.queue.some(x=>x.type==='pivot'||x.type==='burn')){let f=spinF(s);for(const x of s.queue){if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}
+    if(fr(s)&&isAI(s)&&phase==='decide'&&s.queue&&s.queue.some(x=>x.type==='pivot'||x.type==='burn')){let f=s.f,_r=!spinOn()||s.queue.some(x=>x.type==='pivot')?0:1;const _st=spinOn()?spinPlan(s,spinDirs(s.queue,s)).steps:0;if(_r)f=((f+_st)%NF+NF)%NF;for(const x of s.queue){if(x.type==='pivot'){if(!spinOn())f=(f+x.dir+NF)%NF;else if(!_r){_r=1;f=((f+_st)%NF+NF)%NF}}if(x.type==='burn')f=burnResult(s,x.a,f).f}
       if(f!==s.f){const h=fAng(f),L=HS*.9;ctx.save();ctx.strokeStyle=(own(s)?s.color:REL.ally)+'aa';ctx.lineWidth=2*devicePixelRatio;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(a.x+Math.cos(h)*L),sy(a.y+Math.sin(h)*L));ctx.stroke();ctx.restore()}}}
   const PT=P&&!P.dead?tgt(P):null;const AL=ships.filter(x=>!x.dead),DU=PT?[P,PT]:AL.length===2&&AL[0].team!==AL[1].team?AL:null;   /* Nov 26 (David): duels always show the range, even with every ship on AI */
-  if(DU&&!CINE&&!(G3&&G3.busy)){const [A1,B1]=DU,a=posOf(A1),b=posOf(B1);ctx.strokeStyle='rgba(150,190,220,.2)';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();ctx.setLineDash([]);
+  if(DU&&!CINE&&!G3){const [A1,B1]=DU,a=posOf(A1),b=posOf(B1);ctx.strokeStyle='rgba(150,190,220,.2)';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='rgba(180,210,235,.75)';ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillText(hexDist(A1,B1)+' hexes',sx((a.x+b.x)/2),sy((a.y+b.y)/2)-6*dpr)}
   for(const s of ships)if(!CINE&&!s.dead&&own(s)&&s.dark&&s.d.runDark){const p=posOf(s),R0=12*HS,a0=s.drawAng==null?fAng(s.f):s.drawAng,on=darkOn(s);   /* Run Dark: bow wedge (±60°), enemies inside marked green, outside red */
     ctx.save();ctx.fillStyle=on?'rgba(90,220,140,.07)':'rgba(200,200,120,.05)';ctx.strokeStyle=on?'rgba(90,220,140,.45)':'rgba(200,200,120,.35)';ctx.setLineDash([5,5]);ctx.lineWidth=devicePixelRatio;
@@ -3282,7 +3286,7 @@ function drawShip(s,pos,ang,alpha){const dpr=devicePixelRatio,X=sx(pos.x),Y=sy(p
   if(s.thr3&&s.thr3.t>0&&s.thr3.k){const k=s.thr3.k,al=Math.min(1,s.thr3.t*1.6),puff=(x,y,dx,dy)=>{const L=10+Math.random()*6;ctx.beginPath();ctx.moveTo(x-dy*2.6,y+dx*2.6);ctx.lineTo(x+dx*L,y+dy*L);ctx.lineTo(x+dy*2.6,y-dx*2.6);ctx.closePath();ctx.fill()};ctx.fillStyle=`rgba(190,224,255,${al})`;
     if(k==='rev'){puff(28,-6,1,0);puff(28,6,1,0)}else if(k==='pivR'){puff(22,-8,0,-1);puff(-26,8,0,1)}else if(k==='pivL'){puff(22,8,0,1);puff(-26,-8,0,-1)}else if(k==='rollR'||k==='rollL'){puff(-4,-10,0,-1);puff(-4,10,0,1)}}
   ctx.restore()}ctx.fillStyle=s.color;ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillStyle=REL[rel(s)];if(!CINE&&!G3&&(cam.s/dpr>=.55||s===P||s===PT)){const nm=s.name+(s.roll?[' ','  ⤾90°','  ⟲180°','  ⤿90°'][s.roll]:'')+(own(s)?(s.ai?' (AI)':''):'')+(nTeams()>2&&!fr(s)?' ['+TLET[s.team]+']':'')+(fr(s)&&!own(s)?(s.owner!=null?' (P'+(s.owner+1)+')':' (ally)'):''),ly=Y+48*sc+8*dpr;
-    {const vt=`  v ${vlen(s.vq,s.vr)}`;ctx.font=`bold ${12*dpr}px monospace`;const w1=ctx.measureText(nm).width,w2=ctx.measureText(vt).width,x0=X-(w1+w2)/2;ctx.textAlign='left';ctx.fillText(nm,x0,ly);ctx.fillStyle=REL2[rel(s)];ctx.fillText(vt,x0+w1,ly);ctx.textAlign='center';const rt=rotLabel(s);if(rt){ctx.font=`${11*dpr}px monospace`;ctx.fillText(rt,X,ly+14*dpr)}}}   /* Dec 12 (David): the ship's current rotation, under its name *//* speed after every ship's name: enemies yellow, yours light blue (Nov 20, David) */if(PT===s&&!CINE&&!(G3&&G3.busy)){ctx.strokeStyle='#ffd24d';ctx.lineWidth=1.5*dpr;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(X,Y,52*sc,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1}}
+    {const vt=`  v ${vlen(s.vq,s.vr)}`;ctx.font=`bold ${12*dpr}px monospace`;const w1=ctx.measureText(nm).width,w2=ctx.measureText(vt).width,x0=X-(w1+w2)/2;ctx.textAlign='left';ctx.fillText(nm,x0,ly);ctx.fillStyle=REL2[rel(s)];ctx.fillText(vt,x0+w1,ly);ctx.textAlign='center';const rt=rotLabel(s);if(rt){ctx.font=`${11*dpr}px monospace`;ctx.fillText(rt,X,ly+14*dpr)}}}   /* Dec 12 (David): the ship's current rotation, under its name *//* speed after every ship's name: enemies yellow, yours light blue (Nov 20, David) */if(PT===s&&!CINE&&!G3){ctx.strokeStyle='#ffd24d';ctx.lineWidth=1.5*dpr;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(X,Y,52*sc,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1}}
 
 // ---- flow: fleet builder ----
 const fleet=[[],[],[],[],[],[],[],[]];const MAXSHIPS=20;
@@ -4669,7 +4673,7 @@ function b3Ent(s){const b=B3,T=b.T,d=s.d,build=SY_modelFor(s.key||''),model=buil
     fragmentShader:'uniform vec3 uCol;uniform float uOp;uniform float uFl;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2);gl_FragColor=vec4(uCol*(f*uOp+uFl*(0.2+0.8*f)),1.0);}'}));
   bub.scale.set(sz.x*k*.62,Math.max(sz.y,sz.z)*k*.66,Math.max(sz.y,sz.z)*k*.66);bub.position.set(x0*spr+c.x*k,0,0);bub.renderOrder=5;g.add(bub);
   /* the ship's name and speed: a small crisp label that always faces the camera and keeps the same size on screen (Chase and Free; Overhead uses the 2D map's own labels) */
-  const lc=document.createElement('canvas');lc.width=640;lc.height=128;const lab=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(lc),depthTest:false,transparent:true,sizeAttenuation:false}));lab.renderOrder=20;lab.userData={c:lc,txt:'',hz:sz.z*k/2};b.scene.add(lab);
+  const lc=document.createElement('canvas');lc.width=640;lc.height=128;const lab=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(lc),depthTest:false,transparent:true,sizeAttenuation:false}));lab.renderOrder=20;lab.userData={c:lc,txt:'',hz:sz.z*k/2,rad:Math.max(sz.x,sz.y,sz.z)*k/2};b.scene.add(lab);
   const e={lab,bub,g,tilt,model,mt,M,mounts:[...all],eng,thr,base,k,U:spr/k,x0,cy:c.y,ln:0,roll:0,lvl:-1,mlvl:0,marks:null};b.ents.set(s,e);return e}
 function b3Mount(s,key,out){const e=B3.ents.get(s),m=e&&(e.mt[key]||(key&&key.startsWith('pcr')?e.M.cg[0]:null));if(!e||!m){const q=posOf(s);return out.set(q.x,-q.y,B3Z)}
   if(m.node)return m.node.localToWorld(out.set(.5,0,.15));return e.model.ship.localToWorld(out.copy(m.p))}
@@ -4691,9 +4695,10 @@ function b3Marks(s,e,lvl){const b=B3,T=b.T,ms=e.model.ship;if(e.marks){ms.remove
 let b3Tick=0;
 function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof ships!=='undefined'&&ships.length&&phase!=='select';if(bar)bar.style.display=inBattle?'flex':'none';
   /* on a phone the camera bar sits just under the two status cards at the top, whatever their height (Dec 12: it was hiding behind them) */
-  if(bar&&inBattle&&b3Tick++%20===0){let top=6;if(typeof MOB!=='undefined'&&MOB)for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}bar.style.top=top+'px'}
+  if(bar&&inBattle&&b3Tick++%10===0){let top=6;{/* Dec 13 (David): the damage-control banner sits in the same place — the camera bar drops below it while it is showing */const dc=document.getElementById('dcAlert');if(dc&&!(typeof MOB!=='undefined'&&MOB)){const r=dc.getBoundingClientRect();if(r.height&&getComputedStyle(dc).display!=='none')top=Math.max(top,r.bottom+6)}}if(typeof MOB!=='undefined'&&MOB)for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}bar.style.top=top+'px'}
   if(!b3on()||!inBattle){if(B3&&B3.el)B3.el.style.display='none';return false}
   const b=B3,T=b.T,top=B3MODE==='top',dpr=devicePixelRatio;b.el.style.display='block';b.frame++;
+  b.PT=typeof P!=='undefined'&&P&&!P.dead?tgt(P):null;if(b.PT&&b.PT.dead)b.PT=null;
   if(!top)easeHeadings();   /* Dec 13: headings turn smoothly every frame (Overhead gets this from the 2D map's own draw) */
   const w=innerWidth,h=innerHeight;
   /* Dec 12 (David: Chase and Free still stutter on his PC, Overhead does not). Those two views fill the whole screen with the hex plane, which Overhead does not draw, so they cost the graphics card far more.
@@ -4712,7 +4717,7 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   b.aim.clear();for(const f of fx)if(f.b3s!=null&&f.x1!=null&&f.b3k)b.aim.set(f.b3s+':'+f.b3k,f);
   const now=performance.now()/1000,gl=.5+.5*Math.sin(now*7);b.gashM.color.setRGB(1,.3+.14*gl,.04);b.gashC.color.setRGB(1,.72+.2*gl,.35+.2*gl);b.wreckM.emissiveIntensity=.08+.16*gl;   // gashes and wrecked weapons smoulder
   for(let si=0;si<ships.length;si++){const s=ships[si],vis=!s.dead||hulkShown(s);let e=b.ents.get(s);if(!vis){if(e){e.g.visible=false;e.lab.visible=false}continue}if(!e)e=b3Ent(s);const p=posOf(s);
-    {const L=e.lab,show=!top&&!CINE&&!s.dead;L.visible=show;if(show){const txt=s.name+(own(s)&&s.ai?' (AI)':'')+'  v '+vlen(s.vq,s.vr),rtx=rotLabel(s),key=txt+'|'+rtx+'|'+rel(s);
+    {const L=e.lab,show=!top&&!CINE&&!s.dead;L.visible=show;if(show){const txt=s.name+(own(s)&&s.ai?' (AI)':'')+(s===b.PT?'':'  v '+vlen(s.vq,s.vr)),rtx=rotLabel(s),key=txt+'|'+rtx+'|'+rel(s);
       if(key!==L.userData.txt){L.userData.txt=key;const c=L.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 34px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=7;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(txt,c.width/2,32);g2.fillStyle=REL[rel(s)];g2.fillText(txt,c.width/2,32);if(rtx){g2.font='bold 28px monospace';g2.strokeText(rtx,c.width/2,96);g2.fillStyle=REL2[rel(s)];g2.fillText(rtx,c.width/2,96)}L.material.map.needsUpdate=true}
       const hpx=20,sc=hpx/Math.max(1,h)*2*Math.tan(b.persp.fov*Math.PI/360);L.scale.set(sc*10,sc*2,1);L.position.set(p.x,-p.y,B3Z-L.userData.hz-7)}}
     if(top){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(s.drawAng==null)s.drawAng=fAng(f)}
@@ -4750,6 +4755,14 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
     b.v1.set(p.x,-p.y,B3Z);if(m._b3===undefined){const e=b.ents.get(m.owner);m._b3=null;if(e&&e.M.ln.length&&m.ppx&&phase==='moving'&&Math.hypot(m.ppx.x-m.owner.px.x,m.ppx.y-m.owner.px.y)<HS*1.5){const q=posOf(m.owner);m._b3=e.model.ship.localToWorld(b.v2.copy(e.M.ln[e.ln++%e.M.ln.length])).clone().sub(new T.Vector3(q.x,-q.y,B3Z))}}
     if(m._b3&&phase==='moving'&&aK<1)b.v1.addScaledVector(m._b3,1-aK);else if(m._b3&&phase!=='moving')m._b3=null;
     b3MslSet(o,b.v1.x,b.v1.y,b.v1.z,m.h||0,m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'',Math.max(1,mul*.8))}
+  /* Dec 13 (David): in Chase and Free the range and the target's speed are not painted on the hex plane. The ship you are locked onto wears a targeting reticle, with its range and speed under it. */
+  {if(!b.ret){const c=document.createElement('canvas');c.width=c.height=128;const g2=c.getContext('2d');g2.strokeStyle='#ffd24d';g2.lineWidth=5;g2.lineCap='square';const m=8,L=30;for(const [x,y,dx,dy] of [[m,m,1,1],[128-m,m,-1,1],[m,128-m,1,-1],[128-m,128-m,-1,-1]]){g2.beginPath();g2.moveTo(x+dx*L,y);g2.lineTo(x,y);g2.lineTo(x,y+dy*L);g2.stroke()}
+      b.ret=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true,opacity:.9}));b.ret.renderOrder=19;b.scene.add(b.ret);
+      const c2=document.createElement('canvas');c2.width=384;c2.height=48;b.retT=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c2),depthTest:false,transparent:true,sizeAttenuation:false}));b.retT.renderOrder=21;b.retT.userData={c:c2,key:''};b.scene.add(b.retT)}
+    const tg=!top&&!CINE&&b.PT?b.PT:null,te=tg&&b.ents.get(tg),on=!!(te&&te.g.visible);b.ret.visible=b.retT.visible=on;
+    if(on){const q=posOf(tg),R=te.lab.userData.rad*1.25,pos=new T.Vector3(q.x,-q.y,B3Z);b.ret.position.copy(pos);b.ret.scale.set(2*R,2*R,1);
+      const txt=hexDist(P,tg)+' hexes  ·  v '+vlen(tg.vq,tg.vr),o=b.retT;if(o.userData.key!==txt){o.userData.key=txt;const c=o.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 28px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=6;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(txt,c.width/2,c.height/2);g2.fillStyle='#ffd24d';g2.fillText(txt,c.width/2,c.height/2);o.material.map.needsUpdate=true}
+      const vh=Math.max(1,b.R.domElement.clientHeight),sh=18/vh*2*Math.tan(b.persp.fov*Math.PI/360),d=Math.max(1,b.persp.position.distanceTo(pos));o.scale.set(sh*8,sh,1);o.position.copy(pos);o.center.set(.5,1+R/(sh*d)+.15)}}
   b3Fx(top?1.3/cam.s:.9);
   /* cameras */
   const C=camShip();
