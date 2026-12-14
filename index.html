@@ -3091,8 +3091,10 @@ function camFocusToggle(){pan.x=pan.y=0;zoomMul=1;cam.focus=!cam.focus;if(!cam.f
 /* Each ship's drawn heading swings smoothly toward its real facing, a quarter of the way each frame.
    Dec 13 (David's 3D stutter, found): this used to live inside the 2D map's draw. Chase and Free only run that draw when the hex plane is repainted, a few times a second or less, so in those views
    every turn advanced in jerks while the frame rate itself was a steady 60. It now runs once per frame in every view. */
-function easeHeadings(){for(const s of ships)if(!s.dead||hulkShown(s)){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
-    s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*.25}}
+let B3HOLD=false;   // true while the 3D view is letting a turn finish before the shots are shown
+function easeHeadings(){const v3=typeof b3on==='function'&&b3on()&&B3MODE!=='top';for(const s of ships)if(!s.dead||hulkShown(s)){let f=s.f;if(phase==='resolving'&&s.preF!=null&&!v3)f=s.preF;   /* Dec 13 (David): in Chase and Free the turn plays first, then the shooting; 2D and Overhead still show the shots first and the pivot after */
+    if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
+    s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*(v3?.09:.25)}}   /* Dec 13 (David): turns play a little slower in the 3D views */
 function updateCam(dt){if(phase==='over')return;const C=camShip();if(!C)return;const dpr=devicePixelRatio,m=70*dpr;
   const K=cam.kill;if(K){if(!fx.some(f=>f.type==='hulk'&&f.n===K.n&&f.d>0))K.hold-=dt;if(K.hold<=0)cam.kill=null}
   if(cam.focus){const A=posOf(C);const want=(cam.focusS||.9*dpr)*zoomMul;cam.s+=(want-cam.s)*Math.min(1,dt*4);cam.x+=(A.x+pan.x-cam.x)*Math.min(1,dt*6);cam.y+=(A.y+pan.y-cam.y)*Math.min(1,dt*6);return}
@@ -3843,10 +3845,12 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
   $('ranim').addEventListener('click',()=>{reducedAnim=!reducedAnim;updRanim();log(`Animations: ${reducedAnim?'reduced — PD and interceptors all at once, then impacts all at once':'full — one missile event after another'}`,'dim')});
   let last=performance.now();
   function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
-    if(phase==='moving'){animT+=dt*1000;if(animT>=ANIM&&msHold>0)msHold-=dt;else if(animT>=ANIM&&MP.role!=='guest'){for(const s of ships)s.ppx=null;for(const m of missiles)m.ppx=null;phase='post';afterMove()}}
-    if(phase==='resolving'&&MP.role!=='guest'){resolveT-=dt;if(resolveT<=0)finishResolve()}
+    if(phase==='moving'){animT+=dt*1000;if(animT>=ANIM&&msHold>0)msHold-=dt;else if(animT>=ANIM&&animT<ANIM+1600&&typeof b3Turning==='function'&&b3Turning()){/* Dec 13 (David): in 3D a turn or roll finishes before anyone fires */}else if(animT>=ANIM&&MP.role!=='guest'){for(const s of ships)s.ppx=null;for(const m of missiles)m.ppx=null;phase='post';afterMove()}}
+    /* Dec 13 (David): in the 3D views the shooting waits (up to 1.6 s) until every ship has finished swinging onto its heading or completing its roll */
+    const hold3=phase==='resolving'&&typeof b3Turning==='function'&&b3Turning()&&(loop.h3=(loop.h3||0)+dt)<1.6;if(phase!=='resolving')loop.h3=0;B3HOLD=hold3;
+    if(phase==='resolving'&&MP.role!=='guest'&&!hold3){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
-    for(const f of fx){if(!f._cc&&SCEN&&SCENARIOS[SCEN.id].cull){f._cc=1;const ax=f.x1??f.x,ay=f.y1??f.y;if(ax!=null&&!inCam(ax,ay)&&(f.x2==null||!inCam(f.x2,f.y2))&&f.type!=='hvis'&&f.type!=='wvis'&&f.type!=='hulk'){f.d=0;f.t=0;f.snd=null;continue}}if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}fx=fx.filter(f=>f.t>0);
+    if(!hold3)for(const f of fx){if(!f._cc&&SCEN&&SCENARIOS[SCEN.id].cull){f._cc=1;const ax=f.x1??f.x,ay=f.y1??f.y;if(ax!=null&&!inCam(ax,ay)&&(f.x2==null||!inCam(f.x2,f.y2))&&f.type!=='hvis'&&f.type!=='wvis'&&f.type!=='hulk'){f.d=0;f.t=0;f.snd=null;continue}}if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}if(!hold3)fx=fx.filter(f=>f.t>0);
     for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2);if(s.thr3&&s.thr3.t>0)s.thr3.t=Math.max(0,s.thr3.t-dt*1.2)}
     if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);if(!b3Render())render();requestAnimationFrame(loop)}   /* Dec 11: b3Render (battle3d.js) draws the frame itself when the 3D view is on */
   requestAnimationFrame(loop)}
@@ -4708,6 +4712,8 @@ function b3Marks(s,e,lvl){const b=B3,T=b.T,ms=e.model.ship;if(e.marks){ms.remove
   ms.position.copy(pos);ms.scale.setScalar(sc);par.add(ms);ms.add(G);e.marks=G}
 /* ---- one frame ---- */
 let b3Tick=0;
+/* true while any ship in the Chase or Free view is still swinging onto its heading or finishing a roll — the game waits for it before the shooting starts */
+function b3Turning(){if(!b3on()||B3MODE==='top'||!B3||!B3.ents)return false;for(const [s,e] of B3.ents){if(s.dead||!e.g.visible)continue;if(s.drawAng!=null&&Math.abs(norm(fAng(s.f)-s.drawAng))>.035)return true;if(Math.abs((s.roll||0)*Math.PI/2-e.roll)>.05)return true}return false}
 function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof ships!=='undefined'&&ships.length&&phase!=='select';if(bar)bar.style.display=inBattle?'flex':'none';
   /* on a phone the camera bar sits just under the two status cards at the top, whatever their height (Dec 12: it was hiding behind them) */
   if(bar&&inBattle&&b3Tick++%10===0){let top=6;{/* Dec 13 (David): the damage-control banner sits in the same place — the camera bar drops below it while it is showing */const dc=document.getElementById('dcAlert');if(dc&&!(typeof MOB!=='undefined'&&MOB)){const r=dc.getBoundingClientRect();if(r.height&&getComputedStyle(dc).display!=='none')top=Math.max(top,r.bottom+6)}}if(typeof MOB!=='undefined'&&MOB)for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}bar.style.top=top+'px'}
@@ -4737,7 +4743,8 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
       const hpx=20,sc=hpx/Math.max(1,h)*2*Math.tan(b.persp.fov*Math.PI/360);L.scale.set(sc*10,sc*2,1);L.position.set(p.x,-p.y,B3Z-L.userData.hz-7)}}
     if(top){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(s.drawAng==null)s.drawAng=fAng(f)}
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
-    e.roll+=(((s.roll||0)*Math.PI/2)-e.roll)*.15;/* Dec 12 (David, corrected): evasive action is a back-and-forth jink — the hull slides sideways and back with the flank thrusters firing, as in 2D. No roll. */
+    e.roll+=(((s.roll||0)*Math.PI/2)-e.roll)*.07;   /* Dec 13: rolls play a little slower */
+    /* Dec 12 (David, corrected): evasive action is a back-and-forth jink — the hull slides sideways and back with the flank thrusters firing, as in 2D. No roll. */
     {const jp=typeof evading==='function'&&evading(s)?Math.min(1,jinkP(s)):1;e.tilt.rotation.x=e.roll;e.tilt.position.y=jp<1?Math.sin(2*Math.PI*jp)*Math.sin(Math.PI*jp)*1.4*HX*.28:0}
     /* damage: the hull darkens in three steps as it is lost, a dead hulk goes grey, and a hit flashes it */
     const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.07*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.22,fl*.16,fl*.1)   /* Dec 12: a hit flash is a brief warm glow — it had been washing the whole hull white */}}
@@ -4816,7 +4823,7 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
   const ball=(x,y,z,r,col,al)=>{const m=b.balls.get();m.position.set(x,y,z);m.scale.setScalar(Math.max(r,px*.8));m.material.color.set(col);m.material.opacity=al};
   const ring=(x,y,z,r,col,al)=>{const m=b.rings.get();m.position.set(x,y,z);m.scale.setScalar(r);m.material.color.set(col);m.material.opacity=al};
   const vh=Math.max(1,b.R.domElement.clientHeight),tsc=17/vh*2*Math.tan(b.persp.fov*Math.PI/360);
-  for(const f of fx){if(f.d>0||f.max==null)continue;const a=Math.max(0,Math.min(1,f.t/f.max)),k=1-a,ty=f.type;
+  for(const f of fx){if(f.d>0||f.max==null||B3HOLD)continue;const a=Math.max(0,Math.min(1,f.t/f.max)),k=1-a,ty=f.type;
     if(ty==='text'){/* damage numbers and notes: small labels facing the camera (Chase and Free; Overhead shows the 2D map's own) */if(B3MODE==='top'||CINE||f.x==null)continue;const o=b.txts.get(),key=f.text+'|'+f.color;if(o.userData.key!==key){o.userData.key=key;const c=o.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 28px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=6;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(f.text,c.width/2,c.height/2);g2.fillStyle=f.color||'#fff';g2.fillText(f.text,c.width/2,c.height/2);o.material.map.needsUpdate=true}o.material.opacity=a;o.scale.set(tsc*8,tsc,1);o.position.set(f.x,-f.y,Z+10);continue}
     if(f.x1!=null){/* a shot: from the mount that fired it (when the effect says which) to its target at the ships' height */
       let x1=f.x1,y1=-f.y1,z1=Z;const s=f.b3s!=null?ships[f.b3s]:null;if(s&&b.ents.get(s)){b3Mount(s,f.b3k,B);x1=B.x;y1=B.y;z1=B.z}
