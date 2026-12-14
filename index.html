@@ -4345,11 +4345,11 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
 // ten launchers: three on each diagonal face, STACKED VERTICALLY one above the other at the middle of the face (David, Dec 14 — they used to step along it); two in the front of the dorsal block and two in its ventral twin
 for(const s of[1,-1])for(const z of[-.9,0,.9])launcher(XD0+(XD1-XD0)*.5,s*(HW+(FW-HW)*.5),z);
 /* hangar bays (Dec 14, David): a framed bay with a two-leaf door set flush in the deck, as on the Condor */
-function hangar(p,n,w,h){const g=frameN(p,n);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
+function hangar(p,n,w,h,rot=0){const g0=frameN(p,n),g=new THREE.Group();g.rotation.z=rot;g0.add(g);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
   const dr=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),darkM);dr.position.z=.025;g.add(dr);const sm=new THREE.Mesh(new THREE.BoxGeometry(w,.035,.05),muzM);sm.position.z=.035;g.add(sm);
   for(const y of[-h*.38,h*.38]){const st=new THREE.Mesh(new THREE.BoxGeometry(w*.6,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}}
-// four bays for the four craft: one in the deck each side of the dorsal block, and one under each
-for(const sg of[1,-1])for(const s of[1,-1])hangar([2.6,s*(SW+HW)/2,sg*HH],[0,0,sg],1.7,1.3);
+// two bays, dorsal, one each side: on the deck where the hull runs out from the centre to the pod, set at the angle of that diagonal edge (David, Dec 14)
+{const a=Math.atan2(FW-HW,XD1-XD0);for(const s of[1,-1])hangar([5.05,s*2.35,HH],[0,0,1],1.5,.9,s*a)}
 for(const sg of[1,-1])for(const y of[.3,-.3])launcher(XF(HH+BH/2),y,sg*(HH+BH/2));
 // the two heavy spinal coilguns on the nose face, STACKED VERTICALLY, one above the other (David, Dec 12 — not side by side). Each sits flat on the raked face: housing, muzzle and bore lean with it
 for(const z of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
@@ -4556,11 +4556,11 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
 // six launchers: three on each diagonal face, STACKED VERTICALLY one above the other at the middle of the face (David, Dec 14)
 for(const s of[1,-1])for(const z of[-.6,0,.6])launcher(XD0+(XD1-XD0)*.5,s*(HW+(DW-HW)*.5),z);
 /* hangar bays (Dec 14, David): a framed bay with a two-leaf door set flush in the deck, as on the Condor */
-function hangar(p,n,w,h){const g=frameN(p,n);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
+function hangar(p,n,w,h,rot=0){const g0=frameN(p,n),g=new THREE.Group();g.rotation.z=rot;g0.add(g);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
   const dr=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),darkM);dr.position.z=.025;g.add(dr);const sm=new THREE.Mesh(new THREE.BoxGeometry(w,.035,.05),muzM);sm.position.z=.035;g.add(sm);
   for(const y of[-h*.38,h*.38]){const st=new THREE.Mesh(new THREE.BoxGeometry(w*.6,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}}
-// two bays for the two craft, in the deck each side of the stern notch
-for(const s of[1,-1])hangar([2.5,s*(NY+HW)/2,HH],[0,0,1],1.3,.95);
+// two bays for the two craft, side by side on the centreline of the deck, in the open space between the stern notch and the diagonals (David, Dec 14)
+for(const s of[1,-1])hangar([3.75,s*.68,HH],[0,0,1],1.5,.95);
 // the two heavy spinal coilguns on the raked nose face, stacked vertically (David, Dec 12)
 for(const z of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
   const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.7),cgM);h.position.x=.06;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.26,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.1;g.add(m);
@@ -4569,7 +4569,7 @@ for(const z of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.
 for(const y of[.6,-.6]){pd([L-.6,y,HH],[0,0,1]);pd([NOSE(-HH)-.6,y,-HH],[0,0,-1])}
 for(const s of[1,-1])for(const z of[.55,-.55])pd([NOSE(z)-.6,s*FW,z],[0,s,0]);
 for(const s of[1,-1]){pd([4.2,s*(HW-.45),HH],[0,0,1]);pd([4.2,s*(HW-.45),-HH],[0,0,-1]);pd([.6,s*(HW-.5),HH],[0,0,1])}
-pd([3.2,0,HH],[0,0,1]);
+pd([5.3,0,HH],[0,0,1]);   // moved forward of the hangar doors (it stood at 3.2, where they are now)
 // engines (a guess): a large bell on the stern of each side of the aft block, a smaller one set in the notch
 {const bell=(x,y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(x-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(x-.06,y,z);ship.add(c)};
  bell(0,(NY+HW)/2,0,.72,.8);bell(0,-(NY+HW)/2,0,.72,.8);bell(NX,0,0,.6,.7)}
