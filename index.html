@@ -205,7 +205,7 @@ body.mob #bar .bpiv{min-width:0;width:100%;box-sizing:border-box}body.mob #bar .
 <div id="rside"></div>
 <div id="dcAlert"></div>
 <div id="bar"></div>
-<div id="help"><span id="keyhelp" style="display:none"><span class="k">W</span><span class="k">X</span> accel/reverse · <span class="k">S</span> reverse · <span class="k">Z</span><span class="k">C</span> (or <span class="k">Q</span><span class="k">E</span>) pivot 30° · <span id="rollhelp" style="display:none"><span class="k">A</span><span class="k">D</span> roll 22.5° · </span><span class="k">J</span> evade · <span class="k">Tab</span> ship · <span class="k">T</span> target · <span class="k">⌫</span> undo · <span class="k">Enter</span> go · <span class="k">F</span> fire/damage-control tab · <span class="k">V</span> arcs · <span class="k">R</span> centre on ship · </span>master <input id="mastervolB" type="range" min="0" max="100" step="1" value="100" autocomplete="off" title="Master volume (everything)" style="width:80px;vertical-align:middle;accent-color:#6fb6ff;cursor:pointer"> · <span class="k">M</span> music <input id="musicvolB" type="range" min="0" max="100" step="1" value="40" autocomplete="off" title="Music volume" style="width:80px;vertical-align:middle;accent-color:#5ad18c;cursor:pointer"> · <span class="k">N</span> fx · speed <select id="anim"><option value="350">slow</option><option value="170" selected>normal</option><option value="70">fast</option></select> · <button id="ranim" class="btn" style="padding:1px 7px;font-size:11px" title="Reduced animations: every point-defense shot and interceptor plays at once, then every missile impact at once (instead of one after another). Turns on automatically in battles with more than 6 ships; click to switch any time.">Anim: full</button> · <span class="k">K</span> <button class="btn sm" id="cinebtn" title="Cinematic mode: hide everything on the map except the ships, missiles, craft and weapon fire (names, hexes, arrows, range lines, arcs, damage numbers, banners). K toggles it.">🎬 Cinematic</button></div>
+<div id="help"><span id="keyhelp" style="display:none"><span class="k">W</span><span class="k">X</span> accel/reverse · <span class="k">S</span> reverse · <span class="k">Z</span><span class="k">C</span> (or <span class="k">Q</span><span class="k">E</span>) pivot 30° · <span id="rollhelp" style="display:none"><span class="k">A</span><span class="k">D</span> roll 22.5° · </span><span class="k">J</span> evade · <span class="k">Tab</span> ship · <span class="k">T</span> target · <span class="k">⌫</span> undo · <span class="k">Enter</span> go · <span class="k">F</span> fire/damage-control tab · <span class="k">V</span> arcs · <span class="k">R</span> centre on ship · </span>master <input id="mastervolB" type="range" min="0" max="100" step="1" value="100" autocomplete="off" title="Master volume (everything)" style="width:80px;vertical-align:middle;accent-color:#6fb6ff;cursor:pointer"> · <span class="k">M</span> music <input id="musicvolB" type="range" min="0" max="100" step="1" value="40" autocomplete="off" title="Music volume" style="width:80px;vertical-align:middle;accent-color:#5ad18c;cursor:pointer"> · <span class="k">N</span> fx · speed <input id="aspd" type="range" min="25" max="300" step="5" value="100" autocomplete="off" title="Animation speed: how fast moves, shots, explosions and every other animation play. Does not change the rules or the time you have to give orders. In an online game the host sets it for everyone." style="width:80px;vertical-align:middle;accent-color:#7fd6ff;cursor:pointer"> <span id="aspdv" style="display:inline-block;min-width:34px">1×</span> · <button id="ranim" class="btn" style="padding:1px 7px;font-size:11px" title="Reduced animations: every point-defense shot and interceptor plays at once, then every missile impact at once (instead of one after another). Turns on automatically in battles with more than 6 ships; click to switch any time.">Anim: full</button> · <span class="k">K</span> <button class="btn sm" id="cinebtn" title="Cinematic mode: hide everything on the map except the ships, missiles, craft and weapon fire (names, hexes, arrows, range lines, arcs, damage numbers, banners). K toggles it.">🎬 Cinematic</button></div>
 <div id="start" class="overlay"><div class="box" style="max-width:980px">
  <h1 style="display:flex;align-items:center;gap:12px">SPACE HEX TACTICS <button class="btn" id="tomodes" style="font-size:12px;margin-left:auto" title="Skirmish, Scenario or Campaign">◂ Game modes</button></h1>
  <div class="dim">Build up to 8 fleets and put them on teams (same team = allies). You command your own fleet; AI fleets fight on their own.</div>
@@ -1504,8 +1504,12 @@ function fireHist(t){const L=t.fireLog||[];const seen=new Set(),out=[];for(let i
     return `<div class="${cls}"><b>${e.ab}</b> ${what} · ${when(e.T)} <span class="dim">(${ago?ago+' imp ago':'just now'}${e.at!==t.name?'':''}${nxt})</span></div>`}).join('')}</div>`}
 /* Nov 22 (David): a destroyed ship stays on the map until every damage animation that hit it has played, then explodes */
 let deathQ=[],reducedAnim=false;
+/* Dec 14 (David): animation speed, 0.25× to 3×, on a slider (it replaces slow / normal / fast). In an online game the host's setting is sent to every player and their sliders lock to it. */
+let ASPD=1;function updASpd(){const e=$('aspd'),v=$('aspdv'),g=typeof MP!=='undefined'&&MP.role==='guest';if(e){e.value=Math.round(ASPD*100);e.disabled=g;e.style.opacity=g?.5:1;e.dataset.t=e.dataset.t||e.title;e.title=g?'Animation speed — set by the host':e.dataset.t}if(v)v.textContent=(+ASPD.toFixed(2))+'×'}
+function setASpd(x,remote){ASPD=Math.max(.25,Math.min(3,x||1));if(!remote)try{localStorage.setItem('shtASpd',ASPD)}catch(_){}updASpd()}
 function flushDeaths(delay){const L=deathQ;deathQ=[];const f0=FXD;for(const t of L){FXD=delay;const p={x:t.px.x,y:t.px.y};
   burst(p,110,'#ffcf6b',true);burst(p,40,'#ffffff');burst(p,50,t.color||'#ff8a5a',true);ring(p,HS*1.4,'#ffb36b',true);ring(p,HS*.8,'#fff3c4',true);sfxAt('boom',1);
+  fx.push({type:'boom3',x:p.x,y:p.y,r:30,si:ships.indexOf(t),sd:(t.q*31+t.r*17+T)|0,t:2.6,max:2.6,d:delay});   /* Dec 14 (David): the 3D explosion (battle3d.js draws it; the 2D map keeps its own burst and rings) */
   fx.push({type:'hulk',n:t.name,t:.05,max:.05,d:delay});if(typeof spawnDrift==='function'){const v=hp(t.vq,t.vr);spawnDrift(p.x,p.y,v.x,v.y,26,true,delay)}   // Nov 29 (David): wreckage drifts on for a turn
   /* Nov 26 (David): the camera stays on a target that dies until its explosion has played (plus 2.5 s), instead of jumping to the next target */
   {const C=camShip&&camShip();if(C&&C.target===t)cam.kill={p,n:t.name,hold:2.5}}}FXD=f0}
@@ -3294,7 +3298,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
     for(const g of G){if(g.n<2)continue;const t='×'+g.n+(g.k.endsWith('i')?' int':g.k.endsWith('d')?' dark':''),w=ctx.measureText(t).width,x=g.x+9*dpr,y=g.y-10*dpr;
       ctx.fillStyle='rgba(5,10,16,.85)';ctx.fillRect(x-3*dpr,y-7*dpr,w+6*dpr,14*dpr);ctx.strokeStyle=own(g.o)?'#7fd17f':fr(g.o)?'#6fb6ff':'#ff9a4d';ctx.lineWidth=dpr;ctx.strokeRect(x-3*dpr,y-7*dpr,w+6*dpr,14*dpr);
       ctx.fillStyle=ctx.strokeStyle;ctx.fillText(t,x,y+.5*dpr)}}
-  for(const f of fx){if(f.d>0)continue;if(B3ON&&f.type!=='text'&&f.type!=='cshot'&&f.type!=='ckill')continue;if(G3&&f.type==='text')continue;const a=clamp(f.t/f.max,0,1);
+  for(const f of fx){if(f.d>0)continue;if(B3ON&&f.type!=='text'&&f.type!=='cshot'&&f.type!=='ckill')continue;if(G3&&f.type==='text')continue;if(f.type==='boom3')continue;const a=clamp(f.t/f.max,0,1);
     if(f.type==='cshot'||f.type==='ckill'){if(typeof drawCraftFx==='function')drawCraftFx(f);continue}
     if(f.type==='lance'){const k=1-f.t/f.max,ext=Math.min(1,k/.22),fade=k<.22?1:Math.max(0,1-(k-.22)/.78);   // thrust out fast, then burn and fade
       const x1=sx(f.x1),y1=sy(f.y1),x2=sx(f.x1+(f.x2-f.x1)*ext),y2=sy(f.y1+(f.y2-f.y1)*ext),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,w=f.w*dpr*(.6+.4*fade);
@@ -3969,17 +3973,17 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
   canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(e.button===2)mouse.pan=true;if(e.button===0)clickMap(e)});addEventListener('mouseup',e=>{if(e.button===2)mouse.pan=false});
   canvas.addEventListener('mousemove',e=>{const nx=e.clientX*devicePixelRatio,ny=e.clientY*devicePixelRatio;if(mouse.pan&&mouse.x!=null){pan.x-=(nx-mouse.x)/cam.s;pan.y-=(ny-mouse.y)/cam.s}mouse.x=nx;mouse.y=ny});
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoomMul=clamp(zoomMul*(e.deltaY>0?.9:1.1),.2,4)},{passive:false});
-  $('anim').addEventListener('change',e=>{ANIM=+e.target.value});
+  {const e=$('aspd');if(e){e.addEventListener('input',()=>{if(MP.role==='guest'){updASpd();return}setASpd(+e.value/100)});try{const v=+localStorage.getItem('shtASpd');if(v>=.25&&v<=3)ASPD=v}catch(_){}updASpd()}}
   $('ranim').addEventListener('click',()=>{reducedAnim=!reducedAnim;updRanim();log(`Animations: ${reducedAnim?'reduced — PD and interceptors all at once, then impacts all at once':'full — one missile event after another'}`,'dim')});
   let last=performance.now();
-  function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  function loop(now){const rdt=Math.min(.05,(now-last)/1000),dt=rdt*ASPD;last=now;   /* Dec 14 (David): the animation speed slider scales the clock every animation runs on (the camera keeps real time) */
     if(phase==='moving'){animT+=dt*1000;if(animT>=ANIM&&msHold>0)msHold-=dt;else if(animT>=ANIM&&MP.role!=='guest'){for(const s of ships)s.ppx=null;for(const m of missiles)m.ppx=null;phase='post';afterMove()}}
     const hold3=false;
     if(phase==='resolving'&&MP.role!=='guest'&&!hold3){resolveT-=dt;if(resolveT<=0)finishResolve()}
     if(deathQ.length&&phase!=='moving')flushDeaths(0);
     if(!hold3)for(const f of fx){if(!f._cc&&SCEN&&SCENARIOS[SCEN.id].cull){f._cc=1;const ax=f.x1??f.x,ay=f.y1??f.y;if(ax!=null&&!inCam(ax,ay)&&(f.x2==null||!inCam(f.x2,f.y2))&&f.type!=='hvis'&&f.type!=='wvis'&&f.type!=='hulk'){f.d=0;f.t=0;f.snd=null;continue}}if(f.d>0){f.d-=dt;continue}if(f.snd&&!f.played){f.played=1;sfxRaw(...f.snd)}if(f.type==='hvis'&&!f.played){f.played=1;const sh_=ships[f.si];if(sh_)sh_.visHull=f.h}if(f.type==='wvis'&&!f.played){f.played=1;const w=typeof wings!=='undefined'&&wings.find(x=>x.id===f.wid);if(w&&w.nVis!=null&&f.n<w.nVis){if(typeof craftKillFx==='function')craftKillFx(w,w.nVis,f.n);w.nVis=f.n}}if(f.type==='note'&&!f.played){f.played=1;const x=ships[f.si];if(x&&own(x)&&!isAI(x))toast((f.cls==='bad'?'⚠ ':'⚡ ')+f.msg,f.cls==='bad'?'warnt':'')}f.t-=dt;if(f.type==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.97;f.vy*=.97}if(f.type==='deb'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.99;f.vy*=.99;f.rot+=f.vr*dt}if(f.type==='text')f.y-=14*dt}if(!hold3)fx=fx.filter(f=>f.t>0);
     for(const s of ships){if(s.flash)s.flash=Math.max(0,s.flash-dt);if(s.burnFx)s.burnFx=Math.max(0,s.burnFx-dt*1.2);if(s.thr3&&s.thr3.t>0)s.thr3.t=Math.max(0,s.thr3.t-dt*.95);if((!s.thr3||s.thr3.t<=0)&&s.thrQ&&s.thrQ.length&&phase!=='resolving')s.thr3={k:s.thrQ.shift(),t:1}}
-    if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(dt);if(!b3Render())render();requestAnimationFrame(loop)}   /* Dec 11: b3Render (battle3d.js) draws the frame itself when the 3D view is on */
+    if(phase!=='select'&&ships.length)leakDebris(dt);updateCam(rdt);if(!b3Render())render();requestAnimationFrame(loop)}   /* Dec 11: b3Render (battle3d.js) draws the frame itself when the 3D view is on */
   requestAnimationFrame(loop)}
 
 /* Nov 26 (David): show the sticky status strip only while the ship card's energy row is scrolled out of view */
@@ -4308,7 +4312,8 @@ const add=(m,g=ship)=>(g.add(m),m);
    Side: the main hull is one band 3 tall for the whole length; above and below the aft half stands a block 2 tall (the spine of the overhead view and its twin underneath),
    each a parallelogram — its outer edge runs from the stern to 4.35, its inner edge from 1.2 to 5.3 — so its front face is raked back and its plan is chamfered at the front.
    Extrapolated: the nose face (two heavy coilguns side by side), the engines, and anything on the underside that the side view does not show. */
-const HW=4.75, FW=1.5, HH=1.5, XD0=5.3, XD1=7.1, NX=2.1, SW=1.1, NY=2.4, BH=2;
+/* Dec 14 (David): the side engine and missile pods pulled in closer — the aft block is 7.8 across (it was 9.5 on the overhead sketch) */
+const HW=3.9, FW=1.5, HH=1.5, XD0=5.3, XD1=7.1, NX=2.1, SW=1.1, NY=2.4, BH=2;
 const RAKE=.95/BH, NOSE=z=>L-(HH-z)*RAKE;      // the nose face leans like the block fronts: full length at the deck, drawn in underneath
 {const P=[[0,SW],[NX,SW],[NX,NY],[0,NY],[0,HW],[XD0,HW],[XD1,FW],[L,FW]];const sh=new THREE.Shape();P.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));[...P].reverse().forEach(([x,y])=>sh.lineTo(x,-y));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:2*HH,bevelEnabled:false});g.translate(0,0,-HH);
@@ -4337,8 +4342,14 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
   const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.set(x+.255,y,z);ship.add(t);
   const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;mb.position.set(x+.3,y,z);ship.add(mb);
   const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.63,y,z);ship.add(mc)}
-// ten launchers: three on each diagonal face, at three heights (side sketch); two in the front of the dorsal block and two in its ventral twin
-for(const s of[1,-1])[[.25,-.9],[.5,0],[.75,.9]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(FW-HW)*t),z));
+// ten launchers: three on each diagonal face, STACKED VERTICALLY one above the other at the middle of the face (David, Dec 14 — they used to step along it); two in the front of the dorsal block and two in its ventral twin
+for(const s of[1,-1])for(const z of[-.9,0,.9])launcher(XD0+(XD1-XD0)*.5,s*(HW+(FW-HW)*.5),z);
+/* hangar bays (Dec 14, David): a framed bay with a two-leaf door set flush in the deck, as on the Condor */
+function hangar(p,n,w,h){const g=frameN(p,n);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),darkM);dr.position.z=.025;g.add(dr);const sm=new THREE.Mesh(new THREE.BoxGeometry(w,.035,.05),muzM);sm.position.z=.035;g.add(sm);
+  for(const y of[-h*.38,h*.38]){const st=new THREE.Mesh(new THREE.BoxGeometry(w*.6,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}}
+// four bays for the four craft: one in the deck each side of the dorsal block, and one under each
+for(const sg of[1,-1])for(const s of[1,-1])hangar([2.6,s*(SW+HW)/2,sg*HH],[0,0,sg],1.7,1.3);
 for(const sg of[1,-1])for(const y of[.3,-.3])launcher(XF(HH+BH/2),y,sg*(HH+BH/2));
 // the two heavy spinal coilguns on the nose face, STACKED VERTICALLY, one above the other (David, Dec 12 — not side by side). Each sits flat on the raked face: housing, muzzle and bore lean with it
 for(const z of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
@@ -4348,16 +4359,16 @@ for(const z of[.65,-.65]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);
 for(const y of[.9,-.9]){pd([L-.7,y,HH],[0,0,1]);pd([NOSE(-HH)-.7,y,-HH],[0,0,-1])}
 for(const s of[1,-1])for(const z of[.8,-.8])pd([NOSE(z)-.7,s*FW,z],[0,s,0]);
 for(const sg of[1,-1]){pd([2.4,0,sg*(HH+BH)],[0,0,sg]);for(const s of[1,-1])pd([2.9,s*SW,sg*(HH+BH/2)],[0,s,0])}
-for(const s of[1,-1])pd([4.5,s*4.25,HH],[0,0,1]);
+for(const s of[1,-1])pd([4.5,s*(HW-.5),HH],[0,0,1]);
 // engines (a guess): a large bell on the stern of each side of the aft block, one in the centre
 {const bell=(y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.06,y,z);ship.add(c)};
- bell(3.55,0,.95,.9);bell(-3.55,0,.95,.9);bell(0,0,.75,.8)}
+ bell((NY+HW)/2,0,.78,.9);bell(-(NY+HW)/2,0,.78,.9);bell(0,0,.75,.8)}
 
 /* Manoeuvring thrusters (Dec 12, David: extrapolate logical places). Side thrusters at bow and stern on each flank (a pivot fires one bow and the opposite stern), fore thrusters on the nose face for reverse burns, axial thrusters out on the wings or hull edges for rolling. */
 {const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
  for(const s of[1,-1]){th('side',[10.4,s*FW,0],[0,s,0],.2);th('side',[.9,s*HW,0],[0,s,0],.22)}                           // forward hull sides, and the flanks of the aft block at the stern
  for(const y of[1.05,-1.05])for(const z of[1.05,-1.05])th('fore',[NOSE(z),y,z],[1,0,-RAKE],.17);                             // four on the raked nose face, outside the coilguns
- for(const s of[1,-1])for(const y of[4.3,-4.3])th('axial',[1.0,y,s*HH],[0,0,s],.18)}                                          // top and bottom of the aft block, out at its edges
+ for(const s of[1,-1])for(const y of[HW-.45,-(HW-.45)])th('axial',[1.0,y,s*HH],[0,0,s],.18)}                                          // top and bottom of the aft block, out at its edges
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0x258f41,MATS,L,note:"From your overhead and side sketches; the front is extrapolated",key:[["#b9c2cc", "Laser turrets \u00d74 (triple)"], ["#e9eff6", "Coilguns \u00d72"], ["#4fd0e0", "PD guns \u00d716"], ["#f2d16b", "Launchers \u00d710"]]};
 };
@@ -4520,7 +4531,8 @@ const add=(m,g=ship)=>(g.add(m),m);
    Plan from the overhead sprite at the Heavy Cruiser's scale (56 units = 9.8 squares): the aft block 7 across and 4.9 long, a short diagonal in to the forward hull (2.1 across),
    and ONE wide notch in the middle of the stern, 2.8 across and 2.45 deep. Everything else follows the Heavy Cruiser: a single slab the same height as the forward hull is wide,
    the raked nose, coilguns on the nose face, a laser on the fore deck and one slung under it, one on each flank, launchers on the diagonal faces. */
-const HW=3.5, FW=1.05, HH=1.05, XD0=4.9, XD1=5.9, DW=1.4, NX=2.45, NY=1.4;
+/* Dec 14 (David): the side engine and missile pods pulled in closer — the aft block is 5.8 across (it was 7) */
+const HW=2.9, FW=1.05, HH=1.05, XD0=4.9, XD1=5.9, DW=1.4, NX=2.45, NY=1.4;
 const RAKE=.475, NOSE=z=>L-(HH-z)*RAKE;      // the nose face leans as on the Heavy Cruiser: full length at the deck, drawn in underneath
 {const P=[[NX,0],[NX,NY],[0,NY],[0,HW],[XD0,HW],[XD1,DW],[XD1,FW],[L,FW]];const sh=new THREE.Shape();P.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));[...P].reverse().forEach(([x,y])=>sh.lineTo(x,-y));sh.closePath();
  const g=new THREE.ExtrudeGeometry(sh,{depth:2*HH,bevelEnabled:false});g.translate(0,0,-HH);
@@ -4541,8 +4553,14 @@ function launcher(x,y,z){const c=new THREE.Mesh(new THREE.CylinderGeometry(.21,.
   const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.04,14),muzM);t.rotation.z=-Math.PI/2;t.position.set(x+.255,y,z);ship.add(t);
   const mb=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.3,10),mslM);mb.rotation.z=-Math.PI/2;mb.position.set(x+.3,y,z);ship.add(mb);
   const mc=new THREE.Mesh(new THREE.ConeGeometry(.105,.36,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.63,y,z);ship.add(mc)}
-// six launchers: three on each diagonal face, at three heights
-for(const s of[1,-1])[[.2,-.6],[.5,0],[.8,.6]].forEach(([t,z])=>launcher(XD0+(XD1-XD0)*t,s*(HW+(DW-HW)*t),z));
+// six launchers: three on each diagonal face, STACKED VERTICALLY one above the other at the middle of the face (David, Dec 14)
+for(const s of[1,-1])for(const z of[-.6,0,.6])launcher(XD0+(XD1-XD0)*.5,s*(HW+(DW-HW)*.5),z);
+/* hangar bays (Dec 14, David): a framed bay with a two-leaf door set flush in the deck, as on the Condor */
+function hangar(p,n,w,h){const g=frameN(p,n);const fr=new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.05),hull2);fr.position.z=.01;g.add(fr);
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(w,h,.05),darkM);dr.position.z=.025;g.add(dr);const sm=new THREE.Mesh(new THREE.BoxGeometry(w,.035,.05),muzM);sm.position.z=.035;g.add(sm);
+  for(const y of[-h*.38,h*.38]){const st=new THREE.Mesh(new THREE.BoxGeometry(w*.6,.03,.05),lnM);st.position.set(0,y,.03);g.add(st)}}
+// two bays for the two craft, in the deck each side of the stern notch
+for(const s of[1,-1])hangar([2.5,s*(NY+HW)/2,HH],[0,0,1],1.3,.95);
 // the two heavy spinal coilguns on the raked nose face, stacked vertically (David, Dec 12)
 for(const z of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.rotation.y=Math.atan(RAKE);ship.add(g);
   const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.7),cgM);h.position.x=.06;g.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.26,14),muzM);m.rotation.z=-Math.PI/2;m.position.x=.1;g.add(m);
@@ -4550,16 +4568,16 @@ for(const z of[.5,-.5]){const g=new THREE.Group();g.position.set(NOSE(z),0,z);g.
 // PD, 15 guns (6 mounts at 2.5 each; placement is a guess). Nose 8: two on the deck, two underneath, two on each side. Aft block 7: deck and underside near each front corner, the deck at each stern corner, one on the centreline ahead of the notch.
 for(const y of[.6,-.6]){pd([L-.6,y,HH],[0,0,1]);pd([NOSE(-HH)-.6,y,-HH],[0,0,-1])}
 for(const s of[1,-1])for(const z of[.55,-.55])pd([NOSE(z)-.6,s*FW,z],[0,s,0]);
-for(const s of[1,-1]){pd([4.2,s*3.05,HH],[0,0,1]);pd([4.2,s*3.05,-HH],[0,0,-1]);pd([.6,s*3.0,HH],[0,0,1])}
+for(const s of[1,-1]){pd([4.2,s*(HW-.45),HH],[0,0,1]);pd([4.2,s*(HW-.45),-HH],[0,0,-1]);pd([.6,s*(HW-.5),HH],[0,0,1])}
 pd([3.2,0,HH],[0,0,1]);
 // engines (a guess): a large bell on the stern of each side of the aft block, a smaller one set in the notch
 {const bell=(x,y,z,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(x-l/2-.02,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(x-.06,y,z);ship.add(c)};
- bell(0,2.45,0,.8,.8);bell(0,-2.45,0,.8,.8);bell(NX,0,0,.6,.7)}
+ bell(0,(NY+HW)/2,0,.72,.8);bell(0,-(NY+HW)/2,0,.72,.8);bell(NX,0,0,.6,.7)}
 /* Manoeuvring thrusters, placed as on the Heavy Cruiser: side thrusters on the forward hull and on the flanks of the aft block, fore thrusters on the nose face, axial thrusters on the top and bottom of the aft block at its edges */
 {const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
  for(const s of[1,-1]){th('side',[8.2,s*FW,0],[0,s,0],.16);th('side',[.8,s*HW,0],[0,s,0],.18)}
  for(const y of[.82,-.82])for(const z of[.78,-.78])th('fore',[NOSE(z),y,z],[1,0,-RAKE],.13);
- for(const s of[1,-1])for(const y of[3.1,-3.1])th('axial',[1.6,y,s*HH],[0,0,s],.15)}
+ for(const s of[1,-1])for(const y of[HW-.4,-(HW-.4)])th('axial',[1.6,y,s*HH],[0,0,s],.15)}
 const MATS={hullM,hull2,wingM,darkM,lasM,barM,pdM,lnM,tpM,cgM,muzM,mslM,engM,glowM};
 return {ship,pds,HI,base:0x258f41,MATS,L,note:"Extrapolated from the overhead sprite and the Heavy Cruiser, without the dorsal and ventral missile pods",key:[["#b9c2cc","Laser turrets ×4 (2 heavy, 2 medium)"],["#e9eff6","Coilguns ×2"],["#4fd0e0","PD guns ×15"],["#f2d16b","Launchers ×6"]]};
 };
@@ -4765,6 +4783,7 @@ function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.
   const po={polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3};
   Object.assign(B3,{T,el,R,scene,ortho,persp,ctl,ground,gc,gctx:gc.getContext('2d'),gtex,GS,ents:new Map(),needCam:true,frame:0,
     txts:pool(()=>{const c=document.createElement('canvas');c.width=384;c.height=48;const o=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true,sizeAttenuation:false}));o.renderOrder=21;o.userData={c,key:''};return o}),rods:pool(()=>new T.Mesh(rodG,add())),balls:pool(()=>new T.Mesh(ballG,add())),rings:pool(()=>{const m=new T.Mesh(ringG,add());m.material.side=T.DoubleSide;return m}),
+    puffs:pool(()=>{if(!B3.puffT){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.75)');g.addColorStop(.7,'rgba(255,255,255,.22)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);B3.puffT=new T.CanvasTexture(c)}return new T.Sprite(new T.SpriteMaterial({map:B3.puffT,blending:T.AdditiveBlending,depthWrite:false,transparent:true}))}),   /* soft round glows, for explosions */
     msl:pool(()=>b3MslMesh()),bits:pool(()=>new T.Mesh(new T.BoxGeometry(2,1.2,.8),new T.MeshBasicMaterial({transparent:true}))),flames:pool(()=>new T.Mesh(flameG,add())),
     wreckM:new T.MeshStandardMaterial({color:0x14110e,roughness:.95,metalness:.1,emissive:0x9a3206,emissiveIntensity:.15}),gashM:new T.MeshBasicMaterial({color:0xff6a10,side:T.DoubleSide,...po}),gashC:new T.MeshBasicMaterial({color:0xffd27a,side:T.DoubleSide,...po}),
     zAx:new T.Vector3(0,0,1),yAx:new T.Vector3(0,1,0),q1:new T.Quaternion(),q2:new T.Quaternion(),v3:new T.Vector3(),aim:new Map(),stalks:pool(()=>new T.Mesh(rodG,new T.MeshBasicMaterial({transparent:true,opacity:.4,depthWrite:false}))),
@@ -4989,11 +5008,23 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
       else if(ty==='bolt'){const p=at(k);ball(p[0],p[1],p[2],(f.r||3)*1.6,f.col,.5);ball(p[0],p[1],p[2],(f.r||3)*.8,'#fffbe8',1)}
       else if(ty==='smis'){const fl=Math.min(1,k/.8),e=fl*fl*(3-2*fl),p=at(e),t=at(Math.max(0,e-.2));if(fl<1){rod(t[0],t[1],t[2],p[0],p[1],p[2],.5,f.color,.7);ball(p[0],p[1],p[2],1.2,'#ffffff',1)}else ball(x2,y2,z2,2+6*(k-.8)/.2,f.color,Math.max(0,1-(k-.8)/.2))}
       continue}
+    if(ty==='boom3'){/* Dec 14 (David): a ship's death in 3D. In order: a white flash; a fireball of a dozen overlapping bursts that swell, go white → yellow → orange → dull red and thin out; a shock wave racing out
+        (a ring in the plane of the map and a faint sphere); bright sparks thrown out in every direction, slowing as they go; chunks of hull tumbling away for the whole length of the effect; and three smaller secondary blasts as the wreck breaks up. */
+      const en=f.si>=0&&ships[f.si]?b.ents.get(ships[f.si]):null,R=en?en.lab.userData.rad*.9:f.r||30,X=f.x,Y=-f.y;if(!f.q){let sd=(f.sd||1)*9301+49297;const rn=()=>(sd=(sd*1103515245+12345)&0x7fffffff)/0x7fffffff,dir=()=>{const u=rn()*2-1,th=rn()*6.2832,r=Math.sqrt(1-u*u);return[r*Math.cos(th),r*Math.sin(th),u]};
+        f.q={fire:Array.from({length:12},()=>({d:dir(),o:rn()*.55,t0:rn()*.18,s:.55+rn()*.6})),spark:Array.from({length:34},()=>({d:dir(),v:1.6+rn()*3.2,l:.45+rn()*.5})),chunk:Array.from({length:16},()=>({d:dir(),v:.7+rn()*1.7,rot:rn()*7,vr:(rn()-.5)*9,sz:.6+rn()*1.5,c:rn()<.3?'#3a342e':rn()<.5?'#6d727a':'#55504a'})),pop:Array.from({length:3},(_,i)=>({d:dir(),o:.5+rn()*.6,t0:.2+i*.14+rn()*.05}))}}
+      const puff=(x,y,z,r,col,al)=>{const m=b.puffs.get();m.position.set(x,y,z);m.scale.setScalar(Math.max(r*2.6,px*2));m.material.color.set(col);m.material.opacity=al},Q=f.q,ease=u=>1-Math.pow(1-Math.min(1,Math.max(0,u)),3),heat=u=>u<.18?'#ffffff':u<.4?'#ffe9a8':u<.62?'#ffb347':u<.82?'#ff6a1a':'#a3280a';
+      if(k<.16)puff(X,Y,Z,R*(.4+2.2*k/.16),'#ffffff',1-k/.16*.6);
+      for(const p of Q.fire){const u=(k-p.t0)/.6;if(u<=0||u>=1)continue;const e=ease(u),rr=R*p.o*e;puff(X+p.d[0]*rr,Y+p.d[1]*rr,Z+p.d[2]*rr,R*p.s*(.25+.85*e),heat(u),Math.min(1,(1-u)*1.5)*.8)}
+      {const u=k/.5;if(u<1){const e=ease(u);ring(X,Y,Z,R*(.4+4.2*e),'#ffd9a0',(1-u)*.8);puff(X,Y,Z,R*(.5+2.2*e),'#ff9a4a',(1-u)*.22)}}
+      for(const p of Q.spark){const u=k/p.l;if(u>=1)continue;const e=ease(u),r1=R*p.v*e,r0=Math.max(0,r1-R*.5*(1-u));rod(X+p.d[0]*r0,Y+p.d[1]*r0,Z+p.d[2]*r0,X+p.d[0]*r1,Y+p.d[1]*r1,Z+p.d[2]*r1,.5,u<.5?'#fff3c4':'#ff9a3a',1-u)}
+      for(const p of Q.chunk){const e=1-Math.pow(1-k,1.6),r=R*(.3+p.v*1.9*e),m=b.bits.get();m.position.set(X+p.d[0]*r,Y+p.d[1]*r,Z+p.d[2]*r);const ro=p.rot+p.vr*k*2.4;m.rotation.set(ro,ro*.7,ro*1.3);m.scale.setScalar(Math.max(p.sz*R/22,px*.6));m.material.color.set(k<.25?'#ffb060':p.c);m.material.opacity=Math.min(1,(1-k)*2.2)}
+      for(const p of Q.pop){const u=(k-p.t0)/.22;if(u<=0||u>=1)continue;const cx=X+p.d[0]*R*p.o,cy=Y+p.d[1]*R*p.o,cz=Z+p.d[2]*R*p.o;puff(cx,cy,cz,R*(.15+.5*u),'#ffffff',(1-u)*.9);puff(cx,cy,cz,R*(.25+.8*u),'#ff9a3a',(1-u)*.5)}
+      continue}
     if(ty==='ring'){ring(f.x,-f.y,Z,Math.max(3,f.r*(1-a)),f.color,a);ball(f.x,-f.y,Z,Math.max(1.5,f.r*.16*(1-a)),f.color,a*.4)}
     else if(ty==='p')ball(f.x,-f.y,Z+((f.x*7+f.y*13)%9-4),.45,f.color,Math.min(1,f.t*2));
     else if(ty==='deb'){/* debris: small tumbling plates, as in 2D; embers glow */if(f.ember)ball(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6),.5,'#ff8a2a',Math.min(1,f.t*1.2));else{const m=b.bits.get();m.position.set(f.x,-f.y,Z+((f.x*5+f.y*11)%13-6));m.rotation.set(f.rot||0,(f.rot||0)*.7,f.rot||0);m.scale.setScalar(Math.max((f.sz||1.5)*.42,px*.5));m.material.color.set(f.color);m.material.opacity=Math.min(1,f.t*1.2)}}
     else if(ty==='ghost')b3MslSet(b.msl.get(),f.x,-f.y,Z,f.h||0,f.col,f.ic,'',1)}
-  b.txts.end();b.rods.end();b.balls.end();b.rings.end();b.msl.end();b.bits.end()}
+  b.txts.end();b.rods.end();b.balls.end();b.rings.end();b.msl.end();b.bits.end();b.puffs.end()}
 
 // =====================================================================
 //  ONLINE PLAY, up to 8 players (PeerJS, browser-to-browser; Nov 21, David)
@@ -5080,7 +5111,7 @@ function serMissile(m,_,L){return{...m,owner:ships.indexOf(m.owner),target:ships
 function mpSendState(){if(!MP.conns.length)return;
   const newFx=fx.filter(f=>!f._n);newFx.forEach(f=>f._n=1);const fxo=newFx.map(f=>{try{return JSON.parse(JSON.stringify({...f,_n:undefined}))}catch(e){return null}}).filter(Boolean);   /* Nov 29 audit: effects go out as plain data only — one effect holding a live game object used to stop the host mid-impulse */
   for(const x of MP.conns){if(!x.c.open)continue;const tm=teamOfPid(x.pid);
-    x.c.send({t:'state',bid:BID,T,phase,ff:forfeited,ht:MYTEAM,me:x.pid,myteam:tm,anim:ANIM,ships:ships.map(s=>serShip(s,x.pid)),missiles:missiles.filter(m=>mslSpotted(m,tm)).map(serMissile),wings:typeof serWings==='function'?serWings():[],dr:typeof serDrift==='function'?serDrift():[],wst:typeof serStrikes==='function'?serStrikes():[],fx:fxo,sfx:netSfx,log:netLog,ready:MP.ready})}
+    x.c.send({t:'state',bid:BID,T,phase,ff:forfeited,ht:MYTEAM,me:x.pid,myteam:tm,anim:ANIM,aspd:ASPD,ships:ships.map(s=>serShip(s,x.pid)),missiles:missiles.filter(m=>mslSpotted(m,tm)).map(serMissile),wings:typeof serWings==='function'?serWings():[],dr:typeof serDrift==='function'?serDrift():[],wst:typeof serStrikes==='function'?serStrikes():[],fx:fxo,sfx:netSfx,log:netLog,ready:MP.ready})}
   netSfx=[];netLog=[]}
 function mpTryCommit(){if(phase!=='decide')return;
   if(mpAllReady()){mpBanner('');commit()}
@@ -5101,7 +5132,7 @@ function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=
   missiles=missiles.filter(x=>x.target&&x.owner);
   for(const f of m.fx)fx.push(f);for(const a of m.sfx)sfxRaw(...a);
   const flip=m.ht!==MYTEAM;for(const [t,c,i] of m.log)log(t,flip?(c==='good'?'bad':c==='bad'?'good':c):c,i||undefined);   // the host's log is written from the host's side
-  const newImp=m.T!==T||m.phase!==phase;T=m.T;ANIM=m.anim;
+  const newImp=m.T!==T||m.phase!==phase;T=m.T;ANIM=m.anim;if(m.aspd!=null&&(m.aspd!==ASPD||!$('aspd')||!$('aspd').disabled))setASpd(m.aspd,true);
   if(m.phase==='moving'&&newImp)animT=0;phase=m.phase;
   P=(pi>=0&&ships[pi]&&own(ships[pi])&&!ships[pi].dead&&!ships[pi].ai)?ships[pi]:(mine()[0]||null);
   if(first){$('start').style.display='none';$('end').style.display='none';initAudio();startMusic();const C=camShip();if(C){cam.x=C.px.x;cam.y=C.px.y}cam.base=null;cam.snap=true;pan.x=pan.y=0;zoomMul=1}
