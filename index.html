@@ -1099,10 +1099,10 @@ const spinU=s=>{const L=spinSizes(s);return SPIN_SZ&&L.includes(SPIN_SZ)?SPIN_SZ
 const spinCost=(s,dir,u)=>pivotCost(s,dir)*u/spinFull(s);                   // a full burn costs a pivot; a smaller burn costs its share
 const spinAct=(s,dir,u)=>({type:'pivot',dir,u:u||spinU(s),cost:spinCost(s,dir,u||spinU(s))});
 /* what an impulse's spin burns (signed units, in order) do: the spin afterwards, the 30° steps turned this impulse, the part of a step carried, and whether a burn pushed the spin past two full burns */
-/* Dec 13 (David): spin builds impulse over impulse without limit — burn again next impulse and she turns faster (the only ceiling is a sanity cap of one full revolution an impulse).
+/* Dec 13 (David): spin builds impulse over impulse without limit — burn again next impulse and she turns faster (no ceiling of any kind).
    What overloads the thrusters is burning them too hard in ONE impulse: more than two full burns the same way in a single impulse costs 1 hull and a thruster box; three is the most that can be ordered.
    Left burns and right burns use different thrusters and are counted separately. */
-const SPINMAX=48;
+const SPINMAX=Infinity;   // Dec 13 (David): no cap at all — "If someone wants to spin himself 400 degrees in one turn like an idiot let him do it."
 function spinTrip(F,ds){let pos=0,neg=0,trip=0;for(const d of ds){if(d>0){if(pos<=2*F+1e-9&&pos+d>2*F+1e-9)trip=1;pos+=d}else{if(neg<=2*F+1e-9&&neg-d>2*F+1e-9)trip=-1;neg-=d}}return trip}
 const spinQd=(s,dir)=>spinDirs(s.queue,s).reduce((a,d)=>a+(d*dir>0?Math.abs(d):0),0);   // spin burn already queued this impulse in one direction
 function spinPlan(s,ds){const F=spinFull(s);let sp=s.spin||0;const trip=spinTrip(F,ds);for(const d of ds)sp=Math.max(-SPINMAX,Math.min(SPINMAX,sp+d));
@@ -1217,7 +1217,7 @@ const qShieldPts=s=>s.queue.filter(x=>x.type==='reinf'||x.type==='repair').reduc
 const REINF_COST=1,REPAIR_COST=1;   // reinforcement and base-shield repair both 1 energy per point (Nov 21, David; was 2)
 function canQueue(s,act){
   if(s.E-qCost(s)<act.cost-1e-9)return false;
-  if(act.type==='roll')return rollOn()&&!qHas(s,'roll')&&isFinite(act.cost)&&Math.abs((s.rollSpin||0)+act.dir)<=4;   /* Dec 12: a roll burn starts or stops a roll; one level of roll only */
+  if(act.type==='roll')return rollOn()&&!qHas(s,'roll')&&isFinite(act.cost);   /* Dec 12: a roll burn starts or stops a roll; one level of roll only */
   if(act.type==='evade')return !qHas(s,'evade')&&!qHas(s,'pivot')&&isFinite(act.cost);
   if(act.type==='pivot'&&qHas(s,'evade'))return false;
   if(act.type==='pivot'&&spinOn()){if(!isFinite(act.cost))return false;const F=spinFull(s);return spinQd(s,act.dir)+(act.u||F)<=3*F+1e-9}   /* spin rule: a pivot is a spin burn; at most three full burns one way in a single impulse (the third overloads) — no limit on the spin built up over several impulses */
@@ -1250,7 +1250,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
     if(a.type==='burn'&&nbx===3)critBurn(s);
     if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;thrEv(s,a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'')}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
     else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;thrEv(s,a.dir>0?'pivR':'pivL')}
-    else if(a.type==='roll'){{const r0=s.rollSpin||0;s.rollSpin=Math.max(-4,Math.min(4,r0+a.dir));thrEv(s,a.dir>0?'rollR':'rollL');log(!s.rollSpin?`${s.name} stops its roll — ${rollName(s)}`:!r0?`${s.name} starts rolling ${s.rollSpin>0?'right':'left'}`:`${s.name} now rolling ${s.rollSpin>0?'right':'left'} ×${Math.abs(s.rollSpin)}`,own(s)?'':'dim')}}   /* Dec 12 (David): rolling has inertia too — a burn starts it, a burn the other way stops it */
+    else if(a.type==='roll'){{const r0=s.rollSpin||0;s.rollSpin=r0+a.dir;thrEv(s,a.dir>0?'rollR':'rollL');log(!s.rollSpin?`${s.name} stops its roll — ${rollName(s)}`:!r0?`${s.name} starts rolling ${s.rollSpin>0?'right':'left'}`:`${s.name} now rolling ${s.rollSpin>0?'right':'left'} ×${Math.abs(s.rollSpin)}`,own(s)?'':'dim')}}   /* Dec 12 (David): rolling has inertia too — a burn starts it, a burn the other way stops it */
     else if(a.type==='evade'){s.evadeT=T}
     else if(a.type==='gen'){const on=genLvl(s)>0;s.gen={lvl:a.lvl,from:on&&a.lvl>0?s.gen.from:T+1};s.genLvl=a.lvl;if(a.lvl<1){s.shield=Math.min(s.shield,s.d.shield*a.lvl);s.reinf=[]}}   // renewing while running extends seamlessly
     else if(a.type==='reinf'){s.reinf.push({amt:a.n,exp:T+IMP});if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
@@ -3087,7 +3087,7 @@ function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.spli
   else if(k==='pivot'){if(qHas(s,'evade')){log('No pivots while maneuvering evasively this impulse','dim');return}if(!isFinite(pivotCost(s,+v)))log('Those thrusters are destroyed','bad');else if(spinOn()&&(()=>{/* Dec 12–13 (David): a third full burn the same way in one impulse overloads the thrusters — warn first, and only go ahead on a second press */const F=spinFull(s),q0=spinQd(s,+v);if(!(q0<=2*F+1e-9&&q0+spinU(s)>2*F+1e-9))return false;const now=performance.now();if(s._tripW&&s._tripW.d===+v&&now-s._tripW.t<6000){s._tripW=null;return false}s._tripW={d:+v,t:now};toast('⚠ OVERLOAD: more than two full burns the same way in one impulse — it will cost 1 hull and damage a thruster. Press again to confirm.','warnt');log('Overload burn not queued — press again to confirm (1 hull and a damaged thruster)','bad');return true})()){}
     else if(queue(s,spinOn()?spinAct(s,+v):{type:'pivot',dir:+v,cost:pivotCost(s,+v)})){if(s.nav){s.nav=null;s.queue=s.queue.filter(x=>!(x.nav&&x.type==='pivot'));log('Heading order cancelled — you have the helm','dim')}turnWarn(s,+v,pivotCost(s,+v))}else if(spinOn())log('Spin is already at three full burns — burn the other way to slow it','dim');else if(Math.abs(rotQ(s)+(+v))>maxPiv(s))log(`Max rotation per impulse for ${s.name}: ${maxPiv(s)*30}° (pivots and turn-burns together)`,'dim')}
   else if(k==='roll'&&!rollOn()){}
-  else if(k==='roll'){const c=rollCost(s);if(!isFinite(c))log('Axial thrusters are destroyed — no rolling','bad');else if(qHas(s,'roll'))log('One roll per impulse','dim');else if(Math.abs((s.rollSpin||0)+(+v))>4)log('She is rolling as fast as she can — burn the other way to slow it','dim');else if(!queue(s,{type:'roll',dir:+v,cost:c}))log('Not enough energy to roll','dim');else if(s.navR){s.navR=null;log('Rotation order cancelled — you have the helm','dim')}}
+  else if(k==='roll'){const c=rollCost(s);if(!isFinite(c))log('Axial thrusters are destroyed — no rolling','bad');else if(qHas(s,'roll'))log('One roll per impulse','dim');;else if(!queue(s,{type:'roll',dir:+v,cost:c}))log('Not enough energy to roll','dim');else if(s.navR){s.navR=null;log('Rotation order cancelled — you have the helm','dim')}}
   else if(k==='chargeall')chargeAll(s);
   else if(k.startsWith('msl')){const t=tgt(s);const L=s.weapons.map((w,i)=>({w,i})).filter(x=>x.w.T.kind==='missile');
     if(k==='mslcyc'){for(const {i} of L)if(canQueue(s,{type:'start',i,cost:0}))queue(s,{type:'start',i,cost:0})}
