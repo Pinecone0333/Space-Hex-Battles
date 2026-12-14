@@ -696,7 +696,7 @@ const DIRS=[[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]];
 const hp=(q,r)=>({x:HX*1.5*q,y:HX*SQ3*(r+q/2)});
 const NF=12;   // 12 facings, 30° apart (Nov 17, David); even facings point at hex sides, odd ones between them
 const fAng=f=>(-90+30*f)*D2R;
-const fdir=f=>{f=((f%NF)+NF)%NF;if(f%2===0)return DIRS[f/2];const a=DIRS[(f-1)/2],b=DIRS[((f+1)/2)%6];return [(a[0]+b[0])/SQ3,(a[1]+b[1])/SQ3]};   // unit burn (1 hex/turn) along a facing
+const fdir=f=>{f=((f%NF)+NF)%NF;if(!Number.isInteger(f)){/* Dec 13: half facings (15°) under the Rotation rules — the same unit burn along the true heading */const a=fAng(f),qx=Math.cos(a)*HS/(1.5*HX);return [qx,Math.sin(a)*HS/(HX*SQ3)-qx/2]}if(f%2===0)return DIRS[f/2];const a=DIRS[(f-1)/2],b=DIRS[((f+1)/2)%6];return [(a[0]+b[0])/SQ3,(a[1]+b[1])/SQ3]};   // unit burn (1 hex/turn) along a facing
 const fName=f=>String(f*30).padStart(3,'0')+'°';
 const hexDist=(a,b)=>{const dq=a.q-b.q,dr=a.r-b.r;return (Math.abs(dq)+Math.abs(dr)+Math.abs(dq+dr))/2};
 function hexRound(q,r){let x=q,z=r,y=-x-z;let rx=Math.round(x),ry=Math.round(y),rz=Math.round(z);const dx=Math.abs(rx-x),dy=Math.abs(ry-y),dz=Math.abs(rz-z);
@@ -1107,7 +1107,9 @@ const SPINMAX=Infinity;   // Dec 13 (David): no cap at all — "If someone wants
 function spinTrip(F,ds){let pos=0,neg=0,trip=0;for(const d of ds){if(d>0){if(pos<=2*F+1e-9&&pos+d>2*F+1e-9)trip=1;pos+=d}else{if(neg<=2*F+1e-9&&neg-d>2*F+1e-9)trip=-1;neg-=d}}return trip}
 const spinQd=(s,dir)=>spinDirs(s.queue,s).reduce((a,d)=>a+(d*dir>0?Math.abs(d):0),0);   // spin burn already queued this impulse in one direction
 function spinPlan(s,ds){const F=spinFull(s);let sp=s.spin||0;const trip=spinTrip(F,ds);for(const d of ds)sp=Math.max(-SPINMAX,Math.min(SPINMAX,sp+d));
-  let acc=(s.spinAcc||0)+sp/4;const steps=acc>=0?Math.floor(acc+1e-9):-Math.floor(-acc+1e-9);acc-=steps;if(Math.abs(acc)<1e-6)acc=0;return{spin:sp,steps,acc,trip}}
+  /* Dec 13 (David): 24 facings under the Rotation rules. Facing is still counted in 30° units, but may now sit on a half (15°). A spin of 15° an impulse turns the ship exactly 15° every impulse —
+     nothing is banked out of sight. (Only a 7.5° remainder, which no order can now create, would carry over.) */
+  let acc=(s.spinAcc||0)+sp/4;const steps=acc>=0?Math.floor(acc*2+1e-9)/2:-Math.floor(-acc*2+1e-9)/2;acc-=steps;if(Math.abs(acc)<1e-6)acc=0;return{spin:sp,steps,acc,trip}}
 const spinDirs=(q,s)=>(q||[]).filter(x=>x.type==='pivot').map(x=>x.dir*(x.u||(s?spinFull(s):4)));
 /* the facing a ship will have once this impulse's rotation has happened (its own facing when the spin rule is off) */
 /* Dec 13 (David, after his "spin left, spin left, burn, burn, spin right" went off course): orders run in the order queued, and the impulse's one turn is taken at a definite moment —
@@ -1126,9 +1128,9 @@ const spinTxt=s=>!s.spin?'':`spinning ${s.spin>0?'⟳ right':'⟲ left'} ${spinD
 const rotLabel=s=>!SPIN_ON||!s.spin&&!s.rollSpin?'':[s.spin?(s.spin>0?'⟳ ':'⟲ ')+(+(Math.abs(s.spin)*7.5).toFixed(1))+'°/imp':'',s.rollSpin?'rolling '+(s.rollSpin>0?'⤿':'⤾')+(Math.abs(s.rollSpin)>1?' ×'+Math.abs(s.rollSpin):''):''].filter(Boolean).join(' · ');
 function critSpin(s,dir){const k=dir>0?'thrP':'thrS',box=(s.boxes||[]).find(x=>x.k===k);log(`${s.name}: THIRD SPIN BURN — ${thrName(dir).toLowerCase()} overloaded`,own(s)?'bad':'good');if(!box)return;s.boxes.splice(s.boxes.indexOf(box),1);if(s.hull>1)s.hull-=1;sysHit(s,box)}
 /* the AI planned in plain pivots (want = the net 30° steps it wants this impulse). Choose the cheapest burns that turn it that far now, and stop the spin when it wants no turn. */
-function aiSpinQueue(s,q){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0),rest=q.filter(x=>x.type!=='pivot'),s0=s.spin||0,F=spinFull(s);if(!want&&!s0&&!(s.spinAcc))return rest;
+function aiSpinQueue(s,q,r,off=0){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0)+off,rest=q.filter(x=>x.type!=='pivot'),s0=s.spin||0,F=spinFull(s);if(!want&&!s0&&!(s.spinAcc))return rest;
   const budget=s.E-rest.reduce((a,x)=>a+(x.cost||0),0);let best=null,bs=1e9;
-  for(let t=-2*F;t<=2*F;t+=F>2?2:1){const d=t-s0,cost=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(cost)||cost>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]),sc=Math.abs(p.steps-want)*10+cost*2+(want===0&&t?6:0)+(want&&t&&Math.sign(t)!==Math.sign(want)?4:0);if(sc<bs){bs=sc;best=d}}
+  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,cost=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(cost)||cost>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]),sc=Math.abs(p.steps-want)*10+cost*2+(want===0&&t?6:0)+(want&&t&&Math.sign(t)!==Math.sign(want)?4:0);if(sc<bs){bs=sc;best=d}}
   if(typeof SPM!=='undefined'&&best){SPM[s.key]=(SPM[s.key]||0)+spinCost(s,Math.sign(best),Math.abs(best))}
   return (best?[{type:'pivot',dir:Math.sign(best),u:Math.abs(best),cost:spinCost(s,Math.sign(best),Math.abs(best))}]:[]).concat(rest)}
 /* Dec 12 (David): the Dec 12 script's own spin flying. The AI still decides which way it wants to face (want = the 30° steps it asked for this impulse; when that is its most per impulse, the turn is at
@@ -1141,21 +1143,24 @@ function aiSpinQueue(s,q){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0
 const avF=(k,s)=>AIV[k+s.d.faction[0]]??AIV[k];
 /* how fast the line of sight to the target is swinging, in 7.5° units an impulse (+ = the way a right pivot turns), from where both ships will be after one impulse of drift */
 function losRate(s,t){if(!t||!t.px||!s.px)return 0;const va=hp(s.vq,s.vr),vb=hp(t.vq||0,t.vr||0),a0=Math.atan2(t.px.y-s.px.y,t.px.x-s.px.x),a1=Math.atan2(t.px.y+vb.y/IMP-s.px.y-va.y/IMP,t.px.x+vb.x/IMP-s.px.x-va.x/IMP);return norm(a1-a0)/D2R/7.5}
-function aiSpin12(s,q,r){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0);let rest=q.filter(x=>x.type!=='pivot');const s0=s.spin||0,F=spinFull(s);
+function aiSpin12(s,q,r,off=0){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0)+off;   /* the turn still to make, in 30° facings; may end in a half */
+  let rest=q.filter(x=>x.type!=='pivot');const s0=s.spin||0,F=spinFull(s);
   /* Dec 12, second round: a spin costs nothing to keep. When the ship is content with where its guns point and the target is swinging across the sky (a close pass), it lets a spin equal to that swing stand,
      so its guns stay on the target for free instead of paying for a pivot each impulse and a burn to stop each one. */
-  let L=0;if(avF('spLos',s)){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const l=losRate(s,t);L=Math.abs(l)>=(avF('spLosMin',s)??.75)?Math.max(-F,Math.min(F,Math.round(l))):0}}
+  let L=0;if(avF('spLos',s)){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const l=losRate(s,t);L=Math.abs(l)>=(avF('spLosMin',s)??1.5)?Math.max(-F,Math.min(F,2*Math.round(l/2))):0}}
   if(!want&&!s0&&!L)return rest;
+  /* Dec 13: a ship that is spinning when it wants to be still cannot aim anything. Stopping that spin is paid before the guns: orders at the back of the list wait until the stop burn is affordable. */
+  if(!want&&s0&&AIV.spStop!==0){const c=spinCost(s,-Math.sign(s0),Math.min(Math.abs(s0),2*F));if(isFinite(c)&&s.E>=c)while(rest.length&&s.E-rest.reduce((a,x)=>a+(x.cost||0),0)<c)rest.pop()}
   const budget=s.E-rest.reduce((a,x)=>a+(x.cost||0),0),hasBurn=rest.some(x=>x.type==='burn'),n=Math.abs(want),dw=Math.sign(want),sat=n>=maxPiv(s),pc=pivotCost(s,dw||Math.sign(s0)||1);
   let urgent=hasBurn;if(!urgent&&want){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const SG=soonGuns(s,AIV.spSoon??2),f1=((s.f+want)%NF+NF)%NF;if(SG.length&&arcScore(s,t,f1,SG)>arcScore(s,t,s.f,SG))urgent=true}}
   const mu=(urgent?(AIV.spMuH??4):(AIV.spMu??.4))*(isFinite(pc)?pc:1);let best=null,bs=1e9,bp=null;
-  for(let t=-2*F;t<=2*F;t++){const d=t-s0,c0=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(c0)||c0>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]);let sc;
-    if(!want)sc=c0+Math.abs(t-L)*(AIV.spIdle??3)*pc/F+(L&&t&&Math.abs(p.steps)>(avF('spLosOv',s)??0)?5:0);
+  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,c0=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(c0)||c0>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]);let sc;
+    if(!want)sc=c0+Math.abs(t-L)*(AIV.spIdle??3)*pc/F+(L&&t&&Math.abs(p.steps)>(avF('spLosOv',s)??.5)?5:0);
     else if(t*dw<=0)sc=60+c0+Math.abs(t);
-    else{const a0=(s.spinAcc||0)*dw,K=Math.max(1,Math.ceil((n-a0)/(Math.abs(t)/4)-1e-9)),over=Math.max(0,Math.abs(p.steps)-n);sc=c0+(sat?(AIV.spSatC??.5):1)*Math.abs(t)/F*pc+mu*(K-1)+over*10}
+    else{const K=Math.max(1,Math.ceil(n/(Math.abs(t)/4)-1e-9)),over=Math.max(0,Math.abs(p.steps)-n);sc=c0+(sat?(AIV.spSatC??.5):1)*Math.abs(t)/F*pc+mu*(K-1)+over*20}
     if(sc<bs-1e-9){bs=sc;best=d;bp=p}}
   if(typeof SPM!=='undefined'&&best){SPM[s.key]=(SPM[s.key]||0)+spinCost(s,Math.sign(best),Math.abs(best))}
-  if(hasBurn&&want&&(!bp||bp.steps!==want)&&!AIV.spKeepB)rest=rest.filter(x=>x.type!=='burn');
+  if(hasBurn&&want&&(!bp||Math.abs(bp.steps-want)>1e-9)&&!AIV.spKeepB)rest=rest.filter(x=>x.type!=='burn');
   return (best?[{type:'pivot',dir:Math.sign(best),u:Math.abs(best),cost:spinCost(s,Math.sign(best),Math.abs(best))}]:[]).concat(rest)}
 const MNT0={FX:0,ALL:0,LF:270,RF:90,LS:270,RS:90,LX:315,RX:45,L240:270,R240:90};
 function mountArc(a0,m0,roll){roll=((roll||0)%4+4)%4;if(m0==null)return roll===2?(a0==='SR30'?'SL30':a0==='SL30'?'SR30':a0):a0;
@@ -1230,7 +1235,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
     spDo=()=>{if(done)return;done=true;if(seq.steps){s.f=((s.f+seq.steps)%NF+NF)%NF;s.spinAnim=(s.spinAnim||0)+seq.steps*30*D2R}   /* the whole turn, with its direction, for the animation — a 480° spin is shown as 480°, not as the short way round */
       s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.n1)thrEv(s,seq.n1>0?'pivR':'pivL');if(seq.trip)critSpin(s,seq.trip)}}
   let qi=-1;
-  for(const a of s.queue){qi++;if(SP&&qi===seq.at)spDo();if(SP&&a.type==='pivot'){if(paid.has(a))s.E-=a.cost;continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
+  for(const a of s.queue){qi++;if(SP&&qi===seq.at)spDo();if(SP&&a.type==='pivot'){if(paid.has(a)){s.E-=a.cost;if(typeof window!=='undefined'&&window.PFW){const o=window.PFW[s.key]||(window.PFW[s.key]={lost:0,inc:0});o.q_pivot=(o.q_pivot||0)+a.cost}}continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;if(typeof window!=='undefined'&&window.PFW&&a.cost){const o=window.PFW[s.key]||(window.PFW[s.key]={lost:0,inc:0});o['q_'+a.type]=(o['q_'+a.type]||0)+a.cost}
     if(a.type==='burn'&&nbx===3)critBurn(s);
     if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;thrEv(s,a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'')}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
     else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;thrEv(s,a.dir>0?'pivR':'pivL')}
@@ -1257,6 +1262,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
 // ---- per-impulse upkeep ----
 function upkeep(s){
   for(const j of (s.dc||[]).slice())if(T>=j.done){s.dc.splice(s.dc.indexOf(j),1);dcFinish(s,j)}
+  if(typeof window!=='undefined'&&window.PFW){const k=s.key,o=window.PFW[k]||(window.PFW[k]={lost:0,inc:0});o.inc+=income(s);o.lost+=Math.max(0,s.E+income(s)-s.reactor)}
   s.E=Math.min(s.reactor,s.E+income(s));
   s.reinf=s.reinf.filter(x=>x.exp>T&&x.amt>0);
   if(!s.d.noShield&&genLvl(s)>0){const c=genCost(s)*genLvl(s)/IMP;if(s.E>=c-1e-9)s.E-=c;else{s.gen={lvl:0,from:0};s.genLvl=0;if(fr(s)||s.isPlayer)log(`${s.name}: not enough energy to run the shield generator — it shut down`,'bad')}}
@@ -1951,18 +1957,24 @@ const STYLES={
     let gd=0,gc=0;for(const w of s.weapons)if(isG(w)){gd+=gdm(w)*pAt(s,w,d0);gc+=(w.T.cost||gdm(w)/2)}const eVal=gc?gd/gc:0;   // what one point of energy is worth through the guns, here and now
     /* the chaser is assumed to keep thrusting toward us as hard as it has just been seen to (never more than its reactor can sustain); before anything has been seen, as hard as it can */
     const obs=new Map(),mem=s._obW||(s._obW=new Map());for(const e of Es){const W=hp(e.vq,e.vr),pw=mem.get(e);if(pw&&pw.T===T-1)obs.set(e,Math.hypot(W.x-pw.x,W.y-pw.y)/HS);mem.set(e,{x:W.x,y:W.y,T})}
-    const f0=s.f;let best=null;
+    const f0=s.f;let best=null;const X=!!(AIV['obX'+s.d.faction[0]]??AIV.obX)&&AIV.obXst!==0,hl=x=>Math.max(1,x.hull+(x.shield||0)),XS=X&&!!AIV.obXs,kW=XS&&AIV.obXh!==0?hl(s)/hl(t0):1,frS=XS?STY.bearFr(s):1,Rf=X?Math.min(STY.refuse(s,t0).bd||99,(TCR_TL[s.d.tl||4]||18)-(AIV.obXin??1)):99,gR=X?(AIV.obXg??1)*bat(s,Rf)/IMP:0,msC=XS?STY.msl(s,t0):0,NK=XS?Math.max(1,Math.min(6,hl(t0)/Math.max(1,bat(s,1)*frS+msC))):1;   /* Dec 13: damage is worth what it does to the ship it lands on — ours counts for the share of the enemy it kills, the enemy's for the share of us */
     for(let pv=-mp;pv<=mp;pv++){let E=E0,ok=true,cost=0;for(let i=0;i<Math.abs(pv);i++){const c=pivotCost(s,Math.sign(pv));if(!isFinite(c)||E<c){ok=false;break}E-=c;cost+=c}if(!ok)continue;
       const f=(f0+pv+12)%12,bc=burnCost(s,'F'),u=fdir(f),ub=hp(u[0],u[1]);
       let now=0;s.f=f;try{for(const w of s.weapons)if(isG(w)&&inArc(s,w.arc,t0))now+=gdm(w)*pAt(s,w,d0)*(w.state==='ready'?1:w.charging||w.state==='cycling'?.5:.25)}finally{s.f=f0}
       for(let b=0;b<=2;b++){if(b&&(!isFinite(bc)||E<bc*b))break;
-        let P={x:P0.x,y:P0.y};const V={x:V0.x+ub.x*b,y:V0.y+ub.y*b},en=Es.map(e=>{const c=burnCost(e,'F');const cap=isFinite(c)&&c>0?Math.min(2,inc(e)/c):0;return{e,Q:{x:e.px.x,y:e.px.y},W:hp(e.vq,e.vr),m:0,a:AIV.obEa?Math.min(cap,obs.get(e)??cap):cap}   /* obEa=1 (test): assume only the thrust it has just been seen to use — bolder, but lost 11 of 30 against 5 */}),bs=isFinite(bc)&&bc>0?Math.min(b,inc(s)/bc):0;let mine=0;const ds=[];   // each enemy chases as hard as its reactor can sustain; we keep up the thrust we chose as far as ours can
+        let P={x:P0.x,y:P0.y};const V={x:V0.x+ub.x*b,y:V0.y+ub.y*b},en=Es.map(e=>{const c=burnCost(e,'F');const cap=isFinite(c)&&c>0?Math.min(2,inc(e)/c):0;return{e,Q:{x:e.px.x,y:e.px.y},W:hp(e.vq,e.vr),m:0,fr:XS?STY.bearFr(e):1,a:AIV.obEa?Math.min(cap,obs.get(e)??cap):cap}   /* obEa=1 (test): assume only the thrust it has just been seen to use — bolder, but lost 11 of 30 against 5 */}),bs=isFinite(bc)&&bc>0?Math.min(b,inc(s)/bc):0;let mine=0;const ds=[];   // each enemy chases as hard as its reactor can sustain; we keep up the thrust we chose as far as ours can
         for(let k=1;k<=H;k++){if(k>1){V.x+=ub.x*bs;V.y+=ub.y*bs}P={x:P.x+V.x/IMP,y:P.y+V.y/IMP};let dn=1e9;
           for(const o of en){const dx=P.x-o.Q.x,dy=P.y-o.Q.y,l=Math.hypot(dx,dy)||1;o.W={x:o.W.x+o.a*HS*dx/l,y:o.W.y+o.a*HS*dy/l};o.Q={x:o.Q.x+o.W.x/IMP,y:o.Q.y+o.W.y/IMP};
-            const d=Math.hypot(P.x-o.Q.x,P.y-o.Q.y)/HS;o.m=Math.max(o.m,bat(o.e,d));if(o.e===t0||en.length===1)dn=d;else dn=Math.min(dn,d)}
-          mine+=bat(s,dn)/H;ds.push(dn)}
-        const thr=en.reduce((a,o)=>a+o.m,0),sc=mine+now-(AIV.obW??1)*thr-eVal*(cost+bc*b);
-        if(!best||sc>best.sc+1e-9)best={sc,pv,b,thr,f,ds}}}
+            const d=Math.hypot(P.x-o.Q.x,P.y-o.Q.y)/HS;if(X&&!XS)o.m=Math.max(o.m,STY.batE(s,o.e,d));else if(XS){let tg=0,tt=0,tf=0;for(const w of o.e.weapons)if(isG(w)){const v=gdm(w)*pAt(o.e,w,d);if(w.T.kind==='torp'){tf+=v;tt+=v*STY.tw(s,o.e,w)}else tg+=v}o.mt=Math.max(o.mt||0,tt);o.mf=Math.max(o.mf||0,tf);o.mg=(o.mg||0)+tg*o.fr/H;o.m=o.mt+o.mg}else o.m=Math.max(o.m,bat(o.e,d));if(o.e===t0||en.length===1)dn=d;else dn=Math.min(dn,d)}
+          mine+=bat(s,dn)*frS/H;ds.push(dn)}
+        let thr=en.reduce((a,o)=>a+o.m,0),sc;
+        if(XS){/* Dec 13 (trial, obXs=1) — the exchange, counted over the time it would take us to kill the enemy (N turns at our best): our guns and the missiles that leak through each turn, against its guns each turn, the torpedo charge it holds now, and the charges it can rebuild in that time (a torpedo takes three turns).
+                 Damage counts for the share of the ship it lands on. While that exchange is ours, closer is better (the kill comes sooner); where it turns against us, the shortfall is what the move costs. */
+          const Th=en.reduce((a,o)=>a+NK*o.mg+o.mt+o.mf*(NK-1)/3,0),M=NK*(mine+msC);sc=(mine+now)*kW-(AIV.obXW??4)*Math.max(0,Th-M*kW)/NK-eVal*(cost+bc*b);thr=Th/NK}
+        else sc=(mine+now)*kW-(AIV.obW??1)*thr-eVal*(cost+bc*b)-(X?gR*Math.max(0,ds[ds.length-1]-Rf):0);   /* Dec 13: refusing the pass is not leaving the fight — every hex the move ends beyond the range where our exchange is best costs an eighth of the volley we would land there */
+        if(!best||sc>best.sc+1e-9)best={sc,pv,b,thr,f,ds,mine}}}
+    /* Dec 13: out of contact — no move puts either battery in reach within the look-ahead. A ship that cannot hit anything is not fighting: turn toward the enemy and close, on energy the next volley and the shields do not need. The look-ahead takes over two turns before contact. */
+    if(X&&best&&best.mine<=1e-9&&best.thr<=1e-9&&AIV.obXc!==0){let need=0;for(const w of s.weapons)if(isG(w))need+=(w.state==='ready'?0:(w.T.cost||gdm(w)/2));const bc=burnCost(s,'F'),nb=isFinite(bc)&&E0-need>=2*bc?2:isFinite(bc)&&E0-need>=bc?1:0;return STY.steer(s,r,{face:STY.lead(s,t0),burns:nb,tol:1})}
     if(best){const dir=Math.sign(best.pv);for(let i=0;i<Math.abs(best.pv);i++)r.queue.unshift({type:'pivot',dir,cost:pivotCost(s,dir)});const q=[];for(let i=0;i<best.b;i++)q.push({type:'burn',a:'F',cost:burnCost(s,'F')});
       r.queue=r.queue.filter(x=>x.type==='pivot').concat(q,r.queue.filter(x=>x.type!=='pivot'));s._thr=best.b&&best.thr>0?T:0}
     let f=s.f;for(const q of r.queue)if(q.type==='pivot')f=(f+q.dir+NF)%NF;s.f=f;
@@ -2038,6 +2050,25 @@ STY.accel=s=>s.reactor/Math.max(.1,burnCost(s,'F'));   // burns a turn of reacto
 //     Once kiting it keeps kiting until its waves stop leaking (a hurt kiter that turns to fight loses).
 // (2) A torpedo ship (the stock AI's 'close' role) reads the enemy: pass if it is coming, close slowly to 4 hexes if it stands, chase if it backs off.
 // (3) A gun ship flies the stock AI, which already stands off and jinks. Advancing styles for gun ships tested worse against the Easy AI (Dogahr CL: 39-46 wins of 100, against 43-46 on the stock AI).
+/* Dec 13 (David: "Dogahr currently suck and run straight in and die" — principles only). The expected damage of a ship's whole gun battery at a range: every gun and torpedo at its own accuracy table
+   (missiles are not counted — they are not aimed fire). exch(s,t,d) is the exchange at that range: what we expect to deal for each point the enemy expects to deal. */
+STY.gdm=w=>w.T.kind==='torp'?(w.T.perTurn||0)*6*(w.T.dmgMul||1):w.T.kind==='lance'?0:(w.T.dmg||0);
+STY.pAt=(x,w,d)=>w.T.acc?Math.max(0,accAt(accK(x,w.T.acc),d)||0):(d<=(TCR_TL[x.d.tl||4]||18)?1:0);
+STY.bat=(x,d)=>{let a=0;for(const w of x.weapons)if(w.alive&&w.T.kind!=='missile'){const g=STY.gdm(w);if(g>0)a+=g*STY.pAt(x,w,d)}return a};
+/* the battery an ENEMY can actually bring to bear soon, as far as we can know it: guns reload within the turn and always count; a torpedo counts by how far it is charged — in full when loaded,
+   partly when two stages in, nothing when just fired. When we cannot scan it we assume loaded, unless we watched it fire within the last turn. */
+STY.tw=(s,e,w)=>{if(w.T.kind!=='torp')return 1;if(scanWeapons(e,s.team))return w.stages>=3?1:w.stages>=2?(AIV.obX2??.6):w.stages>=1?(AIV.obX1??.2):0;return torpHot(s,e)?1:0};
+/* the share of a ship's gun battery (torpedoes aside) that can bear on one target at once, at its best bearing, without rolling */
+STY.bearFr=x=>{let tot=0,best=0;const G=x.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&w.T.kind!=='torp'&&STY.gdm(w)>0);for(const w of G)tot+=STY.gdm(w);if(!tot)return 1;for(let b=-180;b<180;b+=15){let a=0;for(const w of G){const A=ARCS[w.arc];if(!A||A[1]>=180||Math.abs(((b-A[0]+540)%360)-180)<A[1]-1e-6)a+=STY.gdm(w)}if(a>best)best=a}return best/tot};
+STY.batE=(s,e,d)=>{let a=0;for(const w of e.weapons)if(w.alive&&w.T.kind!=='missile'){const g=STY.gdm(w);if(g>0)a+=g*STY.pAt(e,w,d)*STY.tw(s,e,w)}return a};
+/* missiles: what one reload cycle of the launchers is expected to put through the target's interceptors and point defense, in damage. It does not depend on range. */
+STY.msl=(a,b)=>{const L=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload&&(w.ammo==null||w.ammo>0));if(!L.length)return 0;return Math.max(0,STY.kiteLeak(a,b))*(L[0].T.dmg||0)};
+STY.exch=(s,t,d)=>(STY.bat(s,d)+(AIV.obXms===0?0:STY.msl(s,t)))/Math.max(1e-6,(AIV.obXst===0?STY.bat(t,d):STY.batE(s,t,d))+(AIV.obXms===0?0:STY.msl(t,s)));
+/* The principle: a ship does not offer the exchange it would lose. If, as the enemy's weapons stand right now, it would out-trade us at point blank (a loaded torpedo salvo does that),
+   and there is a longer range where the exchange is clearly better for us, we refuse the pass: we fly the predictive oblique controller, which each impulse takes the move that gives the enemy its
+   poorest shot for our best. Once that punch is spent — fired, or not yet recharged — the point-blank exchange is ours again and we go in and fight until it is nearly ready once more.
+   A ship whose exchange is best at point blank (a torpedo ship) gets nothing from this and closes as before. No ship class, faction or speed is named anywhere. */
+STY.refuse=(s,t)=>{const near=STY.exch(s,t,AIV.obXn??3),R=TCR_TL[s.d.tl||4]||18;let best=0,bd=0;for(let d=6;d<=R+(AIV.obXr??4);d++){const e=STY.exch(s,t,d);if(e>best){best=e;bd=d}}return{near,best,bd,ok:near<(AIV.obXw??1)&&best>=near*(AIV.obXk??1.25)}};
 STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload).length;if(!n)return 0;const rem=Math.max(0,n-.7*STY.launchers(b));return rem-.8*Math.min(rem,STY.pdGuns(b))};
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
@@ -2046,6 +2077,7 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
   /* Dec 9 (David): a ship that out-reaches every enemy by 3 hexes or more (4 until Dec 10, when TL2 computers went to 15) flies the oblique attack, whatever else it is (duels for now; fleets next) */
   if(AIV.oblF&&AIV.obDom&&enemiesOf(s).length>1&&STY.dom(s)>=AIV.obDom)return 'mop';   // fleets: what is left of the enemy can no longer hurt us much — go in and finish it
   if(AIV.obl&&(alone&&enemiesOf(s).length===1||AIV.oblF)&&aiRole(s)!=='close'){const eR=STY.reach(s);if(eR&&(TCR_TL[s.d.tl||4]||18)-eR>=(AIV.obGap??3)&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug')))return 'oblique'}   // gun ships only: a torpedo ship's punch is at point blank, and holding the range cost the TL4 Condor 16 of 60 games against a TL2 Earthling Heavy Cruiser it otherwise never loses to
+  if((AIV['obX'+s.d.faction[0]]??AIV.obX)&&(alone&&enemiesOf(s).length===1||AIV.obXF)&&aiRole(s)!=='close'&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug'))&&(AIV.obXa||STY.refuse(s,t).ok))return 'oblique';
   const close=aiRole(s)==='close';
   if(shipPts(s.key)<shipPts(t.key)*(AIV.outPts??.8))return close?'chase':'ai';   // outmatched on points: do not force the range against a stronger ship (Peregrine v Destroyer: 5% closing in, 17% on the stock flying)
   /* a torpedo ship flies the close-in plan against everything. Against gun ships it is simply better (Condor v Dogahr CA +8 to +10 points, Albatross v Dogahr CL +4).
@@ -2055,7 +2087,22 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
   // a gun ship that has the missile edge and is not the weaker ship advances to launch from 10 hexes (stock flying against a fast-closing enemy); otherwise the stock flying
   if(AIV.tk&&aiRole(t)==='close'&&alone&&STY.launchers(s)>0&&STY.accel(s)>=STY.accel(t)*.95)return 'tkite';
   return AIV.gunAdv&&STY.leak(s,t)>STY.leak(t,s)+.3&&shipPts(s.key)>=shipPts(t.key)?'dadapt6':'ai'};
-function aiStyle(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;if(AIV.noSty)return r;const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel,forced=AIV.style&&AIV['sty'+F];
+/* Dec 13 — volley timing (Dec 12 script). A gun fired now is not loaded again for a full cycle. When the enemy's closest approach comes sooner than that, the gun gets one shot at the pass, not two:
+   it waits for the closest approach if that shot, plus the one a cycle after it, is worth more than firing now plus the shot a cycle from now. A fixed forward gun counts nothing after the enemy has gone by.
+   The enemy's track is its present velocity carried forward; the sum is done again every impulse, so a target that turns away is fired on at once. */
+function aiCPA(s,t){if(!t||!t.px||!s.px)return{ks:0,dm:t?hexDist(s,t):99,dk:()=>99};const V=hp(s.vq,s.vr),Wv=hp(t.vq,t.vr),rx=(t.px.x-s.px.x)/HS,ry=(t.px.y-s.px.y)/HS,vx=(Wv.x-V.x)/HS/IMP,vy=(Wv.y-V.y)/HS/IMP,dk=k=>Math.hypot(rx+vx*k,ry+vy*k);let ks=0,dm=dk(0);for(let k=1;k<=2*IMP+2;k++){const d=dk(k);if(d<dm-1e-9){dm=d;ks=k}}return{ks,dm,dk}}   // closest point of approach on present velocities: impulses from now, distance then
+function aiVolley(s,r){const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel;if(lvl<2||!avF('hf',s)||s.d.drone||!r||!r.fire||!r.fire.length)return r;
+  const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(!t||t.n!=null||!t.px||!s.px)return r;
+  const V=hp(s.vq,s.vr),Wv=hp(t.vq,t.vr),rx=(t.px.x-s.px.x)/HS,ry=(t.px.y-s.px.y)/HS,vx=(Wv.x-V.x)/HS/IMP,vy=(Wv.y-V.y)/HS/IMP,dk=k=>Math.hypot(rx+vx*k,ry+vy*k);
+  let ks=0,dm=dk(0);for(let k=1;k<=2*IMP+2;k++){const d=dk(k);if(d<dm-1e-9){dm=d;ks=k}}if(ks<=0)return r;
+  const swing=Math.abs(norm(Math.atan2(ry+vy,rx+vx)-Math.atan2(ry,rx)))/D2R;
+  r.fire=r.fire.filter(key=>{if(key[0]!=='w')return true;const w=s.weapons[+key.slice(1)];if(!w||w.T.battery||!w.T.acc||(w.T.kind!=='beam'&&w.T.kind!=='slug'))return true;
+    const N=cycleImp(s,w)+1;if(ks>=N)return true;const A=ARCS[w.arc],fwd=A&&A[0]===0&&A[1]<=30;if(fwd&&swing>A[1])return true;   /* a fixed forward gun fires on its last good look: the target will cross more than the gun's arc before the next impulse */
+    const p=d=>Math.max(0,accAt(accK(s,w.T.acc),d)||0),after=k=>fwd&&k>ks?0:p(dk(k));
+    return !(p(dm)+after(ks+N)>p(dk(0))+after(N)+1e-9)});
+  return r}
+function aiStyle(s,r){return aiVolley(s,aiStyle0(s,r))}
+function aiStyle0(s,r){if(s.d.drone||(typeof TUT!=='undefined'&&TUT))return r;if(AIV.noSty)return r;const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel,forced=AIV.style&&AIV['sty'+F];
   if(!forced&&!lvl)return r;const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(!t||t.n!=null)return r;
   if(s.order&&s.order.k&&s.order.k!=='free')return r;   // a wingman under orders flies its orders
   if(!forced&&!noFighters&&typeof isCarrierCls==='function'&&ships.some(x=>!x.dead&&x.team===s.team&&isCarrierCls(x.d)))return r;   // escorting a real carrier with fighters on: the stock AI. (Dec 7 fix: this used isCarrier, which is true for any ship with a hangar, so the styles never ran.)
@@ -2083,8 +2130,8 @@ const AIHARD8={dp:1,pd8:1,to8:1,dpJ:0,stg8:1,obl:1,oblF:1,roll:1};   /* Dec 10 (
 /* Dec 9 trial (David's Dec 8 records as the Dogahr): against an enemy on the move the torpedo ship caps its own speed at 16 and, outside 14 hexes, burns before it reloads guns. Tests WORSE against AI kiters (27% v 38%) — offered as a separate setting for David to fly against, not the default. */
 const AIHARD9={mob8:1,dpCap:16,thr8:1};   // no longer used by any level (Dec 12)
 /* Dec 12 (David): the script for the Rotation rules. sp12 = the AI flies its own spin (see aiSpin12) instead of having each pivot converted into a burn and a counter-burn. */
-const AIHARD12={sp12:1,spLos:1};   // spLos (second round): let a spin equal to the target's swing across the sky stand, so the guns track it for free
-function aiDecide(s){if(!SPIN_ON||typeof TUT!=='undefined'&&TUT)return aiDecideRaw(s);AIBUILD++;let r;try{r=aiDecideRaw(s)}finally{AIBUILD--}if(r&&r.queue){if(r.queue.some(x=>x.type==='evade'))r.queue=r.queue.filter(x=>x.type!=='roll');r.queue=(s._sp12?aiSpin12:aiSpinQueue)(s,r.queue,r);if(s.rollSpin&&!s.rollWant&&!r.queue.some(x=>x.type==='roll'||x.type==='evade')){const c=rollCost(s);if(isFinite(c)&&s.E>=c){/* Dec 12: stopping a finished roll comes before everything else — other orders wait until it is paid for */if(s._sp12)while(r.queue.length&&s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)<c)r.queue.pop();if(s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)>=c)r.queue.unshift({type:'roll',dir:-s.rollSpin,cost:c})}}}return r}   /* Dec 12: with the spin rule on, the AI's pivots become spin burns */
+const AIHARD12={sp12:1,spLos:1,hf:1,jk:2};   /* Dec 13: hf = volley timing (aiVolley); jk = brace for the pass itself — jink only from two impulses before the enemy's closest approach (before: from 13 hexes in, which pinned the ship for the whole approach: a jinking ship cannot turn) */   // spLos (second round): let a spin equal to the target's swing across the sky stand, so the guns track it for free
+function aiDecide(s){if(!SPIN_ON||typeof TUT!=='undefined'&&TUT)return aiDecideRaw(s);AIBUILD++;/* Dec 13: the AI plans in whole 30° facings. A ship caught on a half facing (mid-turn) plans as if it were already on the whole facing its spin is carrying it to; the spin controller then makes up the half. */const f0=s.f;let off=0;if(!Number.isInteger(f0)){const fp=(s.spin||0)>0?Math.ceil(f0):(s.spin||0)<0?Math.floor(f0):Math.round(f0);off=fp-f0;s.f=((fp%NF)+NF)%NF}let r;try{r=aiDecideRaw(s)}finally{AIBUILD--;s.f=f0}if(r&&r.queue){if(r.queue.some(x=>x.type==='evade'))r.queue=r.queue.filter(x=>x.type!=='roll');r.queue=(s._sp12?aiSpin12:aiSpinQueue)(s,r.queue,r,off);if(s.rollSpin&&!s.rollWant&&!r.queue.some(x=>x.type==='roll'||x.type==='evade')){const c=rollCost(s);if(isFinite(c)&&s.E>=c){/* Dec 12: stopping a finished roll comes before everything else — other orders wait until it is paid for */if(s._sp12)while(r.queue.length&&s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)<c)r.queue.pop();if(s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)>=c)r.queue.unshift({type:'roll',dir:-s.rollSpin,cost:c})}}}return r}   /* Dec 12: with the spin rule on, the AI's pivots become spin burns */
 function aiDecideRaw(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
   const sv=[];for(const k in AIHARD)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD[k]}for(const k in AIHARD8)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD8[k]}if(lvl>=2)for(const k in AIHARD12)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD12[k]}s._sp12=!!AIV.sp12&&!!(AIV['spc'+F]??1);try{return aiDecide1(s)}finally{for(const k of sv)delete AIV[k]}}
 function aiDecide1(s){if(s.d.drone)return{queue:[],fire:[]};if(s.plate&&!s.plateOff&&aiJett(s))jettison(s);const _ic=s._ic&&!AIV.icCap;if(_ic){AIV.icCap=18;AIV.icE=12;AIV.icBrake=5}let r=aiDecide0(s);if(_ic){AIV.icCap=0;AIV.icE=0;AIV.icBrake=0}r=aiStyle(s,r);r=aiEnergy(s,r);const stn=s.order&&(s.order.k==='follow'||s.order.k==='cover');   /* a wingman holding station (Follow / Cover) keeps the stock thrust rules: it needs its reverse burns to keep its place */
@@ -2630,16 +2677,22 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
       else{n=Math.ceil(n/2);s.salvo={t,T}}}                                       // open with half to draw out the PD
     fire.push(...msReady.slice(0,n))}
   /* r10 (Nov 22, David): evasive maneuvers. (1) Brace: when the expected damage coming in this impulse from enemies within 9 hexes (ready guns that bear, plus hot torpedoes/lances whose nose is within 40° of us) is at least 20 and more than the ship's own expected damage out, it jinks — dropping this impulse's pivots and burns if it must. (2) Low tech closing: a ship outclassed in tech by nearby enemies, not shooting this impulse and not pivoting, jinks while it closes. */
-  if(AIV.evade&&!qHas(s,'evade')){const c=evadeCost(s);
+  if(AIV.evade&&avF('evade',s)!==0&&!qHas(s,'evade')){const c=evadeCost(s);
     const expD=(x,key,y)=>{if(key[0]==='p'){const p=x.pd[+key.slice(2)];return p?p.shots*hitP(x,key,y):0}const w=x.weapons[+key.slice(1)];if(!w||!w.alive)return 0;const K=w.T.kind;if(K==='missile')return 0;
       const dm=K==='lance'?lanceDmg(w.T,hexDist(x,y)):K==='torp'?(w.stages>=1?torpDmg(w):0):w.T.dmg;return dm*hitP(x,key,y)};
     const out=fire.reduce((a,k)=>a+expD(s,k,t),0);
     const known=e=>scanWeapons(e,s.team)||DDOC(s)&&torpHot(s,e);   /* Nov 25 (David: "is the AI cheating on evasion?"): it may only count enemy guns its own side's sensors can see (torpedoes: or that it remembers as hot) — before, it read every enemy gun's state even with its sensors destroyed */
-    let inc=0;for(const e of enemiesOf(s)){if(hexDist(e,s)>13||e.dead)continue;const nose=Math.abs(relBearing(e,s))<=Math.PI*40/180;
+    const jk=avF('jk',s);let inc=0,incN=0,incC=0,incG=0;for(const e of enemiesOf(s)){if(hexDist(e,s)>13||e.dead)continue;const nose=Math.abs(relBearing(e,s))<=Math.PI*40/180;
       e.weapons.forEach((w,k)=>{if(!w.alive||w.T.kind==='missile')return;const key='w'+k,big=w.T.kind==='torp'||w.T.kind==='lance'||w.T.kind==='ap';
-        const rdy=w.T.kind==='torp'?w.stages>=1&&known(e):w.state==='ready'&&scanWeapons(e,s.team);if(!rdy)return;if(canFireMount(e,key,s)||big&&nose)inc+=expD(e,key,s)})}
+        const rdy=w.T.kind==='torp'?w.stages>=1&&known(e):w.state==='ready'&&scanWeapons(e,s.team);if(!rdy)return;if(canFireMount(e,key,s)||big&&nose){inc+=expD(e,key,s);if(!big)incG+=expD(e,key,s);if((jk==='g'||jk==='e'&&big)&&w.T.acc){const C=aiCPA(s,e),dmw=w.T.kind==='lance'?lanceDmg(w.T,C.dm):w.T.kind==='torp'?torpDmg(w):w.T.dmg;incN+=dmw*Math.max(0,accAt(accK(e,w.T.acc),hexDist(e,s))||0);incC+=dmw*Math.max(0,accAt(accK(e,w.T.acc),Math.max(1,C.dm))||0)}}})}
     const piv=qHas(s,'pivot');
-    if(inc>=20&&inc>out&&isFinite(c)){if(piv)s.queue=s.queue.filter(x=>x.type!=='pivot'&&x.type!=='burn');if(s.E-qCost(s)>=c)queue(s,{type:'evade',cost:c})}
+    /* Dec 13 — when to jink (Dec 12 script). The enemy picks the impulse it fires. If we jinked only at its closest approach it would fire just before; so we jink on every impulse where its shot now, unjinked, would beat the shot it gets at closest approach against a jinking ship (70%). Before that, the range itself protects us better than a jink would, and the ship is free to turn and shoot. */
+    let jE=false;if(jk==='e'&&isFinite(c)){/* a jink is worth what it takes off the enemy's fire: 30% of the guns that will fire at us now anyway, and, for the torpedoes it is holding, whatever it would gain by firing now instead of waiting for its closest approach, where we will be jinking.
+         It costs the energy (nothing, when the capacitors would overflow anyway; otherwise what that energy does through our guns), 30% of our own fire this impulse, and, when the ship must turn this impulse to keep its loaded forward guns on the target, that volley. */
+      const B=(1-EVADE_MUL)*incG+Math.max(0,incN-EVADE_MUL*incC),spare=s.E-qCost(s)-c>=s.reactor-income(s)-1e-9,eV=spare?0:2*Math.max(0,accAt(accK(s,'laser'),d)||0);
+      let fv=0;if(piv)s.weapons.forEach((w,i)=>{const A=ARCS[w.arc];if(w.alive&&w.state==='ready'&&w.T.acc&&(w.T.kind==='beam'||w.T.kind==='slug')&&A&&A[0]===0&&A[1]<=30)fv+=w.T.dmg*Math.max(0,accAt(accK(s,w.T.acc),d)||0)});
+      jE=B>c*eV+(1-EVADE_MUL)*out+fv+1e-9}
+    if(jk==='e'?jE:inc>=20&&inc>out&&isFinite(c)&&(jk==null||(jk==='g'?incN>=EVADE_MUL*incC-1e-9:aiCPA(s,t).ks<=jk))){if(piv)s.queue=s.queue.filter(x=>x.type!=='pivot'&&x.type!=='burn');if(s.E-qCost(s)>=c)queue(s,{type:'evade',cost:c})}
     else if(!piv&&isFinite(c)&&s.E-qCost(s)-c>=Math.min(3,s.reactor0/10)){
       const gunsOut=fire.some(k=>k[0]==='w'&&s.weapons[+k.slice(1)].T.kind!=='missile');
       const tlHi=enemiesOf(s).filter(e=>hexDist(e,s)<=21).reduce((m,e)=>Math.max(m,e.d.tl||4),0);
