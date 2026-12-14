@@ -3125,9 +3125,10 @@ function drawArcs(s,SELo,forced){const A=posOf(s),a0=s.drawAng==null?fAng(s.f):s
     if(r50>0){wedge((r50+.5)*HS*cam.s);ctx.fillStyle=m.col+(one?'26':'12');ctx.fill()}
     const la=full?a0:a0+c*D2R,lr=(rOut+.5)*HS*cam.s+9*dpr;ctx.fillStyle=m.col+(one?'ff':'bb');ctx.font=`${(one?12:10)*dpr}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(one?`${m.ab} ${m.arc==='ALL'?'360':m.arc} · ${rOut} hexes (50%+ to ${r50})`:m.ab,X+Math.cos(la)*lr,Y+Math.sin(la)*lr);ctx.restore()}}
-function render(){const dpr=devicePixelRatio;ctx.fillStyle='#04070c';ctx.fillRect(0,0,W,Hh);
+function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{ctx.fillStyle='#04070c';ctx.fillRect(0,0,W,Hh)}   /* the 3D hex plane's picture is see-through: it carries only the markings, the grid is drawn in 3D */
+  
   if(!G3)for(const st of stars){ctx.globalAlpha=st.a;ctx.fillStyle='#9fc4e0';ctx.fillRect(st.x,st.y,st.r,st.r)}ctx.globalAlpha=1;if(!ships.length)return;const B3ON=b3on();   /* Dec 11: with the 3D view on, ships, missiles and shots are drawn in 3D, not here */
-  const R_=HX*cam.s;if(R_>3.5&&!CINE){const wx0=cam.x-vcx()/cam.s,wx1=cam.x+(W-vcx())/cam.s,wy0=cam.y-vcy()/cam.s,wy1=cam.y+(Hh-vcy())/cam.s;ctx.beginPath();
+  const R_=HX*cam.s;if(R_>3.5&&!CINE&&!G3){const wx0=cam.x-vcx()/cam.s,wx1=cam.x+(W-vcx())/cam.s,wy0=cam.y-vcy()/cam.s,wy1=cam.y+(Hh-vcy())/cam.s;ctx.beginPath();
     const ex=[0,1,2,3].map(i=>[R_*Math.cos(i*Math.PI/3),R_*Math.sin(i*Math.PI/3)]);const q0=Math.floor(wx0/(HX*1.5))-1,q1=Math.ceil(wx1/(HX*1.5))+1;
     for(let q=q0;q<=q1;q++){const r0=Math.floor(wy0/(HX*SQ3)-q/2)-1,r1=Math.ceil(wy1/(HX*SQ3)-q/2)+1;for(let r=r0;r<=r1;r++){const c=hp(q,r);const X=sx(c.x),Y=sy(c.y);ctx.moveTo(X+ex[3][0],Y+ex[3][1]);ctx.lineTo(X+ex[2][0],Y+ex[2][1]);ctx.lineTo(X+ex[1][0],Y+ex[1][1]);ctx.lineTo(X+ex[0][0],Y+ex[0][1])}}
     ctx.strokeStyle=`rgba(70,120,160,${clamp(.08+R_/100,.14,.26)})`;ctx.lineWidth=1;ctx.stroke()}
@@ -4612,7 +4613,21 @@ function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.
   scene.add(new T.HemisphereLight(0xcfe0ff,0x56606c,1.2));const sun=new T.DirectionalLight(0xffffff,1.8);sun.position.set(300,-400,700);scene.add(sun);const fill=new T.DirectionalLight(0x8fb4ff,.5);fill.position.set(-400,300,200);scene.add(fill);
   /* the hex plane: the 2D map drawn onto a texture (Chase and Free only) */
   const GS=typeof MOB!=='undefined'&&MOB?1024:1536,gc=document.createElement('canvas');gc.width=gc.height=GS;const gtex=new T.CanvasTexture(gc);gtex.colorSpace=T.SRGBColorSpace;gtex.anisotropy=Math.min(4,R.capabilities.getMaxAnisotropy());
-  const ground=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:gtex}));scene.add(ground);
+  /* Dec 13 (David: the hex map looked fuzzy in 3D). The hex grid used to be part of a picture stretched over the plane, so its lines blurred. The grid is now drawn by the graphics card itself,
+     straight from the hex maths, at whatever sharpness the screen has, and it runs to the horizon. The picture now carries only the markings on the map (hex highlights, arrows, arcs). */
+  const gmat=new T.ShaderMaterial({uniforms:{map:{value:gtex},uC:{value:new T.Vector2()},uSpan:{value:1},uGrid:{value:1},uBase:{value:new T.Color(0x04070c)},uLine:{value:new T.Color('rgb(70,120,160)')},uHS:{value:HS}},
+    vertexShader:'varying vec2 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xy;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:`varying vec2 vW;uniform sampler2D map;uniform vec2 uC;uniform float uSpan,uGrid,uHS;uniform vec3 uBase,uLine;
+      const vec2 s=vec2(1.,1.7320508);
+      float hd(vec2 p){p=abs(p);return max(dot(p,s*.5),p.x);}
+      void main(){vec2 p=vW.yx/uHS;vec4 hC=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5;vec4 h=vec4(p-hC.xy*s,p-(hC.zw+.5)*s);vec2 c=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw;
+        float d=.5-hd(c),aa=max(fwidth(d),1e-5),w=.012,ln=(1.-smoothstep(w,w+aa,d))*clamp(w*2.5/aa,0.,1.)*uGrid;
+        vec3 col=mix(uBase,uLine,ln*.5);
+        vec2 uv=(vW-uC)/uSpan+.5;if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){vec4 tx=texture2D(map,uv);col=mix(col,tx.rgb/max(tx.a,1e-4),tx.a);}
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`});
+  const ground=new T.Mesh(new T.PlaneGeometry(1,1),gmat);ground.scale.set(120000,120000,1);ground.frustumCulled=false;scene.add(ground);
   const pool=(make)=>{const L=[];let n=0;return{get(){let o=L[n];if(!o){o=make();L.push(o);scene.add(o)}n++;o.visible=true;return o},end(){for(let i=n;i<L.length;i++)L[i].visible=false;n=0}}};
   const add=()=>new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false});
   const rodG=new T.CylinderGeometry(1,1,1,8,1,true),ballG=new T.SphereGeometry(1,12,8),ringG=new T.RingGeometry(.94,1,40),flameG=new T.ConeGeometry(1,1,10,1,true);flameG.translate(0,.5,0);   // a flame: base at the nozzle, tip one unit out along +y
@@ -4784,14 +4799,15 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
     /* Dec 12 (David: still stuttering). Every redraw of the hex plane sends a large picture to the graphics card, and that hitch is the stutter. So while ships are moving the plane is not redrawn at all:
        nothing that moves or animates is painted on it any more (damage numbers and names are 3D labels; shield rings, range line, drift arrows and the target ring are left off until the ships stop).
        It is redrawn when a phase ends, after a click or key press, when the camera has travelled well across it or zoomed, and (only with fighters flying, which are still drawn on the plane) a few times a second. */
-    const dist=pc.position.distanceTo(b.ctl.target),spanQ=1400*Math.pow(1.3,Math.max(0,Math.min(10,Math.round(Math.log(Math.max(1400,dist*8)/1400)/Math.log(1.3))))),tnow=performance.now(),since=tnow-(b.gT||0),
-      moved=b.gC?Math.hypot(b.ctl.target.x-b.gC.x,-b.ctl.target.y-b.gC.y)>b.gC.span*.25:true,busy=phase!=='decide',craft=typeof wings!=='undefined'&&wings.length>0&&fx.some(f=>f.type==='cshot'||f.type==='ckill')||typeof wings!=='undefined'&&typeof wingFlying==='function'&&wings.some(w=>wingFlying(w));
+    const dist=pc.position.distanceTo(b.ctl.target),spanQ=900*Math.pow(1.3,Math.max(0,Math.min(10,Math.round(Math.log(Math.max(900,dist*4)/900)/Math.log(1.3))))),tnow=performance.now(),since=tnow-(b.gT||0),
+      moved=b.gC?Math.hypot(b.ctl.target.x-b.gC.x,-b.ctl.target.y-b.gC.y)>b.gC.span*.2:true,busy=phase!=='decide',craft=typeof wings!=='undefined'&&wings.length>0&&fx.some(f=>f.type==='cshot'||f.type==='ckill')||typeof wings!=='undefined'&&typeof wingFlying==='function'&&wings.some(w=>wingFlying(w));
     if(b.needG||spanQ!==b.spanQ||moved||phase!==b.gPh&&since>350||B3DIRTY&&since>60||craft&&since>300||!busy&&since>2500){b.gN=(b.gN||0)+1;b.needG=false;B3DIRTY=false;b.gT=tnow;b.spanQ=spanQ;const span=spanQ,cx=b.ctl.target.x,cy=-b.ctl.target.y,gs=b.GS/span;b.gC={x:cx,y:cy,span};b.gPh=phase;
       const o={ctx,W,Hh,x:cam.x,y:cam.y,s:cam.s};ctx=b.gctx;W=Hh=b.GS;cam.x=cx;cam.y=cy;cam.s=gs;G3={cx:b.GS/2,cy:b.GS/2,busy};
       /* Dec 12 (David: the words on the map were huge). Text and line sizes on the 2D map follow the screen's pixel ratio; on the hex plane that made them grow with browser zoom and Windows scaling. Here they are tied to the map's own scale instead. */
       const dp=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');try{Object.defineProperty(window,'devicePixelRatio',{value:Math.max(.6,Math.min(1.6,gs)),configurable:true})}catch(e){}
       try{render()}finally{try{if(dp)Object.defineProperty(window,'devicePixelRatio',dp);else delete window.devicePixelRatio}catch(e){}ctx=o.ctx;W=o.W;Hh=o.Hh;cam.x=o.x;cam.y=o.y;cam.s=o.s;G3=null}
-      b.gtex.needsUpdate=true;b.ground.scale.set(span,span,1);b.ground.position.set(cx,-cy,0)}
+      b.gtex.needsUpdate=true;const u=b.ground.material.uniforms;u.uC.value.set(cx,-cy);u.uSpan.value=span}
+    b.ground.position.set(b.ctl.target.x,b.ctl.target.y,0);b.ground.material.uniforms.uGrid.value=CINE?0:1;
     b.ground.visible=true;b.R.setClearColor(0x04070c,1);b.R.render(b.scene,pc)}
   return true}
 /* ---- weapon fire, explosions and debris, from the same effect list the 2D map plays ---- */
