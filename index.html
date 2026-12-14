@@ -1100,7 +1100,15 @@ function spinPlan(s,ds){const F=spinFull(s);let sp=s.spin||0,trip=0;for(const d 
   let acc=(s.spinAcc||0)+sp/4;const steps=acc>=0?Math.floor(acc+1e-9):-Math.floor(-acc+1e-9);acc-=steps;if(Math.abs(acc)<1e-6)acc=0;return{spin:sp,steps,acc,trip}}
 const spinDirs=(q,s)=>(q||[]).filter(x=>x.type==='pivot').map(x=>x.dir*(x.u||(s?spinFull(s):4)));
 /* the facing a ship will have once this impulse's rotation has happened (its own facing when the spin rule is off) */
-function spinF(s,q){if(!spinOn())return s.f;const p=spinPlan(s,spinDirs(q||s.queue,s));return((s.f+p.steps)%NF+NF)%NF}
+/* Dec 13 (David, after his "spin left, spin left, burn, burn, spin right" went off course): orders run in the order queued, and the impulse's one turn is taken at a definite moment —
+   just before the first burn that follows a spin burn (or at the end of the orders if no burn follows; at the very start if there is no spin burn at all).
+   The turn uses the spin the ship has AT THAT MOMENT. Spin burns queued after it only change the spin she carries into the next impulse.
+   So: spin burns, then a burn = turn, then burn along the new heading. Burn, then spin burns = burn along the old heading, then turn. Spin, burn, counter-spin = turn, burn, and stay there.
+   ok(x) says whether a queued spin burn counts (paid for). Returns where in the queue the turn happens (at), the steps turned, and the spin and remainder left afterwards. */
+function spinSeq(s,q,ok){q=q||s.queue;const F=spinFull(s),val=x=>x.dir*(x.u||F);let first=-1,at=0;for(let i=0;i<q.length;i++){if(q[i].type==='pivot'&&first<0)first=i;if(first>=0&&q[i].type==='burn'&&i>first){at=i;break}at=first>=0?q.length:0}
+  const g1=[],g2=[];q.forEach((x,i)=>{if(x.type==='pivot'&&(!ok||ok(x)))(i<at?g1:g2).push(val(x))});const p=spinPlan(s,g1);let sp=p.spin,trip=p.trip;for(const d of g2){const n=Math.max(-3*F,Math.min(3*F,sp+d));if(Math.abs(n)>2*F+1e-9&&Math.abs(sp)<=2*F+1e-9)trip=Math.sign(d);sp=n}
+  return{at,steps:p.steps,spin:sp,acc:p.acc,trip,last:g2.length?g2[g2.length-1]:g1.length?g1[g1.length-1]:0}}
+function spinF(s,q){if(!spinOn())return s.f;return((s.f+spinSeq(s,q||s.queue).steps)%NF+NF)%NF}
 const spinDeg=s=>+(Math.abs(s.spin||0)*7.5).toFixed(1)+'° an impulse';
 const spinTxt=s=>!s.spin?'':`spinning ${s.spin>0?'⟳ right':'⟲ left'} ${spinDeg(s)}`;
 /* Dec 13 (David): the navigator. "Adjust heading" orders him to bring the ship onto a heading; "Adjust rotation" to bring her to a roll position. He works out the burns himself, impulse by impulse:
@@ -1216,11 +1224,11 @@ function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;if(act
 function applyQueue(s){let nbx=0;const SP=spinOn();
   /* Dec 13 (David): orders happen in the order you queue them. Burn, then a spin burn: the burn goes along the heading you have now and the ship turns afterwards. Spin burn, then burn: the ship turns first
      and the burn goes along the new heading. With no spin burn queued, a ship that is already spinning turns first, as before. All the spin burns of the impulse still add up to one turn, taken at the first of them. */
-  let spDo=null;if(SP){let e=s.E,nb=0;const paid=new Set();for(const a of s.queue){if(e<a.cost-1e-9)continue;if(a.type==='burn'&&(++nb>3||nb>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;if(a.type==='pivot'&&!isFinite(a.cost))continue;e-=a.cost;if(a.type==='pivot')paid.add(a)}
-    const ok=[...paid].map(a=>a.dir*(a.u||spinFull(s))),p=spinPlan(s,ok);let done=false;
-    spDo=a=>{if(a&&!paid.has(a))return;if(a)s.E-=a.cost;if(done)return;done=true;if(p.steps)s.f=((s.f+p.steps)%NF+NF)%NF;s.spin=p.spin;s.spinAcc=p.acc;if(ok.length)s.thr3={k:ok[ok.length-1]>0?'pivR':'pivL',t:1};if(p.trip)critSpin(s,p.trip)};
-    if(!paid.size)spDo(null)}
-  for(const a of s.queue){if(SP&&a.type==='pivot'){spDo(a);continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
+  let spDo=null,paid=null,seq=null;if(SP){let e=s.E,nb=0;paid=new Set();for(const a of s.queue){if(e<a.cost-1e-9)continue;if(a.type==='burn'&&(++nb>3||nb>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;if(a.type==='pivot'&&!isFinite(a.cost))continue;e-=a.cost;if(a.type==='pivot')paid.add(a)}
+    seq=spinSeq(s,s.queue,x=>paid.has(x));let done=false;
+    spDo=()=>{if(done)return;done=true;if(seq.steps)s.f=((s.f+seq.steps)%NF+NF)%NF;s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.last)s.thr3={k:seq.last>0?'pivR':'pivL',t:1};if(seq.trip)critSpin(s,seq.trip)}}
+  let qi=-1;
+  for(const a of s.queue){qi++;if(SP&&qi===seq.at)spDo();if(SP&&a.type==='pivot'){if(paid.has(a))s.E-=a.cost;continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
     if(a.type==='burn'&&nbx===3)critBurn(s);
     if(a.type==='burn'){const b=burnResult(s,a.a);s.f=b.f;s.vq+=b.dq;s.vr+=b.dr;s.lastAdj=BURNS[a.a].kind||'burn';if(BURNS[a.a].kind==='turn')s.lastTurnT=T;if(a.a==='R')s.lastRevT=T;s.burnFx=1;s.thr3={k:a.a==='R'?'rev':BURNS[a.a].turn?(BURNS[a.a].turn>0?'pivR':'pivL'):'',t:1}}   /* Dec 12: thr3 tells the 3D view which thrusters to fire (reverse = fore thrusters, a turn = side thrusters, a roll = axial) */
     else if(a.type==='pivot'){s.f=(s.f+a.dir+NF)%NF;s.thr3={k:a.dir>0?'pivR':'pivL',t:1}}
@@ -1239,6 +1247,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();
     else if(a.type==='hold'){const w=s.weapons[a.i];w.charging=false;w.holding=true;w.state='holding'}
     else if(a.type==='pd'){s.pd[a.i].shots++}}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
   /* a rolling ship turns 90° about its long axis each time a full quarter-turn has built up: every impulse for small ships, every other for cruisers, every third for the Dreadnought */
+  if(SP)spDo();   /* the turn, if no burn followed the spin burns (or there were no orders at all) */
   if(rollOn()&&s.rollSpin){s.rollAcc=(s.rollAcc||0)+1/rollGap(s);if(s.rollAcc>=1-1e-9){s.rollAcc=Math.max(0,s.rollAcc-1);if(s.rollAcc<1e-6)s.rollAcc=0;s.roll=((s.roll||0)+s.rollSpin+4)%4;s.lastRollT=T;s.rollWant=0;setRoll(s);log(`${s.name} rolls ${s.rollSpin>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}}
   s.queue=[];
 }
@@ -3162,10 +3171,10 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
   for(const s of ships){if(s.dead||CINE||G3)continue;const c=hp(s.q,s.r);ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;const x=sx(c.x)+R_*.98*Math.cos(a),y=sy(c.y)+R_*.98*Math.sin(a);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.strokeStyle=REL[rel(s)]+(s===P?'':'99');ctx.lineWidth=(s===P?2.5:1.5)*dpr;ctx.stroke();ctx.lineWidth=1}
   // drift arrows: one turn of coasting
   for(const s of ships){if(s.dead||CINE||G3&&G3.busy)continue;const a=posOf(s);let vq=s.vq,vr=s.vr;
-    if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=s.f,_r=!spinOn()||s.queue.some(x=>x.type==='pivot')?0:1;const _st=spinOn()?spinPlan(s,spinDirs(s.queue,s)).steps:0;if(_r)f=((f+_st)%NF+NF)%NF;for(const x of s.queue){if(x.type==='pivot'){if(!spinOn())f=(f+x.dir+NF)%NF;else if(!_r){_r=1;f=((f+_st)%NF+NF)%NF}}if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}}}
+    if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=s.f,_i=-1;const _sq=spinOn()?spinSeq(s):null;for(const x of s.queue){_i++;if(_sq&&_i===_sq.at)f=((f+_sq.steps)%NF+NF)%NF;if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}}}
     if(vq||vr){const v=hp(vq,vr);arrow(a,{x:a.x+v.x,y:a.y+v.y},!fr(s)?REL.foe+'cc':own(s)?s.color+(s===P&&phase==='decide'?'cc':'66'):REL.ally+'99',!fr(s)?[6,4]:[3,5])}
     /* Nov 27 (David): AI-run friendly ships show their planned moves too — the drift arrow above includes their queued burns; queued pivots show as a short tick at the new heading */
-    if(fr(s)&&isAI(s)&&phase==='decide'&&s.queue&&s.queue.some(x=>x.type==='pivot'||x.type==='burn')){let f=s.f,_r=!spinOn()||s.queue.some(x=>x.type==='pivot')?0:1;const _st=spinOn()?spinPlan(s,spinDirs(s.queue,s)).steps:0;if(_r)f=((f+_st)%NF+NF)%NF;for(const x of s.queue){if(x.type==='pivot'){if(!spinOn())f=(f+x.dir+NF)%NF;else if(!_r){_r=1;f=((f+_st)%NF+NF)%NF}}if(x.type==='burn')f=burnResult(s,x.a,f).f}
+    if(fr(s)&&isAI(s)&&phase==='decide'&&s.queue&&s.queue.some(x=>x.type==='pivot'||x.type==='burn')){let f=s.f,_i=-1;const _sq=spinOn()?spinSeq(s):null;for(const x of s.queue){_i++;if(_sq&&_i===_sq.at)f=((f+_sq.steps)%NF+NF)%NF;if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}
       if(f!==s.f){const h=fAng(f),L=HS*.9;ctx.save();ctx.strokeStyle=(own(s)?s.color:REL.ally)+'aa';ctx.lineWidth=2*devicePixelRatio;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(a.x+Math.cos(h)*L),sy(a.y+Math.sin(h)*L));ctx.stroke();ctx.restore()}}}
   const PT=P&&!P.dead?tgt(P):null;const AL=ships.filter(x=>!x.dead),DU=PT?[P,PT]:AL.length===2&&AL[0].team!==AL[1].team?AL:null;   /* Nov 26 (David): duels always show the range, even with every ship on AI */
   if(DU&&!CINE&&!G3){const [A1,B1]=DU,a=posOf(A1),b=posOf(B1);ctx.strokeStyle='rgba(150,190,220,.2)';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();ctx.setLineDash([]);
