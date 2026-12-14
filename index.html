@@ -197,6 +197,7 @@ body.cine #dcAlert,body.cine #mobnote,body.cine #mobready,body.cine .toast{displ
 /* Dec 13: manoeuvre panel rows under the Rotation rules — spin, spin, pivot burn size / rolls / navigator */
 .bpiv6>button[data-act^="pivot"],.bpiv6>button[data-act^="roll"],.bpiv6>.rotind{grid-column:span 2}
 .rotind{font-size:10.5px;line-height:1.25;color:var(--dim);align-self:center;padding:0 4px;width:150px;white-space:normal}.rotind b{color:#7fd6ff}
+body.mob #bar .bpiv{min-width:0;width:100%;box-sizing:border-box}body.mob #bar .bpiv>.rotind{grid-column:auto!important;width:auto;min-width:0}body.mob #bar .bpiv>button{min-width:0;white-space:nowrap;overflow:hidden;padding-left:3px;padding-right:3px;font-size:11.5px}body.mob #bar .bpiv>button .k{display:none}   /* Dec 14: phone — spin left, spin right, spin readout on one row; roll left, roll right, roll readout on the next (they were running off both edges) */
 </style>
 </head><body>
 <canvas id="c"></canvas>
@@ -3178,7 +3179,7 @@ function resize(){W=canvas.width=innerWidth*devicePixelRatio;Hh=canvas.height=in
 const BAR=()=>{const e=document.getElementById('bar');let top=innerHeight-60;if(e&&e.offsetHeight>0){const r=e.getBoundingClientRect();if(r.height>0)top=Math.min(top,r.top)}return Math.max(60,innerHeight-top)*devicePixelRatio};
 /* Dec 12 (David): the turn bar always sits on one row between the two side panels. If it is too wide for the gap (narrow window, browser zoom, wider fonts) the whole bar is scaled down to fit — it no longer wraps onto a second row. */
 function fitBar(){const bar=document.getElementById('bar'),help=document.getElementById('help');if(!bar)return;const st=bar.style;
-  if(MOB){for(const k of['left','transform','transformOrigin','maxWidth','flexWrap'])st[k]='';return}
+  if(MOB){for(const k of['left','transform','transformOrigin','maxWidth','flexWrap'])st[k]='';{const b3=document.getElementById('b3bar'),rs=document.getElementById('rside');if(b3)for(const k of['left','transform','right','bottom','width','flexWrap','boxSizing'])b3.style[k]='';if(rs)rs.style.bottom=''}   /* Dec 14: on a phone the 3D bar keeps its own place under the top cards — the desktop corner placement was being left on it and stretched it down the screen */return}
   const L=350,Rr=335,avail=innerWidth-L-Rr-14,cx=L+(innerWidth-L-Rr)/2;st.maxWidth='none';st.flexWrap='nowrap';st.left=cx+'px';st.transformOrigin='50% 100%';
   /* Dec 13 (David): the 3D camera bar and the sound / speed / animation controls live in the bottom right corner, under the right-hand panel, which stops above them */
   {const b3=document.getElementById('b3bar'),rs=document.getElementById('rside');let y=5;if(help&&help.offsetHeight)y+=help.offsetHeight+5;if(b3){const s3=b3.style;s3.top='auto';s3.left='auto';s3.transform='none';s3.right='5px';s3.bottom=y+'px';s3.width='318px';s3.flexWrap='wrap';s3.boxSizing='border-box';if(b3.offsetHeight&&s3.display!=='none')y+=b3.offsetHeight+5}if(rs)rs.style.bottom=y+'px'}
@@ -4714,7 +4715,7 @@ function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textConten
   b.title='PLAYTEST: draws the battle in 3D. Overhead keeps the normal map with 3D ships on it; Chase follows your ship in third person; Free lets you orbit. Rules and controls are unchanged. Ships without a 3D model show as a grey box with their 2D sprite. Can be changed during a battle.';
   b.addEventListener('click',e=>{e.stopPropagation();const o=['off','top','chase','free'];setB3(o[(o.indexOf(B3MODE)+1)%4],true);try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(x){}});box.insertBefore(b,box.firstChild);
   const st=document.createElement('style');st.textContent='#b3bar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:3px;align-items:center;background:#0b121bd9;border:1px solid #3a3320;border-radius:8px;padding:3px 5px;font-size:12px}#b3bar span{color:#ffd24d;margin-right:2px}#b3bar .btn{font-size:12px;padding:4px 7px;margin:0}body.cine #b3bar{display:none!important}#b3d{position:fixed;inset:0;display:none}#b3d canvas{display:block;width:100%;height:100%;touch-action:none}';document.head.appendChild(st);
-  const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>🧪 3D</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k]+'</button>');
+  const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>🧪 3D</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k]+'</button>').join('');
   bar.addEventListener('click',e=>{const x=e.target.closest('[data-b3]');if(x)setB3(x.dataset.b3)});document.body.appendChild(bar);b3Buttons();if(B3MODE!=='off')setB3(B3MODE,true)};add()}
 function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.createElement('div');el.id='b3d';cv.parentNode.insertBefore(el,cv.nextSibling);
   const R=new T.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));el.appendChild(R.domElement);
