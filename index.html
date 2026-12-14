@@ -1244,7 +1244,8 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
      and the burn goes along the new heading. With no spin burn queued, a ship that is already spinning turns first, as before. All the spin burns of the impulse still add up to one turn, taken at the first of them. */
   let spDo=null,paid=null,seq=null;if(SP){let e=s.E,nb=0;paid=new Set();for(const a of s.queue){if(e<a.cost-1e-9)continue;if(a.type==='burn'&&(++nb>3||nb>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;if(a.type==='pivot'&&!isFinite(a.cost))continue;e-=a.cost;if(a.type==='pivot')paid.add(a)}
     seq=spinSeq(s,s.queue,x=>paid.has(x));let done=false;
-    spDo=()=>{if(done)return;done=true;if(seq.steps)s.f=((s.f+seq.steps)%NF+NF)%NF;s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.n1)thrEv(s,seq.n1>0?'pivR':'pivL');if(seq.trip)critSpin(s,seq.trip)}}
+    spDo=()=>{if(done)return;done=true;if(seq.steps){s.f=((s.f+seq.steps)%NF+NF)%NF;s.spinAnim=(s.spinAnim||0)+seq.steps*30*D2R}   /* the whole turn, with its direction, for the animation — a 480° spin is shown as 480°, not as the short way round */
+      s.spin=seq.spin;s.spinAcc=seq.acc;if(seq.n1)thrEv(s,seq.n1>0?'pivR':'pivL');if(seq.trip)critSpin(s,seq.trip)}}
   let qi=-1;
   for(const a of s.queue){qi++;if(SP&&qi===seq.at)spDo();if(SP&&a.type==='pivot'){if(paid.has(a))s.E-=a.cost;continue}if(s.E<a.cost-1e-9)continue;if(a.type==='burn'&&(++nbx>3||nbx>1&&(a.a!=='F'||(s.dmgEng||0)>=3)))continue;s.E-=a.cost;
     if(a.type==='burn'&&nbx===3)critBurn(s);
@@ -1266,7 +1267,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
     else if(a.type==='pd'){s.pd[a.i].shots++}}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
   /* a rolling ship turns 90° about its long axis each time a full quarter-turn has built up: every impulse for small ships, every other for cruisers, every third for the Dreadnought */
   if(SP){spDo();if(seq.n2)thrEv(s,seq.n2>0?'pivR':'pivL')}   /* the turn, if no burn followed the spin burns (or there were no orders at all); then the thrusters for any spin burn made after it */
-  if(rollOn()&&s.rollSpin){/* Dec 13 (David): each further roll burn the same way makes her roll faster — ×2 is twice as many quarter-turns */s.rollAcc=(s.rollAcc||0)+Math.abs(s.rollSpin)/rollGap(s);if(s.rollAcc>=1-1e-9){const nq=Math.floor(s.rollAcc+1e-9);s.rollAcc=Math.max(0,s.rollAcc-nq);if(s.rollAcc<1e-6)s.rollAcc=0;s.roll=(((s.roll||0)+Math.sign(s.rollSpin)*nq)%4+4)%4;s.lastRollT=T;s.rollWant=0;setRoll(s);log(`${s.name} rolls ${s.rollSpin>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}}
+  if(rollOn()&&s.rollSpin){/* Dec 13 (David): each further roll burn the same way makes her roll faster — ×2 is twice as many quarter-turns */s.rollAcc=(s.rollAcc||0)+Math.abs(s.rollSpin)/rollGap(s);if(s.rollAcc>=1-1e-9){const nq=Math.floor(s.rollAcc+1e-9);s.rollAcc=Math.max(0,s.rollAcc-nq);if(s.rollAcc<1e-6)s.rollAcc=0;s.rollU=(s.rollU??(s.roll||0))+Math.sign(s.rollSpin)*nq;s.roll=(((s.roll||0)+Math.sign(s.rollSpin)*nq)%4+4)%4;s.lastRollT=T;s.rollWant=0;setRoll(s);log(`${s.name} rolls ${s.rollSpin>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}}
   s.queue=[];
 }
 
@@ -1405,7 +1406,7 @@ function commit(){
   for(const s of alive())if(isAI(s)&&s.order&&(s.order.k==='follow'||s.order.k==='cover')){const a=orderAnchor(s);if(a&&!isAI(a)&&a.queue&&a.queue.some(q=>q.type==='burn'||q.type==='pivot')){const r=aiDecide(s);s.queue=r.queue;s.fireChoice=r.fire}}applyFireOrders();recImpulse();
   /* Nov 21 (David): fire happens with the facing the ship had when it gave its orders — pivoting away this impulse no longer cancels shots that were in arc */
   const preArc=new Map(),FG=new Map();for(const s of alive()){const G=fireGroups(s);FG.set(s,G);const ok=new Set();for(const [t,sel] of G)for(const k of sel)if(canFireMount(s,k,t))ok.add(k);preArc.set(s,ok)}
-  for(const s of alive()){s.preF=s.f;s.preRoll=s.roll||0}   // Nov 22 (David): ships are drawn at the facing they fired from until the shots have landed; the pivot shows afterwards
+  for(const s of alive()){s.preF=s.f;s.preRoll=s.rollU??(s.roll||0)}   // Nov 22 (David): ships are drawn at the facing they fired from until the shots have landed; the pivot shows afterwards
   for(const s of alive()){if((s.nav||s.navR)&&!s._navDone)navStep(s);s._navDone=false}   /* the navigator's burns for impulses that did not stop for orders */
   for(const s of alive())applyQueue(s);
   const shots=[];
@@ -3144,6 +3145,10 @@ function camFocusToggle(){pan.x=pan.y=0;zoomMul=1;cam.focus=!cam.focus;if(!cam.f
 let B3HOLD=false;   // true while the 3D view is letting a turn finish before the shots are shown
 function easeHeadings(){const v3=typeof b3on==='function'&&b3on()&&B3MODE!=='top';for(const s of ships)if(!s.dead||hulkShown(s)){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;   /* Dec 13 (David): (later the same day) shots first, then the turn, in every view */
     if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
+    /* Dec 13 (David): a spin is animated in full, the way it turned — every revolution of it — not eased the short way round to the final heading */
+    if(s.spinAnim&&phase!=='resolving'){s.animRem=(s.animRem||0)+s.spinAnim;s.spinAnim=0}
+    if(s.animRem&&s.drawAng!=null&&phase!=='decide'||s.animRem&&s.drawAng!=null&&!(own(s)&&s.queue&&s.queue.length)){const k=v3?.07:.16,st=Math.abs(s.animRem)<.02?s.animRem:s.animRem*k;s.drawAng+=st;s.animRem-=st;if(!s.animRem)s.drawAng=fAng(s.f);continue}
+    s.animRem=0;
     s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*(v3?.09:.25)}}   /* Dec 13 (David): turns play a little slower in the 3D views */
 function updateCam(dt){if(phase==='over')return;const C=camShip();if(!C)return;const dpr=devicePixelRatio,m=70*dpr;
   const K=cam.kill;if(K){if(!fx.some(f=>f.type==='hulk'&&f.n===K.n&&f.d>0))K.hold-=dt;if(K.hold<=0)cam.kill=null}
@@ -4762,7 +4767,7 @@ function b3Marks(s,e,lvl){const b=B3,T=b.T,ms=e.model.ship;if(e.marks){ms.remove
 /* ---- one frame ---- */
 let b3Tick=0;
 /* true while any ship in the Chase or Free view is still swinging onto its heading or finishing a roll — the game waits for it before the shooting starts */
-function b3Turning(){if(!b3on()||B3MODE==='top'||!B3||!B3.ents)return false;for(const [s,e] of B3.ents){if(s.dead||!e.g.visible)continue;if(s.drawAng!=null&&Math.abs(norm(fAng(s.f)-s.drawAng))>.035)return true;if(Math.abs((s.roll||0)*Math.PI/2-e.roll)>.05)return true}return false}
+function b3Turning(){if(!b3on()||B3MODE==='top'||!B3||!B3.ents)return false;for(const [s,e] of B3.ents){if(s.dead||!e.g.visible)continue;if(s.drawAng!=null&&Math.abs(norm(fAng(s.f)-s.drawAng))>.035)return true;if(Math.abs((s.rollU??(s.roll||0))*Math.PI/2-e.roll)>.05)return true}return false}
 /* Dec 13 (David: at range he could barely see the enemy in Chase). The camera now rides close behind and low over your own ship instead of backing far away: a quarter of the range behind it and
    0.15 of the range above it (never closer than 190 behind / 105 up). Your ship sits large in the lower part of the view and the target sits in the upper part, about twice the size it was. */
 function chGeo(dd){const bk=Math.max(190,.25*dd),h=Math.max(105,.15*dd),as=Math.atan2(h,bk),at=dd>1?Math.atan2(h,bk+dd):as,c=at+.64*(as-at);return{c,off:Math.max(0,h/Math.tan(c)-bk),D:h/Math.sin(c)}}
@@ -4796,7 +4801,7 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
       const hpx=20,sc=hpx/Math.max(1,h)*2*Math.tan(b.persp.fov*Math.PI/360);L.scale.set(sc*10,sc*2,1);L.position.set(p.x,-p.y,B3Z-L.userData.hz-7)}}
     if(top){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(s.drawAng==null)s.drawAng=fAng(f)}
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
-    e.roll+=(((phase==='resolving'&&s.preRoll!=null?s.preRoll:(s.roll||0))*Math.PI/2)-e.roll)*.07;   /* Dec 13: rolls play a little slower */
+    e.roll+=(((phase==='resolving'&&s.preRoll!=null?s.preRoll:(s.rollU??(s.roll||0)))*Math.PI/2)-e.roll)*.07;   /* rollU counts quarter-turns without wrapping, so a fast roll is shown going all the way round */   /* Dec 13: rolls play a little slower */
     /* Dec 12 (David, corrected): evasive action is a back-and-forth jink — the hull slides sideways and back with the flank thrusters firing, as in 2D. No roll. */
     {const jp=typeof evading==='function'&&evading(s)?Math.min(1,jinkP(s)):1;e.tilt.rotation.x=e.roll;e.tilt.position.y=jp<1?Math.sin(2*Math.PI*jp)*Math.sin(Math.PI*jp)*1.4*HX*.28:0}
     /* damage: the hull darkens in three steps as it is lost, a dead hulk goes grey, and a hit flashes it */
