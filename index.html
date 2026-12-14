@@ -3084,6 +3084,11 @@ function posOf(o){const k=animK();const a=o.ppx||o.px,b=o.px;return{x:a.x+(b.x-a
 function camShip(){return (P&&!P.dead)?P:(mine()[0]||ships.find(x=>own(x)&&!x.dead)||ships.find(x=>fr(x)&&!x.dead)||alive()[0])}
 /* R (Nov 26, David): centre the camera on your own ship; press R again to go back to framing your ship and its target. Panning or zooming keeps the mode. */
 function camFocusToggle(){pan.x=pan.y=0;zoomMul=1;cam.focus=!cam.focus;if(!cam.focus)cam.base=null;else cam.focusS=Math.max(.6*devicePixelRatio,Math.min(1.2*devicePixelRatio,cam.s/zoomMul||.9*devicePixelRatio));log(cam.focus?'Camera: centred on your ship (R again: ship + target)':'Camera: framing your ship and its target','dim')}
+/* Each ship's drawn heading swings smoothly toward its real facing, a quarter of the way each frame.
+   Dec 13 (David's 3D stutter, found): this used to live inside the 2D map's draw. Chase and Free only run that draw when the hex plane is repainted, a few times a second or less, so in those views
+   every turn advanced in jerks while the frame rate itself was a steady 60. It now runs once per frame in every view. */
+function easeHeadings(){for(const s of ships)if(!s.dead||hulkShown(s)){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
+    s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*.25}}
 function updateCam(dt){if(phase==='over')return;const C=camShip();if(!C)return;const dpr=devicePixelRatio,m=70*dpr;
   const K=cam.kill;if(K){if(!fx.some(f=>f.type==='hulk'&&f.n===K.n&&f.d>0))K.hold-=dt;if(K.hold<=0)cam.kill=null}
   if(cam.focus){const A=posOf(C);const want=(cam.focusS||.9*dpr)*zoomMul;cam.s+=(want-cam.s)*Math.min(1,dt*4);cam.x+=(A.x+pan.x-cam.x)*Math.min(1,dt*6);cam.y+=(A.y+pan.y-cam.y)*Math.min(1,dt*6);return}
@@ -3141,8 +3146,8 @@ function render(){const dpr=devicePixelRatio;ctx.fillStyle='#04070c';ctx.fillRec
     ctx.beginPath();ctx.moveTo(sx(p.x),sy(p.y));ctx.arc(sx(p.x),sy(p.y),R0*cam.s,a0-Math.PI/3,a0+Math.PI/3);ctx.closePath();ctx.fill();ctx.stroke();ctx.setLineDash([]);
     for(const e of ships){if(e.dead||e.team===s.team)continue;const q=posOf(e),inn=Math.abs(norm(Math.atan2(q.y-p.y,q.x-p.x)-a0))<=Math.PI/3+1e-6;ctx.strokeStyle=inn?'rgba(90,230,140,.9)':'rgba(255,90,90,.9)';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.arc(sx(q.x),sy(q.y),16*devicePixelRatio,0,Math.PI*2);ctx.stroke()}
     ctx.restore()}
-  for(const s of ships)if(!s.dead||hulkShown(s)){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
-    s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*.25;
+  if(!G3)easeHeadings();
+  for(const s of ships)if(!s.dead||hulkShown(s)){
     if(!B3ON&&evading(s)&&jinkP(s)<1)drawJink(s,posOf(s),s.drawAng);else drawShip(s,posOf(s),s.drawAng,1)}
   if(typeof drawWings==='function')drawWings();
   drawFireOrders();
@@ -4689,6 +4694,7 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   if(bar&&inBattle&&b3Tick++%20===0){let top=6;if(typeof MOB!=='undefined'&&MOB)for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}bar.style.top=top+'px'}
   if(!b3on()||!inBattle){if(B3&&B3.el)B3.el.style.display='none';return false}
   const b=B3,T=b.T,top=B3MODE==='top',dpr=devicePixelRatio;b.el.style.display='block';b.frame++;
+  if(!top)easeHeadings();   /* Dec 13: headings turn smoothly every frame (Overhead gets this from the 2D map's own draw) */
   const w=innerWidth,h=innerHeight;
   /* Dec 12 (David: Chase and Free still stutter on his PC, Overhead does not). Those two views fill the whole screen with the hex plane, which Overhead does not draw, so they cost the graphics card far more.
      The view now measures its own frame time and, when it is not keeping up, draws at a lower resolution (down to 0.75x) until it does. The 3D bar shows frames a second, the worst frame, and the resolution in use. */
