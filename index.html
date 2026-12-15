@@ -725,26 +725,23 @@ for(const k in SHIPS){const d=SHIPS[k];if(d.shield>0)d.shield=Math.round(d.shiel
 // Nov 21 (David): every reactor 2 lower — energy allocation should matter more
 for(const k in SHIPS){const d=SHIPS[k];d.reactor=(d.reactor||R.reactor)-2}
 /* Nov 25 (David): every PD mount is split into two single-shot guns (same arcs, same total shots) — one unlucky hit now knocks out one shot, not two */
-/* ===== PD GRID (playtest, Dec 14, David) =====
-   Each point-defense entry on a ship ("box") stands for 2.5 guns of a grid that covers every direction: a ship with 8 boxes has 20 guns, 6 → 15, 4 → 10 (boxes hold 2 and 3 guns alternately).
-   • 2.5 guns firing at one missile stop it 80% of the time. More guns on a missile do better, on a straight line in missiles-per-gun: 5 guns 90.3%, 10 guns 95.4%, 20 guns 98% (the most).
-   • The grid engages one missile for every 2.5 loaded guns and does not try for any beyond that. (With fewer than 2.5 guns loaded it still tries one missile, at 80% × guns/2.5.)
-   • Energy: 0.4 a gun, paid when the gun is loaded, as now; a gun that fires is unloaded, the rest stay loaded. So a Standard engagement costs 1 energy a missile.
-   • The player sets the grid (s.pdMode): 'std' = 2.5 guns a missile; a number = a target interception rate (the grid commits just enough guns to reach it, if it has them);
-     'max' = every loaded gun fires, split evenly. Never fewer than 2.5 guns on an engaged missile while 2.5 are available.
-   • Each gun can be knocked out on its own: a hit on a PD box destroys ONE gun of that box (the box is gone when its last gun is).
-   • One engagement per missile per impulse; a survivor still in range next impulse can be engaged again. Chain-gun grids do 7/8 as well (70% at 2.5 guns), as before.
-   Shots at ships and at craft still go box by box, as before. */
-const PD_A=1.005714,PD_B=.514286;   // chance = PD_A − PD_B / guns-per-missile: 80% at 2.5, 98% at 20
-const pdGP=g=>g>=2.5-1e-9?Math.min(.98,PD_A-PD_B/g):.8*g/2.5,pdGNeed=p=>Math.max(2.5,PD_B/(PD_A-Math.min(.98,p)));
-function pdGridInit(s){if(s._pdg)return;s._pdg=1;s.pd.forEach((p,i)=>{p.g=p.g0=Math.floor((i+1)*2.5+1e-9)-Math.floor(i*2.5+1e-9);if(p.shots>0)p.ld=p.g});if(s.pdMode==null)s.pdMode='std'}
-const pdBoxLd=p=>p.alive&&p.shots>0?(p.ld??p.g??2.5):0;
-const pdGuns=s=>s.pd.reduce((a,p)=>a+(p.alive?p.g??2.5:0),0),pdGuns0=s=>s.pd.reduce((a,p)=>a+(p.g0??2.5),0),pdLoaded=s=>s.pd.reduce((a,p)=>a+pdBoxLd(p),0);
-const pdLoadCost=(s,i)=>{const p=s.pd[i];return s.d.pdKind==='chain'?0:Math.max(0,+(.4*((p.g??2.5)-pdBoxLd(p))).toFixed(2))};
-function pdSpend(s,n){/* unload n guns: part-used boxes first */const L=s.pd.filter(p=>pdBoxLd(p)>0).sort((a,b)=>pdBoxLd(a)-pdBoxLd(b));for(const p of L){if(n<=1e-9)break;const have=pdBoxLd(p),u=Math.min(have,n);n-=u;p.ld=have-u;if(p.ld<=1e-9){p.ld=0;p.shots=0}}}
-/* how the grid will take a wave of M missiles: how many it engages, with how many guns each, and the chance on each */
-function pdPlan(s,M){const L=pdLoaded(s);if(L<=1e-9||M<=0)return{E:0,g:0,p:0,L};let E=Math.min(M,Math.floor(L/2.5+1e-9));if(E<1)return{E:1,g:L,p:pdGP(L)*(s.d.pdKind==='chain'?.875:1),L};
-  const mode=s.pdMode??'std',g=mode==='max'?L/E:typeof mode==='number'?Math.min(L/E,pdGNeed(mode)):2.5;return{E,g,p:pdGP(g)*(s.d.pdKind==='chain'?.875:1),L}}
+/* ===== PD GUNS (playtest, Dec 14, David — replaces the PD grid of earlier the same day, which is deleted) =====
+   "Ships coded with full PD" fire every point-defense gun on its own. A ship is coded when it has an entry in PD_GUNS (built from its 3D model by models/pdarcs.mjs): today the Condor.
+   • Each gun is its own mount, with the arc its place on the hull gives it (line of sight past the ship's own hull; a gun cannot fire below the surface it is bolted to). Rolling turns the arcs with the ship.
+   • Each gun costs 0.5 energy to load and fires once an impulse; it can be loaded again every impulse. 65% to stop a missile.
+   • No "one shot per missile": the guns fire one after another, each at the most dangerous missile still alive in its arc, so a missile one gun misses is shot at by the next.
+   • Each gun is one damage point of its own, exposed to an attacker inside its arc, and a damage-control team repairs one in ONE turn (other systems take two).
+   • Ships with no entry keep the old rules (PD screens, 80%, one shot per missile per impulse) and show a warning.
+   Fire at ships and at craft: a gun hits 0.4 as often as a PD screen (20 guns = 8 screens), so those are unchanged in total. */
+const PD_GUNS={"condor":[{"c":"WT-P","n":"Top wing, port face","x":0.121,"y":0.033,"a":["180-0","180-0","180-265,275-0","180-264,310-0","341-252","0-180","0-180","0-180","0-180","0-180","0-85,95-180","0-50,96-180","108-19","180-0","180-0","180-0"]},{"c":"WT-S","n":"Top wing, starboard face","x":0.121,"y":-0.033,"a":["0-180","0-180","0-180","0-180","341-252","180-264,310-0","180-265,275-0","180-0","180-0","180-0","180-0","180-0","108-19","0-50,96-180","0-85,95-180","0-180"]},{"c":"WP-B","n":"Port wing, underside","x":0.121,"y":0.909,"a":["108-19","180-0","180-0","180-0","180-0","180-0","180-265,275-0","180-262,314-0","341-252","0-180","0-180","0-180","0-180","0-180","0-85,95-180","0-46,98-180"]},{"c":"WP-T","n":"Port wing, top","x":0.121,"y":0.909,"a":["108-19","0-46,98-180","0-85,95-180","0-180","0-180","0-180","0-180","0-180","341-252","180-262,314-0","180-265,275-0","180-0","180-0","180-0","180-0","180-0"]},{"c":"WB-S","n":"Bottom wing, starboard face","x":0.121,"y":-0.033,"a":["0-180","0-180","0-85,95-180","0-50,96-180","108-19","180-0","180-0","180-0","180-0","180-0","180-265,275-0","180-264,310-0","341-252","0-180","0-180","0-180"]},{"c":"WB-P","n":"Bottom wing, port face","x":0.121,"y":0.033,"a":["180-0","180-0","180-0","180-0","108-19","0-50,96-180","0-85,95-180","0-180","0-180","0-180","0-180","0-180","341-252","180-264,310-0","180-265,275-0","180-0"]},{"c":"WS-T","n":"Starboard wing, top","x":0.121,"y":-0.909,"a":["341-252","0-180","0-180","0-180","0-180","0-180","0-85,95-180","0-46,98-180","108-19","180-0","180-0","180-0","180-0","180-0","180-265,275-0","180-262,314-0"]},{"c":"WS-B","n":"Starboard wing, underside","x":0.121,"y":-0.909,"a":["341-252","180-262,314-0","180-265,275-0","180-0","180-0","180-0","180-0","180-0","108-19","0-46,98-180","0-85,95-180","0-180","0-180","0-180","0-180","0-180"]},{"c":"N-PU","n":"Nose, port upper slope","x":0.933,"y":0.205,"a":["188-0","195-0","200-0","0-157,165-166","0-167","0-172","0-172","0-172","0-172","0-165","0-160","194-195,203-0","193-0","188-0","188-0","188-0"]},{"c":"N-PL","n":"Nose, port lower slope","x":0.933,"y":0.205,"a":["188-0","188-0","188-0","188-0","193-0","194-195,203-0","0-160","0-165","0-172","0-172","0-172","0-172","0-167","0-157,165-166","200-0","195-0"]},{"c":"N-SU","n":"Nose, starboard upper slope","x":0.933,"y":-0.205,"a":["0-172","0-172","0-172","0-172","0-167","0-157,165-166","200-0","195-0","188-0","188-0","188-0","188-0","193-0","194-195,203-0","0-160","0-165"]},{"c":"N-SL","n":"Nose, starboard lower slope","x":0.933,"y":-0.205,"a":["0-172","0-165","0-160","194-195,203-0","193-0","188-0","188-0","188-0","188-0","195-0","200-0","0-157,165-166","0-167","0-172","0-172","0-172"]},{"c":"N-T","n":"Nose, top","x":0.933,"y":0,"a":["195-165","0-167","0-171","0-172","0-157","0-172","0-171","0-167","195-165","193-0","189-0","188-0","203-0","188-0","189-0","193-0"]},{"c":"N-B","n":"Nose, underside","x":0.933,"y":0,"a":["195-165","193-0","189-0","188-0","203-0","188-0","189-0","193-0","195-165","0-167","0-171","0-172","0-157","0-172","0-171","0-167"]},{"c":"M-PU","n":"Amidships, port upper","x":0.419,"y":0.227,"a":["180-0","180-0","0-142,158-180","0-132,144-180","0-180","0-180","0-180","0-180","0-180","0-180","180-202,218-0","180-216,228-0","180-0","180-0","180-0","180-0"]},{"c":"M-P","n":"Amidships, port corner","x":0.397,"y":0.455,"a":["225-0","191-0","186-0","185-0","185-175","0-175","0-174","0-169","0-135","0-169","0-174","0-175","185-175","185-0","186-0","191-0"]},{"c":"M-PL","n":"Amidships, port lower","x":0.419,"y":0.227,"a":["180-0","180-0","180-0","180-0","180-0","180-216,228-0","180-202,218-0","0-180","0-180","0-180","0-180","0-180","0-180","0-132,144-180","0-142,158-180","180-0"]},{"c":"M-SU","n":"Amidships, starboard upper","x":0.419,"y":-0.227,"a":["0-180","0-180","0-180","0-180","0-180","0-132,144-180","0-142,158-180","180-0","180-0","180-0","180-0","180-0","180-0","180-216,228-0","180-202,218-0","0-180"]},{"c":"M-S","n":"Amidships, starboard corner","x":0.397,"y":-0.455,"a":["0-135","0-169","0-174","0-175","185-175","185-0","186-0","191-0","225-0","191-0","186-0","185-0","185-175","0-175","0-174","0-169"]},{"c":"M-SL","n":"Amidships, starboard lower","x":0.419,"y":-0.227,"a":["0-180","0-180","180-202,218-0","180-216,228-0","180-0","180-0","180-0","180-0","180-0","180-0","0-142,158-180","0-132,144-180","0-180","0-180","0-180","0-180"]}]};
+const PDI_HIT=.65,PDI_COST=.5,PDI_SCALE=.4;
+const pdGunDef=key=>PDI()?PD_GUNS[key]||PD_GUNS[String(key).replace(/[0-9.]+$/,'')]||null:null;
+const pdRuns=(g,i)=>(g._r||(g._r=g.a.map(t=>t?t.split(',').map(r=>r.split('-').map(Number)):[])))[i];
+const pdBrgIn=(s,p,deg)=>{deg=((Math.round(deg)%360)+360)%360;for(const [a,b] of pdRuns(p.G,rollIdx(s.roll)))if(a<=b?deg>=a&&deg<=b:deg>=a||deg<=b)return true;return false};
+/* does this PD mount bear on t? — a gun by its own arc, a screen by its named arc */
+function pdIn(s,p,t){if(!p.G)return p.arc==='ALL'||inArc(s,p.arc,t);if(s.q===t.q&&s.r===t.r)return true;return pdBrgIn(s,p,relBearing(s,t)/D2R)}
+const pdIsGun=s=>!!(s&&s.pd&&s.pd.length&&s.pd[0].G),pdC=s=>s.d.pdKind==='chain'?0:pdIsGun(s)?PDI_COST:1,pdAcc=s=>pdIsGun(s)?PDI_HIT:R.pdHit,pdU=s=>pdIsGun(s)?PDI_COST:1;
+const pdNm=p=>p.G?p.G.c:p.arc==='ALL'?'360':p.arc,pdNmL=p=>p.G?p.G.n:p.arc==='ALL'?'360°':p.arc;
 const PDCAP=1;for(const k in SHIPS){const d=SHIPS[k];if(d.pd&&!d.pdSplit){d.pd=d.pd.flatMap(a=>[a,a]);d.pdSplit=true}}
 /* Nov 25 (David): more power for cruisers — medium cruisers 32, regular light cruisers 30 (final values). TL3 versions = TL4 minus the generator; TL2/TL1 follow through the ladder below.
    Baangzon Raider keeps its −4 (batteries draw nothing): 26. Chemantar Double = two Artillery Cruisers: 64. Blokai Light Cruiser (TL5) left as is. */
@@ -904,7 +901,7 @@ function hitZone(t,from){const b=norm(Math.atan2(from.y-t.px.y,from.x-t.px.x)-fA
 function boxValid(t,x,from,zone){const side=norm(Math.atan2(from.y-t.px.y,from.x-t.px.x)-fAng(t.f));   // <0 port half, >0 starboard half
   const inA=arc=>{const [c,hw]=ARCS[arc];return hw>=180||Math.abs(norm(side-c*D2R))<=hw*D2R+1e-6};   // exact bearing, not hex-rounded
   if(x.k==='w'){const w=t.weapons[x.i];return w.alive&&inA(w.arc)}
-  if(x.k==='pd'){const p=t.pd[x.i];return p.alive&&inA(p.arc)}
+  if(x.k==='pd'){const p=t.pd[x.i];return p.alive&&(p.G?pdBrgIn(t,p,side/D2R):inA(p.arc))}
   if(x.k==='eng')return zone==='rear';if(x.k==='thrF')return zone==='front';if(x.k==='thrP')return side<0;if(x.k==='thrS')return side>0;return true}
 const engMul=s=>[1,1.5,2,Infinity][s.dmgEng||0];
 // Nov 20 (David): max pivot per impulse, in 30° steps — cruisers 60°, small ships 90°; Hunibler/Hunifer cruisers 90°, their small ships 120°; Dreadnought 30°
@@ -918,7 +915,7 @@ const evading=x=>!!x&&(x.evadeT===T||own(x)&&!isAI(x)&&!!x.queue&&x.queue.some(q
 const thrMul=(s,dir)=>[1,1.5,2,Infinity][(dir>0?s.dmgThrP:s.dmgThrS)||0];   // port thrusters turn you to starboard (dir +1), starboard thrusters to port
 function sysHit(t,x){let msg;(t.damaged=t.damaged||[]).push(x);
   if(x.k==='w'){const w=t.weapons[x.i];w.alive=false;msg=`${w.T.name} (${w.arc}) destroyed`}
-  else if(x.k==='pd'){const p=t.pd[x.i];if(PDG()&&p.g!=null&&p.g>1){/* PD grid: one gun of this box is knocked out; the box survives until its last gun goes, so it can be hit again */p.g--;if(p.ld!=null)p.ld=Math.min(p.ld,p.g);t.damaged=(t.damaged||[]).filter(b=>b!==x);msg=`PD gun destroyed (${pdGuns(t)} of ${pdGuns0(t)} left)`;x._keep=true}else{if(p.g!=null)p.g=0;p.alive=false;msg=PDG()&&p.g!=null?`PD gun destroyed (${pdGuns(t)} of ${pdGuns0(t)} left)`:`PD screen (${p.arc}) destroyed`}}
+  else if(x.k==='pd'){const p=t.pd[x.i];p.alive=false;p.shots=0;msg=p.G?`PD gun destroyed — ${p.G.n} (${t.pd.filter(q=>q.alive).length} of ${t.pd.length} left)`:`PD screen (${p.arc}) destroyed`}
   else if(x.k==='eng'){t.dmgEng=(t.dmgEng||0)+1;msg=t.dmgEng>=3?'MAIN ENGINE DESTROYED — no forward thrust':`main engine damaged (burns +${t.dmgEng*50}%)`}
   else if(x.k==='thrF'){t.dmgThrF=(t.dmgThrF||0)+1;msg=t.dmgThrF>=3?'fore thrusters destroyed — no reverse burn':`fore thrusters damaged (reverse burn +${t.dmgThrF*50}%)`}
   else if(x.k==='thrP'){t.dmgThrP=(t.dmgThrP||0)+1;msg=t.dmgThrP>=3?'port thrusters destroyed — cannot turn to starboard':`port thrusters damaged (turning to starboard +${t.dmgThrP*50}%)`}
@@ -940,7 +937,7 @@ const reaUncov=s=>Math.max(0,(s.damaged||[]).filter(b=>b.k==='rea').length-reaPe
 const dcFree=s=>dcTeams(s)-(s.dc||[]).length-s.queue.filter(q=>q.type==='dc').length;
 const dcOpen=s=>(s.damaged||[]).filter(x=>x.k!=='rea'&&!(s.dc||[]).some(j=>j.box===x)&&!s.queue.some(q=>q.type==='dc'&&q.id===x.id)).length+(reaUncov(s)>0?1:0);
 const dcAvail=s=>!s.dead&&!s.ai&&!s.aiDC&&own(s)&&dcFree(s)>0&&dcOpen(s)>0;
-function boxName(s,x){return x.k==='w'?`${s.weapons[x.i].T.name} (${s.weapons[x.i].arc})`:x.k==='pd'?`PD (${s.pd[x.i].arc})`:x.k==='eng'?'Main engine':x.k==='thrF'?'Fore thrusters':x.k==='thrP'?'Port thrusters':x.k==='thrS'?'Starboard thrusters':x.k==='thrA'?'Axial thrusters':x.k==='sen'?'Sensors':'Reactor'}
+function boxName(s,x){return x.k==='w'?`${s.weapons[x.i].T.name} (${s.weapons[x.i].arc})`:x.k==='pd'?`PD (${pdNmL(s.pd[x.i])})`:x.k==='eng'?'Main engine':x.k==='thrF'?'Fore thrusters':x.k==='thrP'?'Port thrusters':x.k==='thrS'?'Starboard thrusters':x.k==='thrA'?'Axial thrusters':x.k==='sen'?'Sensors':'Reactor'}
 const boxShort=(s,x)=>x.k==='w'?`${s.weapons[x.i].T.ab} ${s.weapons[x.i].arc}`:x.k==='pd'?`PD ${s.pd[x.i].arc==='ALL'?'360':s.pd[x.i].arc}`:{eng:'Engine',thrF:'Fore thr',thrP:'Port thr',thrS:'Stbd thr',thrA:'Axial thr',sen:'Sensors',rea:'Reactor'}[x.k];
 // ---- sensors: scan an enemy's weapons within range (18 hexes since Nov 24; each of the 5 sensor hits takes off a fifth); with no sensors left you can't read enemy shields or hull either. Your fleet shares what it sees. ----
 const SENS_R=18;   // Nov 24 (David): sensor range 18 hexes (was 10); each sensor hit still takes off an equal share
@@ -956,7 +953,7 @@ const scanWeapons=(e,team=MYTEAM)=>e.team===team||ships.some(o=>o.team===team&&!
 const scanStatus=(e,team=MYTEAM)=>e.team===team||ships.some(o=>o.team===team&&!o.dead&&sensRange(o)>0);
 function dcFinish(s,job){const x=job.box;s.damaged=s.damaged.filter(b=>b!==x);
   if(x.k==='w'){const w=s.weapons[x.i];w.alive=true;if(w.T.kind!=='missile'&&w.T.kind!=='torp')w.state=w.T.battery&&w.ammo<=0?'empty':'idle';   /* Nov 29 audit: a repaired laser battery that had already spent its batteries came back loadable (and fired on ammo below zero) */if(w.T.kind==='torp'){w.state='idle';w.stages=0;w.charging=false;w.holding=false}}
-  else if(x.k==='pd'){s.pd[x.i].alive=true;s.pd[x.i].shots=0;s.pd[x.i].pending=[];if(s.pd[x.i].g!=null){s.pd[x.i].g=s.pd[x.i].g0;s.pd[x.i].ld=0}}
+  else if(x.k==='pd'){s.pd[x.i].alive=true;s.pd[x.i].shots=0;s.pd[x.i].pending=[]}
   else if(x.k==='eng')s.dmgEng=Math.max(0,(s.dmgEng||0)-1);else if(x.k==='thrF')s.dmgThrF=Math.max(0,(s.dmgThrF||0)-1);else if(x.k==='thrP')s.dmgThrP=Math.max(0,(s.dmgThrP||0)-1);else if(x.k==='thrS')s.dmgThrS=Math.max(0,(s.dmgThrS||0)-1);else if(x.k==='thrA')s.dmgThrA=Math.max(0,(s.dmgThrA||0)-1);else if(x.k==='sen')s.dmgSen=Math.max(0,(s.dmgSen||0)-1);
   else{const more=s.damaged.filter(b=>b.k==='rea'&&!s.dc.some(j=>j!==job&&j.box===b)).slice(0,reaPer(s)-1);s.damaged=s.damaged.filter(b=>!more.includes(b));const n=1+more.length;s.dmgRea=Math.max(0,(s.dmgRea||0)-n);s.reactor=Math.max(0,reaOut(s));
     s.boxes.push(x,...more);log(`${s.name}: damage control restored ${Math.round(100*n/REA_N(s))}% reactor output (now ${reaPct(s)}%)`,s.isPlayer?'good':'bad',{s:ships.indexOf(s),g:''});if(own(s)&&!s.ai&&(s.damaged||[]).length){dcEvt.push(s.name);dcHide=''}return}
@@ -966,7 +963,7 @@ function makeShip(key,q,r,f,team,ai,name,owner=(team===0?0:null)){const d=SHIPS[
     lastAdj:null,dead:false,msMode:'off',subMode:false,queue:[],fireSel:new Set(),flash:0,aiPD:true,hist:[],target:null,
     auto:{},
     weapons:(L=>d.weapons.map(([t,arc],i)=>({t,T:WT[t],arc,arc0:arc,mnt:mntOf(d)[i],los:L[i],alive:true,state:'idle',readyT:0,ammo:WT[t].mag||0,stages:0,charging:false,paid:0,holding:false})))(losOf(key,d)),
-    pd:d.pd.map((arc,i)=>({arc,arc0:arc,mnt:d.pdMnt&&d.pdMnt[i]!=null?d.pdMnt[i]:MNT0[arc]??null,alive:true,shots:0,pending:[]}))};sh0.roll=0;sh0.reactor0=sh0.reactor;if(PDG())pdGridInit(sh0);sh0.boxes=buildBoxes(sh0);sh0.damaged=[];sh0.dc=[];return sh0}
+    pd:(G=>G?G.map(g=>({arc:'ALL',G:g,alive:true,shots:0,pending:[]})):d.pd.map((arc,i)=>({arc,arc0:arc,mnt:d.pdMnt&&d.pdMnt[i]!=null?d.pdMnt[i]:MNT0[arc]??null,alive:true,shots:0,pending:[]})))(pdGunDef(key))};sh0.roll=0;sh0.reactor0=sh0.reactor;sh0.boxes=buildBoxes(sh0);sh0.damaged=[];sh0.dc=[];return sh0}
 const alive=()=>ships.filter(s=>!s.dead);
 const enemiesOf=s=>ships.filter(x=>!x.dead&&x.team!==s.team);
 const mine=()=>ships.filter(s=>own(s)&&!s.dead&&!s.ai);
@@ -1103,11 +1100,11 @@ function setRolling(on,remote){setSpin(on,remote)}
    The AI still decides which way it wants to face each impulse; aiSpinQueue turns that into the burns that get it there and stop it there (it never uses the third burn). */
 let SPIN_ON=false;try{SPIN_ON=localStorage.getItem('shtSpin')==='1'}catch(e){}ROLL_ON=SPIN_ON;
 /* Dec 14 (David): two more playtest switches, kept in the browser and decided by the host online, like Rotation (which is now a permanent setting, no longer marked playtest).
-   PD GRID — point defense as one grid of individual guns (see pdGridFire).   TOUGH REACTOR — a reactor hit takes off half what it did and the reactor never falls below 50%. */
-const OPTS={pdGrid:{on:false,key:'shtPdGrid',id:'pdgbtn',label:'🧪 PD grid (playtest)',tip:'PLAYTEST: point defense as one grid of individual guns. Every 2.5 guns that fire at a missile stop it 80% of the time and cost 1 energy between them (0.4 a gun). The grid engages one missile for every 2.5 guns it has loaded and does not try for any beyond that. When there are guns to spare you choose what to do with them: Standard (2.5 guns a missile, 80%, the rest stay loaded), a target interception rate (85 / 90 / 95%), or Maximum (every loaded gun fires; 20 guns on one missile stop it 98% of the time). The grid covers every direction. Each gun can be knocked out on its own, and each one lost weakens the grid. Takes effect from the next battle. Online, the host decides.'},
+   PD GUNS — ships coded with full PD fire every gun on its own (see the PD GUNS block).   TOUGH REACTOR — a reactor hit takes off half what it did and the reactor never falls below 50%. */
+const OPTS={pdGuns:{on:false,key:'shtPdGuns',id:'pdgbtn',label:'🧪 PD guns (playtest)',tip:'PLAYTEST: ships coded with full PD (today the Condor) fire every point-defense gun on its own. Each gun has the arc its place on the hull gives it, costs 0.5 energy to load, fires once an impulse and stops a missile 65% of the time. A missile one gun misses is shot at by the next. Each gun can be knocked out on its own and is repaired in one turn. Every other ship keeps the old rules for now and shows a warning. Takes effect from the next battle. Online, the host decides.'},
             reaT:{on:false,key:'shtReaT',id:'reatbtn',label:'🧪 Tough reactor (playtest)',tip:'PLAYTEST: each reactor hit takes off half as much output as before, and the reactor can never fall below 50%. Takes effect at once. Online, the host decides.'}};
 for(const k in OPTS)try{OPTS[k].on=localStorage.getItem(OPTS[k].key)==='1'}catch(e){}
-const PDG=()=>OPTS.pdGrid.on&&!(typeof TUT!=='undefined'&&TUT),REAT=()=>OPTS.reaT.on&&!(typeof TUT!=='undefined'&&TUT);
+const PDI=()=>OPTS.pdGuns.on&&!(typeof TUT!=='undefined'&&TUT),REAT=()=>OPTS.reaT.on&&!(typeof TUT!=='undefined'&&TUT);
 function setOpt(k,on,remote){const o=OPTS[k];if(!o)return;o.on=!!on;if(!remote)try{localStorage.setItem(o.key,o.on?'1':'0')}catch(e){}const b=typeof document!=='undefined'&&document.getElementById(o.id);if(b){b.textContent=o.label+': '+(o.on?'On':'Off');b.classList.toggle('aion',o.on);b.disabled=typeof MP!=='undefined'&&MP.role==='guest'}
   if(k==='reaT'&&typeof ships!=='undefined')for(const x of ships)if(x.reactor0){x.reactor=reaOut(x);x.E=Math.min(x.E,x.reactor)}
   if(!remote&&typeof lobbyChanged==='function')try{lobbyChanged()}catch(e){}}
@@ -1121,7 +1118,7 @@ function setSpin(on,remote){SPIN_ON=ROLL_ON=!!on;if(!remote&&on&&typeof aiLevel!
   const b=document.createElement('button');b.id='spinbtn';b.className='btn';b.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';
   b.title='Rotation with inertia — turning and rolling in one setting. TURNING: a pivot becomes a thruster burn that starts the ship spinning, and it keeps spinning until you burn the other way; a full burn costs what a pivot costs now (small ships 60° an impulse, cruisers 30°, Dreadnoughts and Battleships 15°), smaller burns cost proportionally less, and more than two full burns of spin overloads the thrusters. ROLLING: each press of a roll button is a 22.5° burn — the ship rolls 22.5° about its long axis every impulse until a burn the other way stops it (a full burn costs three pivots and is 90° an impulse for small ships, 45° for cruisers, 22.5° for the Dreadnought; one press is 22.5° of it). She can stop at any of 16 attitudes; firing arcs follow the mounts round, by what each gun can see past the hull. Off by default; takes effect from the next battle. Online, the host decides.';
   b.addEventListener('click',e=>{e.stopPropagation();setSpin(!SPIN_ON)});box.insertBefore(b,box.firstChild);setSpin(SPIN_ON,true);
-  for(const k of['reaT','pdGrid']){const o=OPTS[k],x=document.createElement('button');x.id=o.id;x.className='btn';x.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';x.title=o.tip;x.addEventListener('click',e=>{e.stopPropagation();setOpt(k,!o.on)});box.insertBefore(x,b.nextSibling);setOpt(k,o.on,true)}};
+  for(const k of['reaT','pdGuns']){const o=OPTS[k],x=document.createElement('button');x.id=o.id;x.className='btn';x.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';x.title=o.tip;x.addEventListener('click',e=>{e.stopPropagation();setOpt(k,!o.on)});box.insertBefore(x,b.nextSibling);setOpt(k,o.on,true)}};
  if(typeof document!=='undefined')setTimeout(add,0)}
 /* Spin is counted in units of 7.5° an impulse. A FULL burn is the ship's own size of burn: small ships 8 units (60° an impulse), cruisers 4 (30°), Dreadnoughts and Battleships 2 (15°, i.e. 30° every
    other impulse); the agile factions' cruisers burn like small ships. Dec 12 (David): any ship may also make smaller burns — 30°, 15° or 7.5° an impulse a piece — at a proportionally smaller cost
@@ -1264,7 +1261,7 @@ function burnAllowed(s,a){const A=BURNS[a];if(A.kind==='turn')return false;   /*
   if(A.kind==='turn')return turnReady(s);return true}
 
 // ---- queue of spending actions for the current decision point ----
-const pdC=s=>s.d.pdKind==='chain'?0:1;   // chain-gun PD (TL1) is free to load
+/* pdC(s) — what one PD load costs this ship — is defined with the PD GUNS block: chain guns free, a gun 0.5, a screen 1 */
 const qCost=s=>s.queue.reduce((a,x)=>a+x.cost,0);
 const qHas=(s,type)=>s.queue.some(x=>x.type===type);
 const nBurnQ=s=>s.queue.filter(x=>x.type==='burn').length;
@@ -1288,9 +1285,9 @@ function canQueue(s,act){
   if(act.type==='start'){const w=s.weapons[act.i];if(!w.alive||s.queue.some(x=>x.type==='start'&&x.i===act.i))return false;return w.T.kind==='torp'?w.state==='idle'||(w.holding&&w.stages<3):w.state==='idle'||w.state==='paused'}
   if(act.type==='pausew'){const w=s.weapons[act.i];return w.alive&&w.charging&&(drains(w)||w.T.kind==='ap')&&!s.queue.some(x=>x.type==='pausew'&&x.i===act.i)}
   if(act.type==='hold'){const w=s.weapons[act.i];return w.alive&&w.charging&&torpStored(w)>0&&!s.queue.some(x=>x.type==='hold'&&x.i===act.i)}
-  if(act.type==='pd'){const p=s.pd[act.i];const q=s.queue.filter(x=>x.type==='pd'&&x.i===act.i).length;if(PDG()&&p.g!=null)return p.alive&&!q&&pdBoxLd(p)<p.g-1e-9;return p.alive&&p.shots+p.pending.length+q<PDCAP}
+  if(act.type==='pd'){const p=s.pd[act.i];const q=s.queue.filter(x=>x.type==='pd'&&x.i===act.i).length;return p.alive&&p.shots+p.pending.length+q<PDCAP}
   return true}
-function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;else if(act.type==='pd'&&PDG()&&s.pd[act.i])act.cost=pdLoadCost(s,act.i);if(act.type==='start'&&s.weapons[act.i]&&(s.weapons[act.i].T.kind==='torp'||s.weapons[act.i].T.kind==='ap'||drains(s.weapons[act.i])))act.cost=0;if(!canQueue(s,act))return false;s.queue.push(act);return true}
+function queue(s,act){if(act.type==='pd'&&s.d.pdKind==='chain')act.cost=0;else if(act.type==='pd'&&s.pd[act.i])act.cost=pdC(s);if(act.type==='start'&&s.weapons[act.i]&&(s.weapons[act.i].T.kind==='torp'||s.weapons[act.i].T.kind==='ap'||drains(s.weapons[act.i])))act.cost=0;if(!canQueue(s,act))return false;s.queue.push(act);return true}
 /* Dec 13 (David): thruster fire is a queue of events played one after another, each long enough to see (about a second): when a ship starts a spin and stops it in the same impulse,
    the burn that starts it plays, then the burn that stops it. They begin once the shooting is over, with the turn itself. */
 function thrEv(s,k){if(k)(s.thrQ=s.thrQ||[]).push(k)}
@@ -1311,7 +1308,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
     else if(a.type==='evade'){s.evadeT=T}
     else if(a.type==='gen'){const on=genLvl(s)>0;s.gen={lvl:a.lvl,from:on&&a.lvl>0?s.gen.from:T+1};s.genLvl=a.lvl;if(a.lvl<1){s.shield=Math.min(s.shield,s.d.shield*a.lvl);s.reinf=[]}}   // renewing while running extends seamlessly
     else if(a.type==='reinf'){s.reinf.push({amt:a.n,exp:T+IMP});if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
-    else if(a.type==='dc'){const x=s.damaged.find(b=>b.id===a.id);if(x&&!s.dc.some(j=>j.box===x)&&s.dc.length<dcTeams(s))s.dc.push({box:x,done:T+DC_TIME})}
+    else if(a.type==='dc'){const x=s.damaged.find(b=>b.id===a.id);if(x&&!s.dc.some(j=>j.box===x)&&s.dc.length<dcTeams(s))s.dc.push({box:x,done:T+(x.k==='pd'&&s.pd[x.i]&&s.pd[x.i].G?IMP:DC_TIME)})}
     else if(a.type==='dccancel'){s.dc=s.dc.filter(j=>j.box.id!==a.id)}
     else if(a.type==='repair'){s.shield=Math.min(s.d.shield,s.shield+a.n);if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
     else if(a.type==='start'){const w=s.weapons[a.i];
@@ -1320,7 +1317,7 @@ function applyQueue(s){let nbx=0;const SP=spinOn();s.thrQ=[];
       else{w.state='cycling';w.readyT=T+cycleImp(s,w)}}
     else if(a.type==='pausew'){const w=s.weapons[a.i];w.charging=false;w.state='paused'}   // manual pause: progress kept, Resume continues
     else if(a.type==='hold'){const w=s.weapons[a.i];w.charging=false;w.holding=true;w.state='holding'}
-    else if(a.type==='pd'){if(PDG()&&s.pd[a.i].g!=null){s.pd[a.i].shots=1;s.pd[a.i].ld=s.pd[a.i].g}else s.pd[a.i].shots++}}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
+    else if(a.type==='pd')s.pd[a.i].shots++}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
   /* a rolling ship turns 90° about its long axis each time a full quarter-turn has built up: every impulse for small ships, every other for cruisers, every third for the Dreadnought */
   if(SP){if(seq.each)spT(s.queue.length);spDo();if(seq.n2)thrEv(s,seq.n2>0?'pivR':'pivL')}   /* the turn, if no burn followed the spin burns (or there were no orders at all); then the thrusters for any spin burn made after it */
   if(rollOn()&&s.rollSpin){/* Dec 14 (David): the ship rolls 22.5° an impulse for each unit of roll rate, every impulse (before: a quarter turn at a time, when enough had built up) */const dq=s.rollSpin/4,r4=x=>Math.round(x*4)/4;s.rollU=r4((s.rollU??(s.roll||0))+dq);s.roll=r4((((s.roll||0)+dq)%4+4)%4)%4;s.lastRollT=T;if(Number.isInteger(s.roll))s.rollWant=0;setRoll(s);log(`${s.name} rolls ${s.rollSpin>0?'right':'left'} — now ${rollName(s)}`,own(s)?'':'dim')}
@@ -1414,7 +1411,7 @@ function recStart(){BT0=Date.now();BTEND=0;eArc=null;REC={game:'Space Hex Tactic
   key:{shots:'every direct-fire shot: t impulse, by/at ship index, w weapon, rng hexes, p0 base hit chance from the table (after sleek-hull penalty), p final chance after mods (evasion ×0.7, running dark ×0.7), roll (hit if roll < p), dmg, torpEnergy for torpedoes, shDmg absorbed by shields+reinforcement, hullDmg, effects = systems knocked out / messages caused by that shot, killed',ships_extra:'per impulse: mode = AI doctrine mode, evade = jinking this impulse, dark = running dark, torpE = stored energy per torpedo, order = fleet order',ms:'missile events: L launch (by→at ship index, rng hexes, target PD shots/shields/reinf at launch), D deployed dark, IL interceptor launched (vs missile id), PD/PDm point-defense kill/miss (by ship, mount arc, d = hexes from its target), IC/ICm interceptor kill/miss, H hit (shDmg absorbed by shields+reinf, hullDmg, brg = bearing off the target nose, age = impulses in flight, pdLeft/pdLeftArc = target PD shots still loaded / loaded on mounts covering that bearing), X expired (d = closest pass, hexes), TD target already destroyed; result.missiles = totals per target ship',pos:'axial hex q,r',v:'hexes/turn (axial)',f:'facing 0=N 1=NE 2=SE 3=S 4=SW 5=NW',brg:'target bearing off the nose, degrees (+ = starboard)',dmg:'[engine, port thr, stbd thr, reactor, sensors] hits',
     wpn:'per weapon in ship order: r=ready c=cycling i=idle h=holding, T#=torpedo stages (c=charging), missiles state+ammo, X=destroyed',pd:'PD shots per mount',fire:'weapons fired this impulse with hit chance',orders:'energy spent / maneuvers this impulse'},
   ships:ships.map((s,i)=>({i,name:s.name,cls:s.d.name,key:s.key,team:s.team,side:s.owner!=null?'player '+(s.owner+1)+(s.owner===ME?' (you)':''):'AI',teamL:TLET[s.team],ai:!!isAI(s),reactor:s.reactor0,hull:s.d.hull,shield:s.d.shield,
-    weapons:s.weapons.map(w=>w.T.ab+' '+w.arc),pd:s.pd.map(p=>p.arc)})),imp:[],log:[],ms:[],shots:[],result:null};MID=0}
+    weapons:s.weapons.map(w=>w.T.ab+' '+w.arc),pd:s.pd.map(p=>pdNm(p))})),imp:[],log:[],ms:[],shots:[],result:null};MID=0}
 // ---- past battles: the last 10 records kept in this browser (saved every turn and at the end) ----
 const HKEY='spaceHexBattles';
 function histLoad(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]')}catch(e){return []}}
@@ -1574,7 +1571,7 @@ const MST={l:0,h:0,pd:0,ally:0,hd:{}};
 let MID=0;const sIx=s=>s&&ships.indexOf(s);
 function msEv(o){if(!REC||MP.role==='guest')return;(REC.ms||(REC.ms=[])).push(Object.assign({t:when(T)},o))}
 function msBrg(s,P0){return Math.round(norm(Math.atan2(P0.y-s.px.y,P0.x-s.px.x)-fAng(s.f))/D2R)}
-function msPdLeft(s,P0){let n=0,a=0;const h={...pixToHex(P0.x,P0.y),px:{x:P0.x,y:P0.y}};for(const p of s.pd){if(!p.alive||!(p.shots>0))continue;n+=p.shots;if(p.arc==='ALL'||inArc(s,p.arc,h))a+=p.shots}return[n,a]}
+function msPdLeft(s,P0){let n=0,a=0;const h={...pixToHex(P0.x,P0.y),px:{x:P0.x,y:P0.y}};for(const p of s.pd){if(!p.alive||!(p.shots>0))continue;n+=p.shots;if(pdIn(s,p,h))a+=p.shots}return[n,a]}
 /* Dec 11 (David): missile damage by tech level — TL1 and TL1.5 ships 6 a hit, TL2 8, TL3 and up 10 (TL4 missiles will be 12 once a TL4 ship carries them). Splitter sub-missiles scale the same way (at least 1). */
 const mslDmg=(s,T_)=>{const tl=s.d.tl||4,k=tl<2?.6:tl<3?.8:1;return Math.max(1,Math.round((T_.dmg||10)*k))};
 function newMissile(s,t,o){if(!(o&&o.intercept))MST.l++;const ld0=t&&t.q!=null?hexDist(s,t):0;const A=hp(s.pq,s.pr),V=hp(s.vq,s.vr);const B=t.px||hp(t.q,t.r);const a=Math.atan2(B.y-A.y,B.x-A.x);
@@ -1631,20 +1628,14 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
   const pdShot=(s,best,bp,bep,bfar,arcN,pHit)=>{s.darkFiredT=T;   /* Nov 27 (David): PD fire (interceptions too) breaks running dark */if(!bfar&&!best.dorm&&best.target===s){const q=inPt(best,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}/* own defense: kill just outside the hull; covering an ally: kill at the point on the missile's path nearest this ship (within PD range) */const hit=Math.random()<pHit;   /* Nov 28 (David): chain-gun PD 60% vs same-level missiles */if(!hit)best.pdMissed=true;msEv({e:hit?'PD':'PDm',id:best.mid,by:sIx(s),arc:arcN,early:bfar?r1(bfar):undefined,brg:Math.round(norm(Math.atan2(bep.y-s.px.y,bep.x-s.px.x)-fAng(s.f))/D2R),d:r1(best.dorm?0:Math.hypot(bp.x-best.target.px.x,bp.y-best.target.px.y)/HS),ally:!best.dorm&&best.target!==s?1:undefined});FXD=at();sfxAt(s.d.pdKind==='chain'?'chain':'pd',s.isPlayer?.6:.4);
         fx.push({type:s.d.pdKind==='chain'?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,bp,'pd')),x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:FXD});
         if(hit){MST.pd++;if(!best.dorm&&best.target!==s)MST.ally++;best.dead=true;ghost(best,bp.x,bp.y,FXD);burst({x:bp.x,y:bp.y},14,'#c7a6ff');ring({x:bp.x,y:bp.y},18,'#c7a6ff');sfxAt('mslPop',.6);if(s.isPlayer&&(best.dorm||best.target!==s))log(best.dorm?`${s.name} PD destroyed a dark missile`:`${s.name} PD shot down a missile aimed at ${best.target.name}`,'good')}FXD=0};
-  /* PD GRID (playtest): the whole grid takes the wave at once — see the rule block above PDCAP */
-  const pdGridFire=s=>{const C=[];for(const m of missiles){if(m.dead||m.intercept||claimed.has(m)||!m.ppx)continue;if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
-      const c=segD(m,s.px,s.ppx||s.px);if(c.d>R.pdRange+.01)continue;C.push({m,c,ep:pdEntry(m,s.px,s.ppx||s.px),k:(m.dorm?200:m.target===s?0:100)+c.d})}
-    if(!C.length)return;C.sort((a,b)=>a.k-b.k);const pl=pdPlan(s,C.length);if(!pl.E)return;pdSpend(s,pl.g*pl.E);s.pdLast={T,M:C.length,E:pl.E,g:+pl.g.toFixed(2),p:+pl.p.toFixed(3)};
-    for(let i=0;i<pl.E;i++){const {m,ep}=C[i];let bp=C[i].c;claimed.add(m);if(!m.dorm&&m.target===s){const q=inPt(m,rnd(1.2,1.8));bp={...bp,x:q.x,y:q.y}}
-      pdShot(s,m,bp,ep,0,'GRID',Math.max(.1,Math.min(.98,pl.p+(m.dorm?.15:0)+.05*((s.d.tl||4)-((m.owner&&m.owner.d.tl)||4)))))}};   // Dec 11: missile-volley playtest restores two PD passes
   for(let pass=0;pass<pdN+(R.pdEarly?1:0);pass++){claimed.clear();const early=pass>=pdN;   /* Nov 30 (David): ONE PD shot per missile per impulse (was two since Nov 25). A missile still in range next impulse can be shot at again. R.pdPasses restores the old count for tests */
-  for(const s of ships){if(s.dead)continue;if(PDG()&&s.pd.length&&s.pd[0].g!=null){if(!early&&pass===0)pdGridFire(s);continue}
+  for(const s of ships){if(s.dead)continue;const gun=pdIsGun(s);   /* PD guns (playtest): a coded ship's guns are not held to one shot per missile — a missile one gun misses is fair game for the next */
     for(const p of s.pd){if(!p.alive)continue;
       while(p.shots>0){let best=null,bk=1e9,bp=null,bep=null,bfar=0;
-        for(const m of missiles){if(m.dead||m.intercept||claimed.has(m)||!m.ppx||R.pdFinal&&m.pdMissed)continue;   /* trial (Nov 30): with pdFinal, a missile that a PD shot has missed is through the point defense */if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
-          let c=segD(m,s.px,s.ppx||s.px),ep,far=0;if(early){if(m.dorm||c.d<=R.pdRange+.01)continue;far=pdAhead(m,s);if(!far)continue;ep={x:m.px.x,y:m.px.y};c={d:far,x:ep.x,y:ep.y}}else{if(c.d>R.pdRange+.01)continue;ep=pdEntry(m,s.px,s.ppx||s.px)}const mh={...pixToHex(ep.x,ep.y),px:ep};if(!inArc(s,p.arc,mh))continue;   /* Nov 25: a PD gun covers a missile coming in through its arc — judged at the exact point where the missile's path enters PD range, not at the (rounded) point of closest approach, which lies off to the side of a missile flying straight at the ship */
+        for(const m of missiles){if(m.dead||m.intercept||!gun&&claimed.has(m)||!m.ppx||R.pdFinal&&m.pdMissed&&!gun)continue;   /* trial (Nov 30): with pdFinal, a missile that a PD shot has missed is through the point defense */if(m.dorm){if(m.owner.team===s.team||!mslSpotted(m,s.team))continue}else if(m.target.dead||m.target.team!==s.team)continue;
+          let c=segD(m,s.px,s.ppx||s.px),ep,far=0;if(early){if(m.dorm||c.d<=R.pdRange+.01)continue;far=pdAhead(m,s);if(!far)continue;ep={x:m.px.x,y:m.px.y};c={d:far,x:ep.x,y:ep.y}}else{if(c.d>R.pdRange+.01)continue;ep=pdEntry(m,s.px,s.ppx||s.px)}const mh={...pixToHex(ep.x,ep.y),px:ep};if(!pdIn(s,p,mh))continue;   /* Nov 25: a PD gun covers a missile coming in through its arc — judged at the exact point where the missile's path enters PD range, not at the (rounded) point of closest approach, which lies off to the side of a missile flying straight at the ship */
           const k=(m.dorm?200:m.target===s?0:100)+c.d;if(k<bk){bk=k;best=m;bp=c;bep=ep;bfar=far}}
-        if(!best)break;claimed.add(best);p.shots--;pdShot(s,best,bp,bep,bfar,p.arc,Math.max(.1,R.pdHit+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.1:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4))-(bfar?R.pdFar*Math.max(0,bfar-R.pdRange):0)))}}}}
+        if(!best)break;if(!gun)claimed.add(best);p.shots--;pdShot(s,best,bp,bep,bfar,pdNm(p),Math.max(.1,pdAcc(s)+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.1:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4))-(bfar?R.pdFar*Math.max(0,bfar-R.pdRange):0)))}}}}
   if(typeof smsDefense==='function')smsDefense(at,segD,pdEntry);   // Nov 28 (David): leftover PD at craft small-missile salvos, then their impacts
   for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,pl=msPdLeft(mt,P0);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,P0),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
   missiles=missiles.filter(m=>!m.dead);msHold=ev?Math.max(0,last+.45-ANIM/1000):0;
@@ -1673,7 +1664,7 @@ function pcrHexOK(s,i,h){const p=pcrPairs(s)[i];if(!p||!h)return false;const d=h
 function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return false;if(t.n!=null&&!key.startsWith('pd'))return false;if(t.n==null&&key.startsWith('pd')&&s.d.pdKind==='chain')return false;   // Nov 28 (David): chain-gun PD can't hurt ships   // Nov 27 (David): only PD can shoot craft
   if(key.startsWith('pcrh')){const i=+key.slice(4);return pcrReady(s,i)&&!!(s.pcrHex&&pcrHexOK(s,i,s.pcrHex[i]))}
   if(key.startsWith('pcr')){const i=+key.slice(3),p=pcrPairs(s)[i];return pcrReady(s,i)&&inArc(s,s.weapons[p.l].arc,t)&&hitP0(s,'w'+p.c,t)>0}
-  if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];return p.alive&&p.shots>0&&inArc(s,p.arc,t)}
+  if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];return p.alive&&p.shots>0&&pdIn(s,p,t)}
   const w=s.weapons[+key.slice(1)];if(!w.alive)return false;const K=w.T.kind;
   if(K==='missile')return s.msMode==='off'&&!defLaunchers(s).includes(w)&&w.state==='ready'&&w.ammo>0;
   if(K==='torp')return torpStored(w)>0&&!(w.cdT>T)&&inArc(s,w.arc,t);   /* Nov 25 (David): a torpedo can't fire again until a full turn after it last fired, however much it holds */
@@ -1694,7 +1685,7 @@ function shotRoll(s,key,t){const p=hitP(s,key,t),r=Math.random();if(evading(t))s
   return{hit:r<p,roll:+r.toFixed(3),p:+p.toFixed(3),p0:+hitP0(s,key,t).toFixed(3),rng:hexDist(s,t),key,
   mods:[evading(t)?'target evading ×'+EVADE_MUL:null,evading(s)?'shooter evading ×'+EVADE_MUL:null,darkCovers(t,s)?'target running dark ×'+DARK_MUL:null,(t.d.evade||0)?'sleek hull −'+Math.round(t.d.evade*100):null].filter(Boolean)}}
 function hitP(s,key,t){if(key.startsWith('pcrh')){const h=s.pcrHex&&s.pcrHex[+key.slice(4)];return h?pcrBurstP(s,hexDist(s,h)):1}if(key.startsWith('pcr'))return hitP(s,'w'+pcrPairs(s)[+key.slice(3)].c,t);return (darkCovers(t,s)?DARK_MUL:1)*(evading(s)?EVADE_MUL:1)*(evading(t)?EVADE_MUL:1)*hitP0(s,key,t)}
-function hitP0(s,key,t){const d=hexDist(s,t),ev=t.d.evade||0;if(key.startsWith('pd'))return Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-ev);const T_=s.weapons[+key.slice(1)].T;return T_.acc?Math.max(0,accAt(accK(s,T_.acc),d)-ev):1}   // evade: sleek hulls (Hunibler) are 5% harder to hit
+function hitP0(s,key,t){const d=hexDist(s,t),ev=t.d.evade||0;if(key.startsWith('pd'))return Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-ev)*(s.pd[+key.slice(2)]&&s.pd[+key.slice(2)].G?PDI_SCALE:1);   /* a PD gun (playtest) is 0.4 of a PD screen when it fires at a ship */const T_=s.weapons[+key.slice(1)].T;return T_.acc?Math.max(0,accAt(accK(s,T_.acc),d)-ev):1}   // evade: sleek hulls (Hunibler) are 5% harder to hit
 
 // ---- damage ----
 /* Nov 26 (David): the damaged look changes when the hit is SHOWN, not when it is computed — missile hits are worked out first and animated afterwards */
@@ -1745,7 +1736,7 @@ function dcPanel(s,sd,compact){const dmg=s.damaged||[];if(!dmg.length&&!(s.dc||[
 function dmgLine(s){const pip=n=>'●'.repeat(n||0)+'○'.repeat(3-(n||0));const sysLeft=s.boxes.length,struct=Math.max(0,s.hull-sysLeft);const sr=sensRange(s);
   return `<div class="row dim sm" title="Each damageable system is one of the ship's hull points; every point of hull damage lands on a random remaining point — plain structure is twice as likely to take it as a system exposed to the attacker. Sensors: weapon-scan range (10 hexes, −2 per hit); at 0 you can't see enemy shields or hull.">Eng <b class="${s.dmgEng?'bad':''}">${pip(s.dmgEng)}</b> F <b class="${s.dmgThrF?'bad':''}">${pip(s.dmgThrF)}</b> P <b class="${s.dmgThrP?'bad':''}">${pip(s.dmgThrP)}</b> S <b class="${s.dmgThrS?'bad':''}">${pip(s.dmgThrS)}</b> Ax <b class="${s.dmgThrA?'bad':''}">${pip(s.dmgThrA)}</b> · Rea <b class="${s.dmgRea?'bad':''}">${reaPct(s)}%</b> · Sens <b class="${s.dmgSen?'bad':''}">${sr}</b> · Struct ${struct}</div>`}
 function internalHit(t){const c=[];t.weapons.forEach(w=>w.alive&&c.push({w}));t.pd.forEach(p=>p.alive&&c.push({p}));c.push({rea:1},{rea:1});
-  const x=c[Math.floor(Math.random()*c.length)];let msg;if(x.w){x.w.alive=false;msg=`${x.w.T.name} (${x.w.arc}) destroyed`}else if(x.p){x.p.alive=false;msg=`PD screen (${x.p.arc}) destroyed`}else{t.dReactor=(t.dReactor||0)+1;msg='reactor damage'}
+  const x=c[Math.floor(Math.random()*c.length)];let msg;if(x.w){x.w.alive=false;msg=`${x.w.T.name} (${x.w.arc}) destroyed`}else if(x.p){x.p.alive=false;msg=`PD ${x.p.G?'gun':'screen'} (${pdNmL(x.p)}) destroyed`}else{t.dReactor=(t.dReactor||0)+1;msg='reactor damage'}
   log(`${t.name}: ${msg}`,t.isPlayer?'bad':'good')}
 function missText(t){fx.push({type:'text',x:t.px.x+rnd(-30,30),y:t.px.y-rnd(20,50),text:'miss',t:1,max:1,color:'#6f8aa0'})}
 function burst(p,n,color,big){for(let i=0;i<n;i++){const a=rnd(0,7),v=rnd(20,big?220:90);fx.push({type:'p',x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:rnd(.3,big?1.6:.6),max:1,color,d:FXD})}}
@@ -2233,7 +2224,7 @@ STY.pdBank=s=>{if(s.d.pdKind||!s.pd.length)return 0;const live=s.pd.filter(p=>p.
 function aiPD8(s,r){if(s.d.pdKind||!s.pd.length||s.d.drone)return;const q=r.queue=r.queue||[];const threat=missiles.some(m=>!m.dead&&!m.intercept&&m.target===s)||enemiesOf(s).some(e=>STY.launchers(e)>0);if(!threat)return;
   let spent=q.reduce((a,x)=>a+(x.cost||0),0);const disc=x=>x.type==='reinf'||x.type==='repair'||x.type==='evade'||x.type==='burn';
   const drop=()=>{for(const ty of ['reinf','repair','evade','burn'])for(let i=q.length-1;i>=0;i--)if(q[i].type===ty){spent-=q[i].cost||0;q.splice(i,1);return true}return false};
-  s.pd.forEach((p,i)=>{if(!p.alive)return;while(p.shots+p.pending.length+q.filter(x=>x.type==='pd'&&x.i===i).length<PDCAP){while(s.E-spent<1&&drop()){}if(s.E-spent<1)return;q.unshift({type:'pd',i,cost:1});spent+=1}});
+  s.pd.forEach((p,i)=>{if(!p.alive)return;while(p.shots+p.pending.length+q.filter(x=>x.type==='pd'&&x.i===i).length<PDCAP){while(s.E-spent<pdC(s)&&drop()){}if(s.E-spent<pdC(s))return;q.unshift({type:'pd',i,cost:pdC(s)});spent+=pdC(s)}});
   const bank=STY.pdBank(s);if(bank<=0)return;while(s.E-spent<bank&&drop()){}
   // upkeep: if this impulse's charging would eat into the bank, guns pause (torpedoes last)
   const fixed=upkeepList(s).filter(u=>u.lab==='Gen'||u.lab==='Dark'||/hold/.test(u.lab)).reduce((a,u)=>a+u.c,0);let proj=s.E-spent+income(s)-fixed;
@@ -2315,7 +2306,7 @@ function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;i
   for(const x of q)if(x.type==='gen'||x.type==='dc'||x.type==='dccancel'||x.type==='hold'||x.type==='pausew')take(x);   // free orders
   // 1 point defense for what is about to arrive
   let pdNow=Math.max(0,Math.min(pdLive,soon)-pdHave);const pdQ=q.filter(x=>x.type==='pd');
-  if(!s.d.pdKind){s.queue=out.slice();pdEach(s,(p,i)=>{while(pdNow>0&&E>=1&&p.shots+p.pending.length+s.queue.filter(x=>x.type==='pd'&&x.i===i).length<PDCAP){s.queue.push({type:'pd',i,cost:1});E-=1;pdNow--}});out.length=0;out.push(...s.queue);s.queue=[]}
+  if(!s.d.pdKind){s.queue=out.slice();pdEach(s,(p,i)=>{while(pdNow>0&&E>=pdU(s)&&p.shots+p.pending.length+s.queue.filter(x=>x.type==='pd'&&x.i===i).length<PDCAP){s.queue.push({type:'pd',i,cost:pdU(s)});E-=pdU(s);pdNow--}});out.length=0;out.push(...s.queue);s.queue=[]}
   // 2 pivots
   for(const x of q)if(x.type==='pivot'&&E>=(x.cost||0))take(x);
   /* sprinting outside gun range (David's run at the kiter: 40 energy into thrust by the second turn, weapons already loaded): thrust comes straight after point defense and pivots */
@@ -2344,17 +2335,17 @@ function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;i
     if(x.type==='burn'&&x.a==='R'&&AIV.b7R!==0)continue;if(waiting&&AIV.b7W!==0)continue;
     if(avail-c>=(AIV.b7F??0)&&E>=c){take(x);avail-=c}}
   // 6 the rest: point-defense top-up, reinforcement, shield repair
-  for(const x of q){if(x.type==='pd'&&!s.d.pdKind){if(avail>=1&&E>=1&&s.pd[x.i]&&s.pd[x.i].shots+s.pd[x.i].pending.length+out.filter(y=>y.type==='pd'&&y.i===x.i).length<PDCAP){take(x);avail-=1}}
+  for(const x of q){if(x.type==='pd'&&!s.d.pdKind){x.cost=pdU(s);if(avail>=pdU(s)&&E>=pdU(s)&&s.pd[x.i]&&s.pd[x.i].shots+s.pd[x.i].pending.length+out.filter(y=>y.type==='pd'&&y.i===x.i).length<PDCAP){take(x);avail-=pdU(s)}}
     else if((x.type==='reinf'||x.type==='repair')&&!waiting){const c=x.cost||0;if(avail>=c&&E>=c){take(x);avail-=c}}
     else if(!out.includes(x)&&!['gen','dc','dccancel','hold','pausew','pivot','start','burn','evade','pd','reinf','repair'].includes(x.type)){const c=x.cost||0;if(E>=c)take(x)}}
   r.queue=out;return true}
 function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
   const threat=missiles.some(m=>!m.dead&&!m.dorm&&!m.intercept&&m.owner.team!==s.team&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=24)||enemiesOf(s).some(e=>hexDist(e,s)<=30&&e.weapons.some(w=>w.alive&&w.T.kind==='missile'&&w.ammo>0));
-  const pdNeed=threat&&!s.d.pdKind?s.pd.reduce((a,p)=>a+(p.alive?Math.max(0,PDCAP-p.shots-p.pending.length):0),0):0;
+  const pdNeed=threat&&!s.d.pdKind?s.pd.reduce((a,p)=>a+(p.alive?Math.max(0,PDCAP-p.shots-p.pending.length):0),0)*pdU(s):0;
   /* Nov 22 (David: 'the AI sucks at missile defense'): under missile threat, keep one full PD refill per turn out of the weapon-charging budget,
      and don't spend banked energy below a full PD refill plus a small reinforcement float (flag msDef2) */
   const pdLive=!s.d.pdKind?s.pd.filter(p=>p.alive).length:0,inb=missiles.some(m=>!m.dead&&!m.dorm&&!m.intercept&&m.target===s&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=24),md2=AIV.msDef2&&inb&&pdLive;   // only while a wave is actually on its way (was: any enemy launcher in range — starved the guns all battle)
-  let rate=upkeepCost(s);const cap=income(s)-.75-(md2?pdLive*PDCAP*AIV.msDef2/IMP:0);let E=s.E;const out=[];let dropBurn=false;
+  let rate=upkeepCost(s);const cap=income(s)-.75-(md2?pdLive*PDCAP*pdU(s)*AIV.msDef2/IMP:0);let E=s.E;const out=[];let dropBurn=false;
   /* Nov 22 (David, fix 1): banked energy counts — a drain the reactor can't carry may still start if stored energy (above the PD reserve)
      covers the shortfall for that weapon's whole cycle. (The Dogahr Destroyer left its coilgun empty for 30 impulses sitting on 5 energy.) */
   /* Nov 22 (David): against a side with more missile launchers, point defense is the AI's first priority. It always keeps enough energy to
@@ -2364,9 +2355,9 @@ function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
      so during the enemy's reload gap the PD reserve is released and the energy goes to the guns (flag pdGap) */
   const ml=x=>x.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&(AIV.pdGap?w.ammo>0&&w.state!=='reloading':(w.ammo>0||w.state==='reloading'))).length;
   const outL=AIV.pdPri&&pdLive>0&&(!AIV.mbr||inb||s.d.doctrine!=='alpha')&&(!AIV.pdGap||inb||enemiesOf(s).some(e=>ml(e)>0))&&enemiesOf(s).reduce((a,e)=>a+ml(e),0)>ships.filter(x=>!x.dead&&x.team===s.team).reduce((a,x)=>a+ml(x),0);
-  const resv=outL?pdNeed+pdLive*PDCAP:pdNeed;
+  const resv=outL?pdNeed+pdLive*PDCAP*pdU(s):pdNeed;
   if(outL&&s.E<resv)s.weapons.forEach((w,i)=>{if(w.alive&&w.charging&&w.T.kind!=='torp'&&(drains(w)||w.T.kind==='ap')&&!q.some(x=>x.type==='pausew'&&x.i===i))q.push({type:'pausew',i,cost:0})});
-  let bank=Math.max(0,s.E-resv-(md2?pdLive*PDCAP+4*AIV.msDef2:0));
+  let bank=Math.max(0,s.E-resv-(md2?pdLive*PDCAP*pdU(s)+4*AIV.msDef2:0));
   if(s.torpQuit){for(let k=q.length-1;k>=0;k--){const x=q[k];if(x.type==='start'&&s.weapons[x.i]&&s.weapons[x.i].T.kind==='torp')q.splice(k,1)}
     s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='torp'&&w.charging&&!q.some(x=>x.type==='hold'&&x.i===i))q.push({type:'hold',i,cost:0})})}
   for(const x of q){
@@ -2387,7 +2378,7 @@ function dogWave(s,t,n,d){if(!n)return 0;const seen=scanWeapons(t,s.team);
   const ic=(seen?defLaunchers(t).filter(w=>w.state==='ready'&&w.ammo>0).length:t.weapons.filter(w=>w.alive&&w.T.kind==='missile').length*(t.msMode==='def'?1:0));
   const wave=missiles.filter(m=>!m.dead&&!m.dorm&&!m.intercept&&m.owner.team===s.team&&m.target===t).length;
   const allyReady=ships.filter(o=>o!==s&&!o.dead&&o.team===s.team&&tgt(o)===t).reduce((a,o)=>a+o.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0).length,0);
-  const def=pdShots*R.pdHit+ic*.7;
+  const def=pdShots*(pdIsGun(t)?.6*PDI_HIT:R.pdHit)+ic*.7;   /* a gun-coded ship: about 12 of its 20 guns bear on any one bearing */
   if(d<=10)return n;                                  // close in: no time to react — everything, with the guns
   if(n+allyReady+wave>=def+3)return n;                  // saturation
   if(seen&&pdShots<=1)return n;                         // its PD is empty or reloading
@@ -2411,7 +2402,7 @@ function aiRoll(s,r){if(s.d.drone)return;{const q0=r.queue=r.queue||[];if(s.roll
   const gw=hexDist(s,t)<=(TCR_TL[s.d.tl||4]||18)+2?1:.25,r0=s.roll||0,f0=s.f,V=[0,0,0,0];
   try{s.f=f;for(let k=0;k<4;k++){s.roll=k;setRoll(s);let g=0,pv=0;
       for(const w of s.weapons){if(!w.alive||w.mnt==null||!inArc(s,w.arc,t))continue;g+=(w.state==='ready'?1:w.charging||w.state==='cycling'?.75:.5)*(w.T.dmg||6)}
-      if(inb.length)for(const p of s.pd)if(p.alive&&!s.d.pdKind)pv+=inb.filter(h=>p.arc==='ALL'||inArc(s,p.arc,h)).length/inb.length;
+      if(inb.length)for(const p of s.pd)if(p.alive&&!s.d.pdKind)pv+=inb.filter(h=>pdIn(s,p,h)).length/inb.length;
       V[k]=g*gw+Math.min(pv,inb.length)*10*(AIV.rollPD??1)}}
   finally{s.roll=r0;s.f=f0;setRoll(s)}
   let best=r0;for(let k=0;k<4;k++)if(V[k]>V[best]+1e-9)best=k;const gm=Math.min(...s.weapons.filter(w=>w.alive&&w.mnt!=null).map(w=>w.T.dmg||6),10);   /* the least it will roll for: half of its smallest gun (a flat 5 kept every destroyer and frigate upright) */
@@ -2837,7 +2828,7 @@ function dgLayout(s){const d=s.d;if(d._dg)return d._dg;
       else if(g==='LS'||g==='RS'){x=spread(n,x0+L*.25,x1-L*.42)[k];y=g==='LS'?y0+Wd*.2:y1-Wd*.2}
       else{x=spread(n,x0+L*.5,x1-L*.5+L*.12)[k];y=yc+(k%2?1:-1)*Wd*.08}   // 360° mounts on the centerline
       add({t:'w',i,r:16},x,y)})}
-  const pdg={};d.pd.forEach((arc,i)=>(pdg[arc]=pdg[arc]||[]).push(i));
+  const pdg={};if(pdIsGun(s))s.pd.forEach((p,i)=>add({t:'pd',i,r:5},x0+L*(.04+.92*p.G.x),yc-p.G.y*Wd*.44));else d.pd.forEach((arc,i)=>(pdg[arc]=pdg[arc]||[]).push(i));
   for(const [arc,idx] of Object.entries(pdg))idx.forEach((i,k)=>{const side=k%2?1:-1,step=Math.floor(k/2);let x,y;
     if(arc==='FX'||arc==='F'){x=x1-L*(.2+.08*step);y=yc+side*Wd*.36}else if(arc==='LS'||arc==='RS'){x=x0+L*.55;y=arc==='LS'?y0+Wd*.12:y1-Wd*.12}
     else{x=x0+L*(.6-.1*step);y=yc+side*Wd*.24}add({t:'pd',i,r:6},x,y)});
@@ -2865,7 +2856,7 @@ function dcDiagram(s){const L=dgLayout(s),sd=phase==='decide'&&!s.ai;const poly=
       tip+=ok?' — working':job?' — DESTROYED · repair team working (click to recall)':' — DESTROYED · click to send a repair team';if(!ok&&sd)act=`wclick:${it.i}`}
     else if(it.t==='pd'){const p=s.pd[it.i],box=(s.damaged||[]).find(b=>b.k==='pd'&&b.i===it.i),job=box&&dgJob(s,box),ok=p.alive;
       body=`<circle r="7" fill="${ok?GF:RF}" stroke="${ok?G:Rr}" stroke-width="1.3"/><text y="2.5" font-size="${job?6:5.5}" font-family="monospace" text-anchor="middle" fill="${ok?'#c8ffd8':'#ffd0d0'}">${job?'🔧':'PD'}</text>`;
-      tip=`Point defense (${p.arc==='ALL'?'360°':p.arc})${ok?' — working':job?' — DESTROYED · repair team working (click to recall)':' — DESTROYED · click to send a repair team'}`;if(!ok&&sd)act=`pdclick:${it.i}`}
+      tip=`Point defense (${pdNmL(p)})${ok?' — working':job?' — DESTROYED · repair team working (click to recall)':' — DESTROYED · click to send a repair team'}`;if(!ok&&sd)act=`pdclick:${it.i}`}
     else{const k=it.k,n=sysDmg(s,k),mx=k==='sen'?(s.senN0||5):k==='rea'?REA_N(s):SYSMAX[k],jobs=(s.damaged||[]).filter(b=>b.k===k&&dgJob(s,b)).length,ok=!n;
       const nm={eng:'ENGINE',thrF:'FWD THR',thrP:'PORT THR',thrS:'STBD THR',thrA:'AXIAL THR',rea:'REACTOR',sen:'SENSORS'}[k];
       /* Dec 4 (David): "2/5" didn't say whether 2 were gone or 2 were left. One mark per point the system has: a red ✕ for each hit taken, a green ■ for each one still working. */
@@ -2904,7 +2895,7 @@ function shipDiagram(s,mode,t){const L=dgLayout(s),own=mode==='own',sd=own&&phas
     else if(it.t==='pd'){const p=s.pd[it.i],box=(s.damaged||[]).find(b=>b.k==='pd'&&b.i===it.i),job=box&&dgJob(s,box),chain=s.d.pdKind==='chain';
       const shots=p.alive&&seeW?p.shots:0;const foe=!fr(s),fill=!p.alive?'url(#dmgH)':!seeW?'#1a2230':shots?(foe?'#3d1416':'#173d22'):p.pending.length?'#2e2410':'#1a2230',stroke=!p.alive?'#9aa4ae':!seeW?'#3a4452':shots?(foe?'#ff4d4d':'#4cff7a'):p.pending.length?'#ffc04d':'#55606e';
       body=`<circle r="${it.r}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/><text y="2.5" font-size="7" text-anchor="middle" fill="${!p.alive?'#e4e8ec':shots?(foe?'#ffd0d0':'#c8ffd8'):'#c9d3de'}">${!p.alive?(job?'🔧':'✕'):seeW?shots:'?'}</text>`;if(foe&&shots&&p.alive)body=`<g class="hotglow">${body}</g>`;
-      tip=`${chain?'Chain-gun':'Laser'} PD (${p.arc==='ALL'?'360°':p.arc}) — ${!p.alive?'DESTROYED'+(own?(job?' · repair team assigned (click to recall)':' · click to send a damage-control team'):''):seeW?shots+'/'+PDCAP+' shot'+(p.pending.length?' (+'+p.pending.length+' loading)':''):'not scanned'}${own&&sd&&p.alive?` · click: load a shot${chain?' (free)':' (1)'}`:''}`;
+      tip=`${chain?'Chain-gun':'Laser'} PD (${pdNmL(p)}) — ${!p.alive?'DESTROYED'+(own?(job?' · repair team assigned (click to recall)':' · click to send a damage-control team'):''):seeW?shots+'/'+PDCAP+' shot'+(p.pending.length?' (+'+p.pending.length+' loading)':''):'not scanned'}${own&&sd&&p.alive?` · click: load a shot${chain?' (free)':' (1)'}`:''}`;
       if(own&&s.fireSel&&s.fireSel.has('pd'+it.i))ring=`<circle r="${it.r+2.5}" fill="none" stroke="#fff" stroke-width="1.3"/>`;
       if(own&&sd)act=`pdclick:${it.i}`;else if(!own){act=`earc:pd${it.i}_${ships.indexOf(s)}`;tip+=' · click: show this mount\'s arc on the map'}}
     else{const k=it.k,n=sysDmg(s,k),mx=k==='sen'?(s.senN0||5):k==='rea'?REA_N(s):SYSMAX[k],boxes=(s.damaged||[]).filter(b=>b.k===k),jobs=boxes.filter(b=>dgJob(s,b)).length;
@@ -2959,7 +2950,7 @@ function fireStrip(s,t,sd){if(!t||!sd)return '';const d=hexDist(s,t);let h='';
   s.weapons.forEach((w,i)=>{if(!w.alive||w.T.kind==='missile')return;const key='w'+i;if(!canFireMount(s,key,t))return;
     h+=fireBtn(s,key,`${w.T.ab} ${w.arc} ${sixths(hitP(s,key,t))}${w.T.kind==='lance'?' · '+lanceDmg(w.T,d):w.T.kind==='torp'?' · '+torpDmg(w):''}`,'')});
   const ms=s.weapons.map((w,i)=>({w,i})).filter(x=>x.w.T.kind==='missile');if(ms.length)h+=missileRow(s,ms,t,sd,'#c7a6ff').replace('class="wrow"','class="wrow msl"');
-  s.pd.forEach((p,i)=>{const key='pd'+i;if(p.alive&&canFireMount(s,key,t))h+=fireBtn(s,key,`PD ${p.arc==='ALL'?'360':p.arc} ${sixths(hitP(s,key,t))}`,'offensive fire, 1 dmg per hit')});
+  s.pd.forEach((p,i)=>{const key='pd'+i;if(p.alive&&canFireMount(s,key,t))h+=fireBtn(s,key,`PD ${pdNm(p)} ${sixths(hitP(s,key,t))}`,'offensive fire, 1 dmg per hit')});
   return h?`<div class="firestrip">${h}</div>`:`<div class="row dim sm">Nothing can fire at ${t.name} right now</div>`}
 function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(const id of ['side','rside'])if($(id))$(id).innerHTML='';return}for(const x of ships)if(!x.dead&&own(x)&&!isAI(x))syncFT(x);const dec=phase==='decide';let h='',rh='';
   const ownS=ships.filter(x=>own(x));const st=`<span class="${dec?'warn':'dim'}">${dec?'ORDERS':phase==='over'?'OVER':'RUNNING'}</span>`;
@@ -3037,13 +3028,13 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
       if(sd&&rdy){if(t&&canFireMount(s,'pcr'+i,t)){const bp=pcrBurstP(s,hexDist(s,t));ctl+=fireBtn(s,'pcr'+i,'Fire '+sixths(hitP(s,'pcr'+i,t))+(bp<1?` · burst ${Math.round(bp*100)}%`:''),`Plasma-charged round at ${t.name}: the coilgun round hits ${sixths(hitP(s,'pcr'+i,t))} for ${C.T.dmg}, then ${t.shield+reinfAmt(t)>0?`(shields up) a ${pcrBurstDmg(s)(i)}-point burst in its hex`:`(no shields) ${pcrInner(s,i)} more inside the hull`}. If the round misses, the plasma still bursts beside it for ${pcrBurstDmg(s)(i)} on everything in its hex — ${Math.round(bp*100)}% (100% inside ${pcrTCR(s)} hexes). Uses both the lance and the coilgun.`)}
         ctl+=s.fireSel.has('pcrh'+i)?fireBtn(s,'pcrh'+i,`Hex ${hx.q},${hx.r}`+(pcrBurstP(s,hexDist(s,hx))<1?` ${Math.round(pcrBurstP(s,hexDist(s,hx))*100)}%`:''),'Armed at a hex: it always arrives and bursts for '+pcrBurstDmg(s)(i)+' to every ship and missile in that hex. Click to disarm.'):`<button class="btn ${pcrPick&&pcrPick.s===s&&pcrPick.i===i?'armed':''}" data-act="pcrpick:${i}" title="Pick a hex in the mount's arc on the map: inside ${pcrTCR(s)} hexes the round always gets there and bursts for ${pcrBurstDmg(s)(i)} on every ship and missile in that hex; beyond that 50%, then 10% less per 2 more hexes">⌖ Hex</button>`}
       h+=`<div class="wrow"><span class="arc">${L.arc}</span><span class="wn" style="color:#ffd23a" title="${L.T.ab} + ${C.T.ab} fired together">Plasma-Charged Coilgun Round</span><span class="ws">${st}</span><span class="wc">${ctl}</span></div>`});
-    if(PDG()&&s.pd.length&&s.pd[0].g!=null){/* PD grid (playtest): the state of the grid and its setting */const L=pdLoaded(s),G=pdGuns(s),G0=pdGuns0(s),md=s.pdMode??'std',inb=missiles.filter(m=>!m.dead&&!m.intercept&&m.target===s).length,pl=pdPlan(s,Math.max(1,inb)),f1=x=>+x.toFixed(1);
-      const mb=(v,l,tip)=>`<button class="btn ${String(md)===String(v)?'aion':''}" style="padding:1px 6px;font-size:11px" data-act="pdm:${v}" ${sd?'':'disabled'} title="${tip}">${l}</button>`;
-      h+=`<div class="wrow" style="display:block;line-height:1.5"><b style="color:#e8f6ff">PD grid</b> <span title="Guns still working, of those the ship was built with. Each gun lost weakens the grid.">${G} of ${G0} guns</span> · <span title="Guns loaded and ready. Loading costs 0.4 energy a gun; a gun that fires is unloaded.">${f1(L)} loaded</span> · <span title="How many missiles the grid will engage at once: one for every 2.5 loaded guns. It does not try for any beyond that.">engages up to <b>${Math.floor(L/2.5+1e-9)}</b></span><br>
-        <span style="opacity:.8">${inb?`${inb} inbound: `:'against one missile: '}</span><b style="color:#ffd24d">${pl.E?`${pl.E} engaged, ${f1(pl.g)} guns each, ${Math.round(pl.p*100)}%, ${f1(.4*pl.g*pl.E)} energy`:'no guns loaded'}</b><br>
-        ${mb('std','80%','Standard: 2.5 guns on each missile — 80%, 1 energy a missile. The other guns stay loaded.')}${mb(.85,'85%','Commit enough guns to stop each missile 85% of the time (3.3 guns, 1.3 energy a missile), if the grid has them.')}${mb(.9,'90%','Commit enough guns for 90% (4.9 guns, 1.9 energy a missile), if the grid has them.')}${mb(.95,'95%','Commit enough guns for 95% (9.2 guns, 3.7 energy a missile), if the grid has them.')}${mb('max','Max','Maximum: every loaded gun fires, split evenly over the missiles engaged. 20 guns on one missile: 98%.')}</div>`}
-    s.pd.forEach((p,i)=>{let ctl='';if(sd&&p.alive){if(canQueue(s,{type:'pd',i,cost:1})){ctl+=btn('pd:'+i,s.d.pdKind==='chain'?'Load (free)':PDG()&&p.g!=null?'Load '+pdLoadCost(s,i):'Load 1',true)}const key='pd'+i;if(t&&canFireMount(s,key,t))ctl+=fireBtn(s,key,'Fire '+sixths(hitP(s,key,t)),'offensive fire, 1 dmg per hit');else if(t&&p.shots>0&&!inArc(s,p.arc,t))ctl+=offBtn(key,'Fire '+sixths(hitP(s,key,t)))}
-      h+=`<div class="wrow"><span class="arc ${p.alive&&t&&inArc(s,p.arc,t)?'bears':''} ${arcSel==='pd'+i?'sel':''}" data-act="arcone:pd${i}" title="Show this mount's firing arc on the map (click again to hide)">${p.arc==='ALL'?'360':p.arc}</span><span class="wn" style="color:${s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff'}" title="${s.d.pdKind==='chain'?'Chain gun PD: free to load, 15% less accurate than laser PD':'Laser PD'}">${s.d.pdKind==='chain'?'Chain Gun PD':'Point Defense'}</span><span class="ws">${PDG()&&p.g!=null?(p.alive?'■'.repeat(Math.round(pdBoxLd(p)))+'□'.repeat(Math.max(0,p.g-Math.round(pdBoxLd(p)))):'')+'<span class="bad">'+'✕'.repeat(p.g0-p.g)+'</span>':p.alive?'■'.repeat(p.shots)+'▷'.repeat(p.pending.length)+'□'.repeat(Math.max(0,PDCAP-p.shots-p.pending.length)):'<span class="bad">destroyed</span>'}</span><span class="wc">${ctl}</span></div>`});
+    if(PDI()&&s.pd.length&&!pdIsGun(s))h+=`<div class="wrow" style="display:block;color:#ffd24d;line-height:1.4" title="PD guns playtest: this ship has not been coded gun by gun yet, so its point defense still works by the old rules — PD screens, 80%, one shot at each missile an impulse.">⚠ Old PD rules — this ship is not coded for PD guns yet</div>`;
+    if(pdIsGun(s)){/* PD guns (playtest): 20 rows would bury the panel — one line of state, Load all, and a chip for every gun */const live=s.pd.filter(p=>p.alive),qd=i=>s.queue.some(x=>x.type==='pd'&&x.i===i),nL=live.filter(p=>p.shots>0).length,nQ=s.pd.filter((p,i)=>p.alive&&qd(i)).length,nE=live.length-nL-nQ,dead=s.pd.length-live.length,inb=missiles.filter(m=>!m.dead&&!m.intercept&&!m.dorm&&m.target===s),brs=inb.length?live.filter(p=>p.shots>0&&inb.some(m=>pdIn(s,p,{...pixToHex(m.px.x,m.px.y),px:m.px}))).length:0;
+      h+=`<div class="wrow" style="display:block;line-height:1.6"><b style="color:#e8f6ff">PD guns</b> <span title="Guns loaded, of the guns still working. A gun costs ${PDI_COST} energy to load, fires once an impulse and stops a missile ${Math.round(PDI_HIT*100)}% of the time.">${nL}${nQ?'+'+nQ:''} of ${live.length} loaded</span>${dead?` · <span class="bad">${dead} destroyed</span>`:''}${inb.length?` · <b style="color:#ffd24d" title="Loaded guns whose arc covers at least one missile coming at this ship right now">${brs} bear on ${inb.length} inbound</b>`:''} ${sd?`<button class="btn" style="padding:1px 6px;font-size:11px" data-act="pdall" ${nE&&s.E-qCost(s)>=PDI_COST-1e-9?'':'disabled'} title="Load every empty gun the energy allows (${PDI_COST} each)">Load all${nE?' '+nE+' ('+(+(nE*PDI_COST).toFixed(1))+')':''}</button>`:''}
+        <div style="display:flex;flex-wrap:wrap;gap:3px;margin:2px 0 3px">${s.pd.map((p,i)=>{const q=qd(i),can=sd&&p.alive&&!q&&canQueue(s,{type:'pd',i,cost:PDI_COST}),br=p.alive&&t&&pdIn(s,p,t),col=!p.alive?'#ff4d4d':p.shots>0?'#4cff7a':q?'#ffd24d':'#8b98a6';
+          return `<button class="btn" data-act="${can?'pd:'+i:'arcone:pd'+i}" style="padding:1px 3px;font-size:10px;font-family:monospace;min-width:40px;color:${col};border-color:${arcSel==='pd'+i?'#fff':col+'88'};${br?'text-decoration:underline;':''}" title="${p.G.n} — ${!p.alive?'DESTROYED (repair takes one turn)':p.shots>0?'loaded':q?'loading this impulse':'empty'}${br?' · bears on your target':''}. ${can?'Click: load ('+PDI_COST+')':'Click: show this gun’s arc on the map'}">${!p.alive?'✕':p.shots>0?'■':q?'▷':'□'}${p.G.c}</button>`}).join('')}</div></div>`}
+    else     s.pd.forEach((p,i)=>{let ctl='';if(sd&&p.alive){if(canQueue(s,{type:'pd',i,cost:1})){ctl+=btn('pd:'+i,s.d.pdKind==='chain'?'Load (free)':'Load 1',true)}const key='pd'+i;if(t&&canFireMount(s,key,t))ctl+=fireBtn(s,key,'Fire '+sixths(hitP(s,key,t)),'offensive fire, 1 dmg per hit');else if(t&&p.shots>0&&!pdIn(s,p,t))ctl+=offBtn(key,'Fire '+sixths(hitP(s,key,t)))}
+      h+=`<div class="wrow"><span class="arc ${p.alive&&t&&pdIn(s,p,t)?'bears':''} ${arcSel==='pd'+i?'sel':''}" data-act="arcone:pd${i}" title="Show this mount's firing arc on the map (click again to hide)">${p.arc==='ALL'?'360':p.arc}</span><span class="wn" style="color:${s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff'}" title="${s.d.pdKind==='chain'?'Chain gun PD: free to load, 15% less accurate than laser PD':'Laser PD'}">${s.d.pdKind==='chain'?'Chain Gun PD':'Point Defense'}</span><span class="ws">${p.alive?'■'.repeat(p.shots)+'▷'.repeat(p.pending.length)+'□'.repeat(Math.max(0,PDCAP-p.shots-p.pending.length)):'<span class="bad">destroyed</span>'}</span><span class="wc">${ctl}</span></div>`});
     }else{dgMode='repair';h+=dcDiagram(s)+`<div class="sm dim" style="margin:3px 0"><span style="color:#4cff7a">■</span> working &nbsp;·&nbsp; <span style="color:#ff4d4d">■</span> damaged — click to repair &nbsp;·&nbsp; 🔧 team on it</div>`+(dcPanel(s,sd,false)||`<div class="row sm good">No damage.</div>`)}
     h+=`</div>`}
     h+=qPanel+`<div>`;
@@ -3194,7 +3185,7 @@ function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.spli
   else if(k==='hold')queue(s,{type:'hold',i:+v,cost:0});
   else if(k==='pausew')queue(s,{type:'pausew',i:+v,cost:0});
   else if(k==='pd')queue(s,{type:'pd',i:+v,cost:1});
-  else if(k==='pdm'){s.pdMode=v==='std'||v==='max'?v:+v}
+  else if(k==='pdall')pdEach(s,(p,i)=>{while(queue(s,{type:'pd',i,cost:1})){}});
   else if(k==='burn'){const act0={type:'burn',a:v,cost:burnCost(s,v)};if(nBurnQ(s)===2&&canQueue(s,act0)&&!critOK){critPrompt(s,v);return}critOK=false;if(queue(s,act0)){if(BURNS[v]&&BURNS[v].turn)turnWarn(s,Math.sign(BURNS[v].turn),burnCost(s,v))}else log(nBurnQ(s)>=3?'Max three burns per impulse (the third is a critical burn)':nBurnQ(s)&&v!=='F'?'Only one turn-burn or reverse burn per impulse — extra burns must be straight ahead (W ▲ ACCEL)':nBurnQ(s)&&(s.dmgEng||0)>=3?'Main engine destroyed — no more forward burns':nBurnQ(s)?'Not enough energy for another burn':(!burnAllowed(s,v)&&v==='R'?((s.dmgThrF||0)>=3?'Fore thrusters destroyed — no reverse burn':(s.dmgEng||0)>=3&&false?'':`Reverse burns only every other impulse — next at ${when((s.lastRevT??-99)+2)}`):!burnAllowed(s,v)&&(s.dmgEng||0)>=3?'Main engine destroyed — reverse burns only':!burnAllowed(s,v)?`${s.name} can turn-burn every ${turnGap(s)>1?turnGap(s)===2?'other impulse':turnGap(s)+'rd impulse':'impulse'} — next at ${when((s.lastTurnT??-99)+turnGap(s))}`:(rotQ(s)+(BURNS[v].turn||0)&&Math.abs(rotQ(s)+(BURNS[v].turn||0))>maxPiv(s)?`Max rotation per impulse for ${s.name}: ${maxPiv(s)*30}° (pivots and turn-burns together)`:'Not enough energy')),'dim')}
   else if(k==='dgtab')dgTab=v;
   else if(k==='wclick')smartW(s,+v);
@@ -3291,15 +3282,15 @@ function tcRange(s,acc,floorP){let last=0;for(let r=0;r<=40;r++)if(accAt(accK(s,
 let eArc=null;   /* Dec 1 (David): press an enemy's weapon (or its Arcs button) in the target panel to see that arc on the map: {s:ship,k:'w2'|'pd1'|'all'} */
 function drawArcs(s,SELo,forced){const A=posOf(s),a0=s.drawAng==null?fAng(s.f):s.drawAng,dpr=devicePixelRatio,X=sx(A.x),Y=sy(A.y);const seen=new Set(),SEL=forced?SELo:(arcHover||arcSel);   /* Nov 24 (David): holding the pointer on a Fire button for 1 s shows that mount's arc */
   const mounts=[];s.weapons.forEach((w,i)=>{if(w.T.kind==='missile')return;mounts.push({key:'w'+i,arc:w.arc,acc:w.T.acc||'torp',ab:w.T.ab,alive:w.alive,col:w.T.grp==='lasers'?s.d.laser:w.T.grp==='torps'||w.T.grp==='lances'?s.d.torp:w.T.grp==='aplances'?'#f2e8ff':'#ffe066'})});
-  s.pd.forEach((p,i)=>mounts.push({key:'pd'+i,arc:p.arc,acc:'laser',ab:s.d.pdKind==='chain'?'CHN':'PD',alive:p.alive,col:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',pd:true}));
+  s.pd.forEach((p,i)=>mounts.push({key:'pd'+i,arc:p.arc,acc:'laser',ab:s.d.pdKind==='chain'?'CHN':'PD',alive:p.alive,col:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',pd:true,G:p.G}));
   for(const m of mounts){if(SEL?m.key!==SEL:(!m.alive||m.pd))continue;const k=m.ab+m.arc;if(!SEL&&seen.has(k))continue;seen.add(k);
     const fl=m.acc.startsWith('laser')?.10:.05,rOut=Math.max(1,tcRange(s,m.acc,fl)),pen=m.pd&&s.d.pdKind==='chain'?.15:0;let r50=0;for(let r=0;r<=rOut;r++)if(accAt(accK(s,m.acc),r)-pen>=.5-1e-6)r50=r;
-    const [c,hw]=ARCS[m.arc],full=hw>=180,st=a0+(c-hw)*D2R,en=a0+(c+hw)*D2R,one=!!SEL;
-    const wedge=R=>{ctx.beginPath();if(full)ctx.arc(X,Y,R,0,2*Math.PI);else{ctx.moveTo(X,Y);ctx.arc(X,Y,R,st,en);ctx.closePath()}};
+    const [c,hw]=ARCS[m.arc],full=hw>=180,st=a0+(c-hw)*D2R,en=a0+(c+hw)*D2R,one=!!SEL,runs=m.G?pdRuns(m.G,rollIdx(s.roll)):null;   /* a PD gun (playtest) draws the arc its place on the hull gives it, at the ship's present roll */
+    const wedge=R=>{ctx.beginPath();if(runs)for(const [a,b] of runs){if(a===0&&b===359){ctx.moveTo(X+R,Y);ctx.arc(X,Y,R,0,2*Math.PI)}else{ctx.moveTo(X,Y);ctx.arc(X,Y,R,a0+a*D2R,a0+(b<a?b+360:b)*D2R);ctx.closePath()}}else if(full)ctx.arc(X,Y,R,0,2*Math.PI);else{ctx.moveTo(X,Y);ctx.arc(X,Y,R,st,en);ctx.closePath()}};
     ctx.save();wedge((rOut+.5)*HS*cam.s);ctx.fillStyle=m.col+(one?'18':'0c');ctx.fill();ctx.strokeStyle=m.col+(one?'aa':'55');ctx.lineWidth=(one?1.5:1)*dpr;ctx.setLineDash([5*dpr,4*dpr]);ctx.stroke();ctx.setLineDash([]);
     if(r50>0){wedge((r50+.5)*HS*cam.s);ctx.fillStyle=m.col+(one?'26':'12');ctx.fill()}
-    const la=full?a0:a0+c*D2R,lr=(rOut+.5)*HS*cam.s+9*dpr;ctx.fillStyle=m.col+(one?'ff':'bb');ctx.font=`${(one?12:10)*dpr}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(one?`${m.ab} ${m.arc==='ALL'?'360':m.arc} · ${rOut} hexes (50%+ to ${r50})`:m.ab,X+Math.cos(la)*lr,Y+Math.sin(la)*lr);ctx.restore()}}
+    const la=runs&&runs.length&&!(runs[0][0]===0&&runs[0][1]===359)?a0+(runs[0][0]+(((runs[0][1]-runs[0][0])%360+360)%360)/2)*D2R:full?a0:a0+c*D2R,lr=(rOut+.5)*HS*cam.s+9*dpr;ctx.fillStyle=m.col+(one?'ff':'bb');ctx.font=`${(one?12:10)*dpr}px monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(one?`${m.ab} ${m.G?m.G.c:m.arc==='ALL'?'360':m.arc} · ${rOut} hexes (50%+ to ${r50})`:m.ab,X+Math.cos(la)*lr,Y+Math.sin(la)*lr);ctx.restore()}}
 function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{ctx.fillStyle='#04070c';ctx.fillRect(0,0,W,Hh)}   /* the 3D hex plane's picture is see-through: it carries only the markings, the grid is drawn in 3D */
   
   if(!G3)for(const st of stars){ctx.globalAlpha=st.a;ctx.fillStyle='#9fc4e0';ctx.fillRect(st.x,st.y,st.r,st.r)}ctx.globalAlpha=1;if(!ships.length)return;const B3ON=b3on();   /* Dec 11: with the 3D view on, ships, missiles and shots are drawn in 3D, not here */
@@ -5133,9 +5124,9 @@ const mpFleetOut=i=>(fleet[i]||[]).map(x=>({key:x.key,ai:!!x.ai,cmd:x.cmd,sq:x.s
 const mpSlotSig=i=>JSON.stringify([mpFleetOut(i),fleetFaction[i],fleetTL[i],fleetForm[i],startSpeed[i],fleetWings[i]]);
 function mpBroadcastLobby(){if(MP.role!=='host')return;MP.gs=MP.gs||{};const force=[];   /* slots of other players that the HOST has changed since that player last sent them: the player's screen takes the host's version */
   for(let i=0;i<MAXSLOTS;i++){const S_=SLOTS[i];if(!S_||S_.kind!=='human'||S_.owner===ME)continue;const g=mpSlotSig(i);if(MP.gs[i]!=null&&MP.gs[i]!==g)force.push(i);MP.gs[i]=g}
-  mpSend({t:'lobby',force,slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,startDist:R.startDist,skFormat,deployMode,deploySide,alphaMode,aiLevel,rolling:ROLL_ON,spin:SPIN_ON,pdGrid:OPTS.pdGrid.on,reaT:OPTS.reaT.on,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
+  mpSend({t:'lobby',force,slots:SLOTS,fleets:fleet.map((f,i)=>mpFleetOut(i)),fac:fleetFaction,tl:fleetTL,form:fleetForm,fw:fleetWings,speed:startSpeed,startMode,chargeMode,era,noFighters,startDist:R.startDist,skFormat,deployMode,deploySide,alphaMode,aiLevel,rolling:ROLL_ON,spin:SPIN_ON,pdGuns:OPTS.pdGuns.on,reaT:OPTS.reaT.on,coop:COOP,scen:SCEN&&SCEN.coop?{id:SCEN.id,side:SCEN.side,camp:SCEN.camp,lobby:SCEN.lobby}:null})}
 function mpApplyLobby(m){const mi=SLOTS.findIndex(x=>x&&x.kind==='human'&&x.owner===ME);const keep=mi>=0?{f:fleet[mi],fac:fleetFaction[mi],tl:fleetTL[mi],form:fleetForm[mi],sp:startSpeed[mi]}:null;
-  SLOTS=m.slots;startMode=m.startMode;chargeMode='time';if(m.aiLevel!=null)aiLevel=Math.max(0,Math.min(2,+m.aiLevel||0));if(m.spin!=null)setSpin(!!m.spin,true);else if(m.rolling!=null)setSpin(!!m.rolling,true);if(m.pdGrid!=null)setOpt('pdGrid',!!m.pdGrid,true);if(m.reaT!=null)setOpt('reaT',!!m.reaT,true);COOP=m.coop||'';SCEN=m.scen?{...m.scen,coop:true,ctl:'coop'}:(SCEN&&SCEN.coop?null:SCEN);const prevEra=era;era=ERAS[m.era]?m.era:'open';noFighters=!!m.noFighters;if(m.startDist)R.startDist=m.startDist;if(m.skFormat)skFormat=m.skFormat==='running'?'running':'encounter';if(m.alphaMode!=null)alphaMode=!!m.alphaMode;if(m.deployMode)deployMode=m.deployMode;if(m.deploySide!=null)deploySide=!!m.deploySide;
+  SLOTS=m.slots;startMode=m.startMode;chargeMode='time';if(m.aiLevel!=null)aiLevel=Math.max(0,Math.min(2,+m.aiLevel||0));if(m.spin!=null)setSpin(!!m.spin,true);else if(m.rolling!=null)setSpin(!!m.rolling,true);if(m.pdGuns!=null)setOpt('pdGuns',!!m.pdGuns,true);if(m.reaT!=null)setOpt('reaT',!!m.reaT,true);COOP=m.coop||'';SCEN=m.scen?{...m.scen,coop:true,ctl:'coop'}:(SCEN&&SCEN.coop?null:SCEN);const prevEra=era;era=ERAS[m.era]?m.era:'open';noFighters=!!m.noFighters;if(m.startDist)R.startDist=m.startDist;if(m.skFormat)skFormat=m.skFormat==='running'?'running':'encounter';if(m.alphaMode!=null)alphaMode=!!m.alphaMode;if(m.deployMode)deployMode=m.deployMode;if(m.deploySide!=null)deploySide=!!m.deploySide;
   if(Array.isArray(m.fw))fleetWings=m.fw.map(o=>({F:+(o&&o.F)||0,B:+(o&&o.B)||0}));for(let i=0;i<MAXSLOTS;i++){fleet[i]=(m.fleets[i]||[]).map(x=>({...x}));fleetFaction[i]=m.fac[i];fleetTL[i]=m.tl[i];fleetForm[i]=m.form[i];if(typeof formManual!=='undefined')formManual[i]=true;startSpeed[i]=m.speed[i];if(typeof formManual!=='undefined'&&i!==mi)formManual[i]=true}
   const ni=mySlotIdx();if((m.force||[]).includes(mi)){mpLastSlot=null;setTimeout(()=>{if(typeof toast==='function')toast('The host changed your fleet')},0)}else if(keep&&ni===mi&&mpLastSlot){if(prevEra!==era){keep.tl=(fleetFaction[ni]=keep.fac,eraDefault(ni));tlManual[ni]=false;setTimeout(mpSendMySlot,0)}fleet[ni]=keep.f;fleetFaction[ni]=keep.fac;fleetTL[ni]=keep.tl;fleetForm[ni]=keep.form;startSpeed[ni]=keep.sp}   // my own slot: keep my local edits (the host echoes them back)
   if(MP.pre&&SLOTS[ni]&&SLOTS[ni].owner===ME){const q=MP.pre;MP.pre=null;fleetFaction[ni]=q.fac;fleetTL[ni]=q.tl;fleet[ni]=q.fleet;fleetForm[ni]=q.form;startSpeed[ni]=q.sp;setTimeout(mpSendMySlot,0)}   // keep the faction (and ships) picked before joining
@@ -5186,12 +5177,12 @@ function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=
   if(phase==='over'){stopMusic();showEnd();mpBanner('')}
   buildHUD()}
 function mpSendOrders(){if(mpSent)return;mpSent=true;if(typeof wingFireConvert==='function')for(const z of ships)if(own(z)&&!z.dead&&!isAI(z))wingFireConvert(z);
-  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],fOrd:s.fOrd||null,fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,pdMode:s.pdMode,subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
+  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],fOrd:s.fOrd||null,fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
   mpSend({t:'orders',orders});mpBanner('Orders sent — waiting for the other players…');buildHUD()}
 function mpApplyOrders(orders,pid){if(phase!=='decide')return;
   for(const o of orders){const s=ships[o.i];if(!s||s.owner!==pid||s.dead)continue;
     s.pcrHex=o.pcrHex&&typeof o.pcrHex==='object'?o.pcrHex:null;if(o.open&&typeof openApply==='function'&&!o.ai)openApply(s,o.open);s.ai=o.ai;s.fOrd=Array.isArray(o.fOrd)?o.fOrd.filter(q=>q&&['msl','guns','icpt'].includes(q.k)&&ships[q.t]).slice(0,3).map(q=>({k:q.k,t:+q.t,T:+q.T})):null;   // Nov 29: fleet fire orders
-    s.order=o.order&&o.order.k?{k:String(o.order.k),a:String(o.order.a||''),t:o.order.t!=null?String(o.order.t):undefined,adv:+o.order.adv||0}:null;s.aiE=!!o.aiE;s.aiDC=!!o.aiDC;s.aiPD=!!o.aiPD;s.dark=!!o.dark;s.msDef=o.msDef||0;s.msDeploy=!!o.msDeploy;s.mslLight=!!o.mslLight;s.msMode=o.msMode;if(o.pdMode!=null)s.pdMode=o.pdMode==='std'||o.pdMode==='max'?o.pdMode:Math.max(.8,Math.min(.98,+o.pdMode||.8));s.subMode=!!o.subMode;s.auto=o.auto;if(o.target>=0&&ships[o.target]&&!ships[o.target].dead)s.target=ships[o.target];
+    s.order=o.order&&o.order.k?{k:String(o.order.k),a:String(o.order.a||''),t:o.order.t!=null?String(o.order.t):undefined,adv:+o.order.adv||0}:null;s.aiE=!!o.aiE;s.aiDC=!!o.aiDC;s.aiPD=!!o.aiPD;s.dark=!!o.dark;s.msDef=o.msDef||0;s.msDeploy=!!o.msDeploy;s.mslLight=!!o.mslLight;s.msMode=o.msMode;s.subMode=!!o.subMode;s.auto=o.auto;if(o.target>=0&&ships[o.target]&&!ships[o.target].dead)s.target=ships[o.target];
     if(s.ai){const a=aiDecide(s);s.queue=a.queue;s.fireChoice=a.fire}else{s.queue=o.queue||[];s.pdWing=o.pdWing??null;s.pdWingN=+o.pdWingN||0;s.pdWingK=Array.isArray(o.pdWingK)?o.pdWingK.map(Number):null;s.fireSel=new Set(o.fireSel||[]);s.fireTgt={};for(const [k,j] of Object.entries(o.fireTgt||{}))if(ships[j])s.fireTgt[k]=ships[j];aiAssist(s)}}
   MP.ready[pid]=true;mpTryCommit()}
 
@@ -6106,17 +6097,17 @@ function moveWings(off){if(!wings.length&&!wStrikes.length&&!drift.length)return
   /* ship PD vs craft (guns still loaded after missile defense):
      1) ordered fire — the captain picked a craft group (click it on the map, or the ✈ PD vs craft row) and armed n PD shots: any range, normal accuracy, guns in arc;
      2) automatic — craft within PDAUTO hexes (close enough to strike), bombers first. */
-  const pdShot=(s,p,e)=>{p.shots--;s.darkFiredT=T;   /* Nov 27 (David): any PD fire breaks running dark */const d=Math.round(Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS),pr=Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-WING[e.type].evade),hit=Math.random()<pr,D=at();
+  const pdShot=(s,p,e)=>{p.shots--;s.darkFiredT=T;   /* Nov 27 (David): any PD fire breaks running dark */const d=Math.round(Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS),pr=Math.max(0,accAt(accK(s,'laser'),d)-(s.d.pdKind==='chain'?.15:0)-WING[e.type].evade)*(p.G?PDI_SCALE:1),hit=Math.random()<pr,D=at();
       fx.push({type:s.d.pdKind==='chain'?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,e.px,'pd')),x2:hit?e.px.x:s.px.x+(e.px.x-s.px.x)*1.6+rnd(-10,10),y2:hit?e.px.y:s.px.y+(e.px.y-s.px.y)*1.6+rnd(-10,10),t:s.d.pdKind==='chain'?.45:.35,max:s.d.pdKind==='chain'?.45:.35,color:s.d.pdKind==='chain'?'#ffd27a':'#e8f6ff',w:1.5,d:D});
       FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){FXD=D+.3;wingHit(e,1,s.name);burst(e.px,6,'#c7a6ff');FXD=0}last=Math.max(last,D+.6);return hit};
   for(const s of ships){if(s.dead)continue;
-    if(s.pdWingN>0){const e=wings.find(x=>x.id===s.pdWing);let n=0,h=0;if(e&&wingFlying(e)&&e.team!==s.team)for(const [pi,p] of s.pd.entries()){if(!p.alive||s.pdWingK&&!s.pdWingK.includes(pi))continue;while(p.shots>0&&n<s.pdWingN&&wingFlying(e)&&inArc(s,p.arc,wHex(e))){n++;if(pdShot(s,p,e))h++}}
+    if(s.pdWingN>0){const e=wings.find(x=>x.id===s.pdWing);let n=0,h=0;if(e&&wingFlying(e)&&e.team!==s.team)for(const [pi,p] of s.pd.entries()){if(!p.alive||s.pdWingK&&!s.pdWingK.includes(pi))continue;while(p.shots>0&&n<s.pdWingN&&wingFlying(e)&&pdIn(s,p,wHex(e))){n++;if(pdShot(s,p,e))h++}}
       if(n&&fr(s))log(`${s.name} PD → ${wgLabel(e)}: ${h}/${n} hits`,'dim');s.pdWingN=0;s.pdWingK=null}
     /* Nov 28: craft now resolve before missiles — automatic PD vs craft keeps back one shot per enemy missile closing on this ship (within 8 hexes) */
     let keep=missiles.filter(m=>!m.dead&&!m.dorm&&m.target===s&&m.owner&&m.owner.team!==s.team&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=8).length;
     for(const p of s.pd){if(!p.alive)continue;
-      while(p.shots>0){if(keep>0&&s.pd.reduce((a,q)=>a+(q.alive?q.shots:0),0)<=keep)break;let best=null,bk=1e9;for(const e of wings){if(!wingFlying(e)||e.team===s.team)continue;const d=Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS;if(d>PDAUTO)continue;if(!inArc(s,p.arc,wHex(e)))continue;const k=d-(e.type==='B'?3:0);if(k<bk){bk=k;best=e}}
+      while(p.shots>0){if(keep>0&&s.pd.reduce((a,q)=>a+(q.alive?q.shots:0),0)<=keep)break;let best=null,bk=1e9;for(const e of wings){if(!wingFlying(e)||e.team===s.team)continue;const d=Math.hypot(e.px.x-s.px.x,e.px.y-s.px.y)/HS;if(d>PDAUTO)continue;if(!pdIn(s,p,wHex(e)))continue;const k=d-(e.type==='B'?3:0);if(k<bk){bk=k;best=e}}
         if(!best)break;pdShot(s,p,best)}}}
   wings=wings.filter(w=>w.state!=='dead'||w.n>0||w.nVis>0);
   return ev?last:0}
@@ -6188,8 +6179,8 @@ function applyStrikes(L){wStrikes=L.map(o=>({...o,isW:o.tw,tgt:o.tw?wings.find(w
    and 10% less accurate. Each hit kills one small missile. Any ship whose PD reaches the salvo's path this impulse covers a friendly target, own ship first. Then impacts. */
 function smsDefense(at,segD,pdEntry){const L=wStrikes.filter(k=>!k.done&&k.ppx&&k.tgt&&!tgtDead(k.tgt));if(!L.length)return;
   for(const s of ships){if(s.dead)continue;let D0=null,nS=0;for(const p of s.pd){if(!p.alive)continue;
-    while(p.shots>0){let best=null,bk=1e9,bp=null;for(const k of L){if(k.shots<=0||k.tgt.team!==s.team)continue;const c=segD(k,s.px,s.ppx||s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(k,s.px,s.ppx||s.px);if(!inArc(s,p.arc,{...pixToHex(ep.x,ep.y),px:ep}))continue;const kk=(k.tgt===s?0:100)+c.d;if(kk<bk){bk=kk;best=k;bp=c}}
-      if(!best)break;p.shots--;s.darkFiredT=T;const ch=s.d.pdKind==='chain',hit=Math.random()<R.pdHit-.1-(ch?.2:0)+.05*((s.d.tl||4)-((best.car&&best.car.d.tl)||4));if(D0==null)D0=at();const D=D0+(nS++)*.04;   // one PD flurry per ship, shots a beat apart
+    while(p.shots>0){let best=null,bk=1e9,bp=null;for(const k of L){if(k.shots<=0||k.tgt.team!==s.team)continue;const c=segD(k,s.px,s.ppx||s.px);if(c.d>R.pdRange+.01)continue;const ep=pdEntry(k,s.px,s.ppx||s.px);if(!pdIn(s,p,{...pixToHex(ep.x,ep.y),px:ep}))continue;const kk=(k.tgt===s?0:100)+c.d;if(kk<bk){bk=kk;best=k;bp=c}}
+      if(!best)break;p.shots--;s.darkFiredT=T;const ch=s.d.pdKind==='chain',hit=Math.random()<pdAcc(s)-.1-(ch?.2:0)+.05*((s.d.tl||4)-((best.car&&best.car.d.tl)||4));if(D0==null)D0=at();const D=D0+(nS++)*.04;   // one PD flurry per ship, shots a beat apart
       fx.push({type:ch?'chain':'beam',...(o=>({x1:o.x,y1:o.y}))(shotOrigin(s,bp,'pd')),x2:bp.x+(hit?0:rnd(-12,12)),y2:bp.y+(hit?0:rnd(-12,12)),t:ch?.45:.35,max:ch?.45:.35,color:ch?'#ffd27a':'#e8f6ff',w:1.2,d:D});FXD=D;sfxAt('pd',.3);FXD=0;
       if(hit){best.shots--;best.pdK=(best.pdK||0)+1;if(best.J.length>best.shots)best.J.pop();FXD=D;burst({x:bp.x,y:bp.y},6,'#c7a6ff');FXD=0;if(best.shots<=0){best.done=true;best.gone=true}}}}}
   for(const k of L){if(k.pdK&&(fr(k.car)||(k.isW?fr(k.tgt.car):fr(k.tgt))))log(`PD shot down ${k.pdK} of ${k.lbl}'s small missiles${k.shots<=0?' — salvo destroyed':''}`,(k.isW?fr(k.tgt.car):fr(k.tgt))?'good':'bad');k.pdK=0}
