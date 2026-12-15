@@ -1086,7 +1086,7 @@ const burnCost=(s,a)=>{const tn=BURNS[a].turn;const m=tn?thrMul(s,Math.sign(tn))
    s.roll counts quarter turns to the right (0 upright, 1 top to the right, 2 upside down, 3 top to the left). */
 /* Dec 9 (David): rolling is PLAYTEST material — a switch at the top of the selection screens, OFF by default. Off: no roll buttons or keys, no axial thruster boxes, the AI does not roll — the game is exactly as before.
    The host's setting is used online. Tutorials never roll. */
-let ROLL_ON=false;   /* Dec 12 (David): rolling and rotational inertia are ONE playtest setting now ("Rotation"); ROLL_ON simply follows it — see setSpin below */
+let ROLL_ON=true;   /* Dec 14 (David): "Rotation is always on from this point forward. It is not a setting, it's just part of the game" */   /* Dec 12 (David): rolling and rotational inertia are ONE playtest setting now ("Rotation"); ROLL_ON simply follows it — see setSpin below */
 const rollOn=()=>ROLL_ON&&!(typeof TUT!=='undefined'&&TUT);
 function setRolling(on,remote){setSpin(on,remote)}
 /* Dec 11 (David): the missile-volleys playtest switch is removed (launchers twice a turn, 6-missile magazines, 1-turn re-rack, two PD passes). */
@@ -1098,7 +1098,7 @@ function setRolling(on,remote){setSpin(on,remote)}
      - any ship can also make smaller burns (30°, 15° or 7.5° an impulse a piece) for a proportionally smaller cost; spin carries over from turn to turn.
    The rotation for an impulse happens first, before that impulse's burns, so "turn, then burn" still thrusts along the new heading.
    The AI still decides which way it wants to face each impulse; aiSpinQueue turns that into the burns that get it there and stop it there (it never uses the third burn). */
-let SPIN_ON=false;try{SPIN_ON=localStorage.getItem('shtSpin')==='1'}catch(e){}ROLL_ON=SPIN_ON;
+let SPIN_ON=true;   /* Dec 14 (David): Rotation is part of the game — no switch, no stored choice */
 /* Dec 14 (David): two more playtest switches, kept in the browser and decided by the host online, like Rotation (which is now a permanent setting, no longer marked playtest).
    PD GUNS — ships coded with full PD fire every gun on its own (see the PD GUNS block).   TOUGH REACTOR — a reactor hit takes off half what it did and the reactor never falls below 50%. */
 const OPTS={pdGuns:{on:false,key:'shtPdGuns',id:'pdgbtn',label:'🧪 PD guns (playtest)',tip:'PLAYTEST: ships coded with full PD (every ship that has a 3D model) fire every point-defense gun on its own. Each gun has the arc its place on the hull gives it, costs 0.5 energy to load, fires once an impulse and stops a missile 65% of the time. A missile one gun misses is shot at by the next. Each gun can be knocked out on its own and is repaired in one turn. Every other ship keeps the old rules for now and shows a warning. Takes effect from the next battle. Online, the host decides.'}};
@@ -1108,15 +1108,15 @@ function setOpt(k,on,remote){const o=OPTS[k];if(!o)return;o.on=!!on;if(!remote)t
   if(!remote&&typeof lobbyChanged==='function')try{lobbyChanged()}catch(e){}}
 let AIBUILD=0;                                        // >0 while the AI is working out its orders: it plans in plain pivots, which are converted afterwards
 const spinOn=()=>SPIN_ON&&!AIBUILD&&!(typeof TUT!=='undefined'&&TUT);
-function setSpin(on,remote){SPIN_ON=ROLL_ON=!!on;if(!remote&&on&&typeof aiLevel!=='undefined'&&aiLevel===1){aiLevel=2;try{localStorage.setItem('shtAiLvl4',aiLevel)}catch(e){}if(typeof toast==='function')toast('AI: Dec 12 (the script for the Rotation rules)');try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(e){}}   /* Dec 12: the Rotation rules get the script written for them */
+function setSpin(on,remote){on=true;SPIN_ON=ROLL_ON=true;   /* kept for callers; Rotation can no longer be turned off */if(!remote&&on&&typeof aiLevel!=='undefined'&&aiLevel===1){aiLevel=2;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}if(typeof toast==='function')toast('AI: Dec 12 (the script for the Rotation rules)');try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(e){}}   /* Dec 12: the Rotation rules get the script written for them */
   if(!remote)try{localStorage.setItem('shtSpin',SPIN_ON?'1':'0')}catch(e){}const b=typeof document!=='undefined'&&document.getElementById('spinbtn');if(b){b.textContent='Rotation: '+(SPIN_ON?'On':'Off');b.classList.toggle('aion',SPIN_ON);b.disabled=typeof MP!=='undefined'&&MP.role==='guest'}
   {const h=typeof document!=='undefined'&&document.getElementById('rollhelp');if(h)h.style.display=ROLL_ON?'':'none'}
   if(!remote&&typeof lobbyChanged==='function')try{lobbyChanged()}catch(e){}}
-{const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}if(document.getElementById('spinbtn'))return;
-  const b=document.createElement('button');b.id='spinbtn';b.className='btn';b.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';
+{const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}if(document.getElementById('pdgbtn'))return;
+  const b={};
   b.title='Rotation with inertia — turning and rolling in one setting. TURNING: a pivot becomes a thruster burn that starts the ship spinning, and it keeps spinning until you burn the other way; a full burn costs what a pivot costs now (small ships 60° an impulse, cruisers 30°, Dreadnoughts and Battleships 15°), smaller burns cost proportionally less, and more than two full burns of spin overloads the thrusters. ROLLING: each press of a roll button is a 22.5° burn — the ship rolls 22.5° about its long axis every impulse until a burn the other way stops it (a full burn costs three pivots and is 90° an impulse for small ships, 45° for cruisers, 22.5° for the Dreadnought; one press is 22.5° of it). She can stop at any of 16 attitudes; firing arcs follow the mounts round, by what each gun can see past the hull. Off by default; takes effect from the next battle. Online, the host decides.';
-  b.addEventListener('click',e=>{e.stopPropagation();setSpin(!SPIN_ON)});box.insertBefore(b,box.firstChild);setSpin(SPIN_ON,true);
-  for(const k of['pdGuns']){const o=OPTS[k],x=document.createElement('button');x.id=o.id;x.className='btn';x.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';x.title=o.tip;x.addEventListener('click',e=>{e.stopPropagation();setOpt(k,!o.on)});box.insertBefore(x,b.nextSibling);setOpt(k,o.on,true)}};
+  setSpin(true,true);
+  for(const k of['pdGuns']){const o=OPTS[k],x=document.createElement('button');x.id=o.id;x.className='btn';x.style.cssText='font-size:13px;padding:5px 9px;border-color:#7fd6ff;color:#c9efff';x.title=o.tip;x.addEventListener('click',e=>{e.stopPropagation();setOpt(k,!o.on)});box.insertBefore(x,box.firstChild);setOpt(k,o.on,true)}};
  if(typeof document!=='undefined')setTimeout(add,0)}
 /* Spin is counted in units of 7.5° an impulse. A FULL burn is the ship's own size of burn: small ships 8 units (60° an impulse), cruisers 4 (30°), Dreadnoughts and Battleships 2 (15°, i.e. 30° every
    other impulse); the agile factions' cruisers burn like small ships. Dec 12 (David): any ship may also make smaller burns — 30°, 15° or 7.5° an impulse a piece — at a proportionally smaller cost
@@ -2095,7 +2095,7 @@ const STYLES={
 /* Dec 12 (David): "Collapse Dec 7 through 9 together. We'll start a new script for the new rules in addition to the Dec 6 and Dec 9 rules."
    Three AI scripts now: 0 = Dec 6 (the AI as it stood that day), 1 = Dec 9 (everything built Dec 7 to Dec 11: the gunnery and energy rules, the adaptive close pass, the PD bank, the oblique attack),
    2 = Dec 12 (Dec 9 plus flying written for the Rotation rules; with Rotation off it flies exactly as Dec 9). The separate Dec 7 level and the "Dec 9 trial" (a speed cap, which tested worse) are gone. */
-let aiLevel=1;try{const v=localStorage.getItem('shtAiLvl4');if(v==='0'||v==='2')aiLevel=+v}catch(e){}
+let aiLevel=2;   /* Dec 14: Rotation is always on, so the script written for it (Dec 12) is the default */try{const v=localStorage.getItem('shtAiLvl5');if(v==='0'||v==='1')aiLevel=+v}catch(e){}
 const AILVL=['Dec 6','Dec 9','Dec 12'];
 STY.launchers=s=>s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!(w.T.noReload&&w.ammo<=0)).length;
 STY.pdGuns=s=>s.pd.filter(p=>p.alive).length;
@@ -3840,7 +3840,7 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   $('sdist').onchange=e=>{R.startDist=distPick=+e.target.value;distManual=R.startDist!==distAuto();renderBuilder();lobbyChanged()};
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
   {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged();if(globalTL)tlOffer([...Array(MAXSLOTS).keys()].filter(i=>SLOTS[i]&&canEditSlot(i)&&fleetTL[i]))}}
-  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=(aiLevel+1)%AILVL.length;try{localStorage.setItem('shtAiLvl4',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
+  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=(aiLevel+1)%AILVL.length;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
   {const ab=$('alphab');if(ab)ab.onclick=()=>{alphaMode=!alphaMode;try{localStorage.setItem('shtAlpha',alphaMode?'1':'0')}catch(e){}const n=alphaApply();if(alphaMode&&globalTL&&globalTL!==3&&globalTL!==4)globalTL=0;toast(alphaMode?`Alpha: playtested ships only${n?` — removed ${n} prototype ship${n>1?'s':''} from the fleets`:''}`:'Prototype: every ship and faction is available');renderBuilder();lobbyChanged()}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} or starfighter skiff${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
   $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);
