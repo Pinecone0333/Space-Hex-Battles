@@ -4329,7 +4329,7 @@ return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Built from your overhead, side an
 
 /* Space Hex Tactics — 3D model of the dfrigate (Dogahr Frigate). Extrapolated (Dec 12): the hull is built by the shared Dogahr builder in dogahr_family.js from the measurements below,
    which come from this ship's overhead sprite at the Heavy Cruiser's scale. Two medium coilguns stacked vertically on the nose face; no missile launchers. The stern notch is a narrow slot. */
-(window.SY_MODELS=window.SY_MODELS||{}).dfrigate=function(THREE){return SY_dogahrKit(THREE,{L:7.67,HW:2.61,FW:0.87,HH:0.87,XD0:4.18,XD1:4.53,DW:1.92,NX:2.09,NY:0.26,cg:[.4,-.4],diagLn:0,note:"Extrapolated from the overhead sprite and the Heavy Cruiser",key:[["#b9c2cc","Small lasers ×4"],["#e9eff6","Coilguns ×2"],["#4fd0e0","PD guns ×16"]]})};
+(window.SY_MODELS=window.SY_MODELS||{}).dfrigate=function(THREE){return SY_dogahrKit(THREE,{L:7.67,HW:2.61,FW:0.87,HH:0.87,XD0:4.18,XD1:4.53,DW:1.92,NX:2.09,NY:0.26,cg:[.4,-.4],diagLn:0,hangar:1,note:"Extrapolated from the overhead sprite and the Heavy Cruiser",key:[["#b9c2cc","Small lasers ×4"],["#e9eff6","Coilguns ×2"],["#4fd0e0","PD guns ×16"]]})};
 
 /* Space Hex Tactics — 3D model of the dogahr. One file per ship: the Shipyard (David's private editor) and the game's 3D viewer both build the ship from this file.
    Units are David's graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
