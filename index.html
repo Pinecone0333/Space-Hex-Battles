@@ -4408,7 +4408,7 @@ SY_MODELS.chematk=function(THREE){
    a wide field of fire like the Martian wings. Make the Titan torp even visually larger." Then: "Guns on all four sides should be placed the same. Put missiles on the corners, angled outwards so they
    don't conflict with the firing arcs of the guns. Shorten this boi and remove the sticky-outness of the torp."
    Half-size 9.6 sprite units both ways (was 12.42); stern at -20 (was -28.75); bow corners round over 5.5 units (were 5.2) leaving a flat bow face for a Titan mouth of .65, flush with it;
-   the four medium lasers in one ring; the four launchers faired into the hull's four long edges behind the lasers, splayed 8° outward; a hangar in each flank; two PD on each face forward; fins reaching 12 units beyond the hull, a PD gun on each face of each tip, one PD on each face forward. */
+   the four medium lasers in one ring; the four launchers faired into the hull's four long edges behind the lasers, splayed 8° outward; two PD on each face forward; fins reaching 12 units beyond the hull, a PD gun on each face of each tip, one PD on each face forward. */
 const HW=9.6,NX=31.05,RB=5.5,HH=.6,XS=-20;
 const hull=[[XS,-HW]];for(let i=0;i<=8;i++){const t=-Math.PI/2+i*Math.PI/16;hull.push([NX-RB+RB*Math.cos(t),-(HW-RB)+RB*Math.sin(t)])}
 for(let i=8;i>=0;i--){const t=Math.PI/2-i*Math.PI/16;hull.push([NX-RB+RB*Math.cos(t),(HW-RB)+RB*Math.sin(t)])}hull.push([XS,HW]);
@@ -4427,10 +4427,7 @@ return SY_chemKit(THREE,{x0:XS,L:(NX-XS)*.165,HH,loft:true,hulls:[hull],vfinY:[0
       const e=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});e.translate(0,0,-w/2);const m=new THREE.Mesh(e,pdGunAt.lnM);m.rotation.x=Math.PI/2;g.add(m);
       const mo=new THREE.Mesh(new THREE.CircleGeometry(.11,12),pdGunAt.muzM);mo.rotation.y=Math.PI/2;mo.position.set(.005,0,ht*.5);g.add(mo);
       const mc=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,10),pdGunAt.mslM);mc.rotation.z=-Math.PI/2;mc.position.set(.12,0,ht*.5);g.add(mc)}}
-    /* Dec 16 (David): "Add hangars on Chemantar attack cruiser on either side" — a bay in each flank, between the lasers and the fins (the ship carries 2 craft) */
-    for(const sy of[1,-1]){const x0=-3.4,x1=4.6,hh=D(1),hg=.62*hh*2,g=new THREE.Group();g.position.set(((x0+x1)/2-XS)*K,sy*hh,0);pdGunAt.ship.add(g);
-      const p=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)*K,.04,hg),pdGunAt.darkM);g.add(p);
-      for(const [dx,dz,lx,lz] of[[-(x1-x0)*K/2,0,.08,hg+.08],[(x1-x0)*K/2,0,.08,hg+.08],[0,hg/2,(x1-x0)*K+.08,.08],[0,-hg/2,(x1-x0)*K+.08,.08]]){const f=new THREE.Mesh(new THREE.BoxGeometry(lx,.07,lz),pdGunAt.hull2);f.position.set(dx,0,dz);g.add(f)}}
+    /* Dec 16 (David): "Remove hangars of attack cruiser for now" — the flank bays are gone */
     for(let f=0;f<4;f++)for(const o of[4,-4])pd(...F(21,f,o));                // two PD on each face forward (8); nothing amidships
     const tx=(-1.75)*K+(0),tz=(FT-1.4)*K,fx=1.75*K;                      // fin tips: one PD on each face of each fin (8)
     for(const s of[1,-1]){for(const q of[1,-1])pd([fx,s*tz,q*.06],[0,0,q]);for(const q of[1,-1])pd([fx,q*.07,s*tz],[0,q,0])}
@@ -4439,7 +4436,7 @@ return SY_chemKit(THREE,{x0:XS,L:(NX-XS)*.165,HH,loft:true,hulls:[hull],vfinY:[0
     const xAt=h=>{let a=NX-RB,b=NX;for(let i=0;i<40;i++){const m=(a+b)/2;if(D(m)>h)a=m;else b=m}return (a+b)/2};const hb=1.15,xb=(xAt(hb)-XS)*K;   // fore thrusters on the rounded bow
     th('fore',[xb,hb,0],[1,0,0],.11);th('fore',[xb,-hb,0],[1,0,0],.11);th('fore',[xb,0,hb],[1,0,0],.11);th('fore',[xb,0,-hb],[1,0,0],.11);
     for(const s of[1,-1])for(const y of[7.5,-7.5])th('axial',at(XS+3,y,s*D(XS+3)),[0,0,s],.13)},
-  note:"Extrapolated from the overhead sprite, the same from the side: a short hull square in section with a well-rounded bow, the Titan torpedo's mouth in the bow, a ring of four lasers, launchers faired into the four edges behind them, a hangar in each flank, four long fins with PD at their tips",
+  note:"Extrapolated from the overhead sprite, the same from the side: a short hull square in section with a well-rounded bow, the Titan torpedo's mouth in the bow, a ring of four lasers, launchers faired into the four edges behind them, four long fins with PD at their tips",
   key:[["#9dff8a","Torpedo tube (titan)"],["#b9c2cc","Laser turrets ×4 (medium)"],["#f2d16b","Missile launchers ×4"]]})};
 
 /* ---------- the small hulls: a rounded bow and an engine pod each side of the stern ---------- */
