@@ -4593,12 +4593,12 @@ function frameN(p,n){const g=new THREE.Group();g.position.set(...p);const Z=new 
 function turret(p){const r=.26,g=frameN(p,[0,0,1]);const d=new THREE.Mesh(new THREE.SphereGeometry(r,16,10,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;g.add(d);
   for(const y of[-.09,.09]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.6,8),muzM);b.rotation.z=-Math.PI/2;b.position.set(r+.16,y,.11);g.add(b)}}
 /* missile launcher: a tube lying on the deck, firing straight ahead, the missile's nose standing out */
-function launcher(x,y){const z=HH+.13,c=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.5,12),lnM);c.rotation.z=-Math.PI/2;c.position.set(x,y,z);ship.add(c);
+function launcher(x,y,sg=1){const z=sg*(HH+.13),c=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.5,12),lnM);c.rotation.z=-Math.PI/2;c.position.set(x,y,z);ship.add(c);
   const t=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.04,12),muzM);t.rotation.z=-Math.PI/2;t.position.set(x+.26,y,z);ship.add(t);
   const mb=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.2,10),mslM);mb.rotation.z=-Math.PI/2;mb.position.set(x+.3,y,z);ship.add(mb);
   const mc=new THREE.Mesh(new THREE.ConeGeometry(.07,.24,10),mslM);mc.rotation.z=-Math.PI/2;mc.position.set(x+.52,y,z);ship.add(mc)}
 for(const [x,y] of S.turrets||[])turret([tx(x),ty(y),HH]);
-for(const [x,y] of S.launchers||[])launcher(tx(x),ty(y));
+for(const [x,y,sg] of S.launchers||[])launcher(tx(x),ty(y),sg||1);
 /* engines (a guess): bells on the stern */
 {const bell=(y,r,l)=>{const g=new THREE.CylinderGeometry(r*.62,r,l,14,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2+S.engX,y,0);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,14),glowM);c.rotation.y=-Math.PI/2;c.position.set(S.engX-.04,y,0);ship.add(c)};
  for(const y of S.eng)bell(y,S.engR,S.engR*1.1)}
@@ -4617,9 +4617,9 @@ return {ship,pds,HI,base:S.col,MATS,L,note:S.note,key:S.key};
 /* Gunnery Drone: two medium laser turrets where the sprite marks them. */
 window.SY_MODELS.gdrone=function(THREE){return SY_droneKit(THREE,{shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-4,0,7,0]],col:0xb9a3a3,col2:0x8a7676,HH:.3,turrets:[[1,-4],[1,4]],
   eng:[.5,-.5],engR:.24,engX:.02,sideTh:[[0,.72],[1,.8]],foreTh:[0,.2],axTh:[-3,5],note:"Extruded from the drone's overhead sprite; a medium laser turret at each of the sprite's two marks",key:[["#b9c2cc","Laser turrets ×2 (medium)"]]})};
-/* Missile Drone: the same hull, four launchers where the sprite marks them. */
-window.SY_MODELS.mdrone=function(THREE){return SY_droneKit(THREE,{shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-8,0,-2,0]],col:0xb9b3a0,col2:0x8a8573,HH:.3,launchers:[[4,-3.5],[4,3.5],[0,-4.5],[0,4.5]],
-  eng:[.5,-.5],engR:.24,engX:.02,sideTh:[[0,.72],[1,.8]],foreTh:[0,.2],axTh:[-3,5],note:"Extruded from the drone's overhead sprite; a launcher at each of the sprite's four marks",key:[["#f2d16b","Launchers ×4"]]})};
+/* Missile Drone: the same hull, four launchers. Dec 15 (David): "Two missiles above and below on the missile drone" — two on the deck and two under the keel, port and starboard (all four were on the deck). */
+window.SY_MODELS.mdrone=function(THREE){return SY_droneKit(THREE,{shape:[[11,0],[3,8.5],[-8,6],[-8,-6],[3,-8.5]],lines:[[-8,0,-2,0]],col:0xb9b3a0,col2:0x8a8573,HH:.3,launchers:[[2,-4,1],[2,4,1],[2,-4,-1],[2,4,-1]],
+  eng:[.5,-.5],engR:.24,engX:.02,sideTh:[[0,.72],[1,.8]],foreTh:[0,.2],axTh:[-3,5],note:"Extruded from the drone's overhead sprite; two launchers on the deck and two underneath",key:[["#f2d16b","Launchers ×4"]]})};
 
 /* Space Hex Tactics — 3D model of the earthcl (Earthling Light Cruiser). One file per ship: the Shipyard and the game's 3D viewer both build the ship from this file.
    Units are graph-paper squares. x = forward (nose at +), y = port (+) / starboard (−), z = up. The function receives THREE and returns the finished ship. */
