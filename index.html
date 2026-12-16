@@ -493,9 +493,10 @@ SHIPS.chemdbl={...CHEM,cls:'Double Artillery Cruiser',weight:110,name:'Chemantar
 SHIPS.chemart={...CHEM,cls:'Artillery Cruiser',weight:90,name:'Chemantar Artillery Cruiser',short:'Chem Artillery',hull:110,shield:40,big:true,reactor:30,genCost:7.5,genRegen:3,doctrine:'hunt',prefRange:10,
     shape:[[25,-10.5],[27.8,-9.7],[29.4,-7.8],[30,-5],[30,5],[29.4,7.8],[27.8,9.7],[25,10.5],[-23,15.5],[-25.8,15.2],[-27.4,13.7],[-28,11],[-28,-11],[-27.4,-13.7],[-25.8,-15.2],[-23,-15.5]],lines:[[-24,0,26,0]],dots:[[20,0],[0,-8],[0,8]],
     weapons:[['HAP','S'],['ML','FX'],['ML','FX'],['ML','RS'],['ML','LS'],...rep(4,['MS','ALL'])],pd:['FX','ALL'],mnt:[null,0,180,90,270]   /* Dec 15: mounts from the 3D model */};
-SHIPS.chemcru={...CHEM,cls:'Cruiser',weight:88,name:'Chemantar Cruiser',short:'Chem Cruiser',hull:110,shield:40,big:true,reactor:30,genCost:7.5,genRegen:3,doctrine:'alpha',
+SHIPS.chemcru={...CHEM,cls:'Heavy Cruiser',weight:88,name:'Chemantar Heavy Cruiser',short:'Chem HC',   /* Dec 16 (David): "Let's give this boi heavy laser cannons. It's a heavy cruiser now." */
+    hull:110,shield:40,big:true,reactor:30,genCost:7.5,genRegen:3,doctrine:'alpha',
     shape:[[-37,-10.5],[34.5,-10.5],[35.7,-10.3],[36.8,-9.9],[37.7,-9.2],[38.4,-8.2],[38.8,-7.2],[39,-6.0],[39,6.0],[38.8,7.2],[38.4,8.2],[37.7,9.2],[36.8,9.9],[35.7,10.3],[34.5,10.5],[-37,10.5]],lines:[[-35,-4.5,36,-4.5],[-35,4.5,36,4.5]],dots:[[33,-5],[33,5],[0,-8],[0,8]],
-    weapons:[...rep(4,['UT','S']),['ML','FX'],['ML','FX'],['ML','RS'],['ML','LS'],...rep(4,['MS','ALL'])],pd:['FX','ALL','ALL'],mnt:[null,null,null,null,0,180,90,270]   /* Dec 15: mounts from the 3D model */};   /* Dec 8 (David): its four torpedoes are Tinys (24) now (were Small; Miniature for a few minutes) */   // Nov 24 (David): flat front with rounded corners; then swapped with the Attack Cruiser — the Cruiser now has the long, narrow hull (a bit wider and bigger)
+    weapons:[...rep(4,['UT','S']),['HL','FX'],['HL','FX'],['HL','RS'],['HL','LS'],...rep(4,['MS','ALL'])],pd:['FX','ALL','ALL'],mnt:[null,null,null,null,0,180,90,270]   /* Dec 15: mounts from the 3D model */};   /* Dec 8 (David): its four torpedoes are Tinys (24) now (were Small; Miniature for a few minutes) */   // Nov 24 (David): flat front with rounded corners; then swapped with the Attack Cruiser — the Cruiser now has the long, narrow hull (a bit wider and bigger)
 // Nov 24 (David): Chemantar Attack Cruiser (light cruiser) — built around one Titan energy torpedo. Outline swapped with the Cruiser's the same day: it now has the short, wide block (a little smaller than the Cruiser's old one), flat front with rounded corners.
 // Titan ET (spinal), 4 Medium Lasers (2 FX, 1 RS, 1 LS) and 4 missiles as on the Cruiser (Claude's picks); light-cruiser hull/shields/reactor; PD FX + 360°.
 SHIPS.chematk={...CHEM,torp:'#7fd4ff',   /* Nov 26 (David): its Titan torpedo fires light blue */cls:'Attack Cruiser',ptsCls:'Light Cruiser',weight:78,name:'Chemantar Attack Cruiser',short:'Chem Attack',hull:90,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,doctrine:'alpha',
@@ -4370,7 +4371,7 @@ return SY_chemKit(THREE,{x0:XS,L:(NX-XS)*.165,HH,loft:true,hulls:[hull],vfinY:[0
     const xAt=h=>{let a=NX-RB,b=NX;for(let i=0;i<40;i++){const m=(a+b)/2;if(D(m)>h)a=m;else b=m}return (a+b)/2};const hb=1.2,xb=(xAt(hb)-XS)*K;   // fore thrusters on the rounded bow
     th('fore',[xb,hb,0],[1,0,0],.11);th('fore',[xb,-hb,0],[1,0,0],.11);th('fore',[xb,0,hb],[1,0,0],.11);th('fore',[xb,0,-hb],[1,0,0],.11);
     for(const s of[1,-1])for(const y of[8.6,-8.6])th('axial',at(-33,y,s*D(-33)),[0,0,s],.15)},
-  note:"Extrapolated from the overhead sprite, the same from the side: a long hull square in section with a rounded bow, four Tiny torpedo tubes in the bow, a ring of four lasers, launchers faired into the four edges behind them, four long fins with PD at their tips",
+  note:"Extrapolated from the overhead sprite, the same from the side: a hull square in section with a rounded bow, four Tiny torpedo tubes in the bow, a ring of four heavy lasers, launchers faired into the four edges behind them, four long fins with PD at their tips",
   key:[["#b9c2cc","Laser turrets ×4 (medium)"],["#9dff8a","Torpedo tubes ×4 (tiny)"],["#f2d16b","Missile launchers ×4"]]})};
 
 /* launchers faired into the four long edges of a square-section hull at sprite x xl, splayed yaw° outward: ramps sunk into the edge so both faces run up under them, the mouth in the front face */
@@ -4612,7 +4613,11 @@ const hullM=M(C.col,{roughness:.55,metalness:.25}),hull2=M(C.col2,{roughness:.6,
 const ship=new THREE.Group(),add=m=>(ship.add(m),m);
 /* blocks: [x0,x1,y0,y1,height,material, z centre] in sprite units (height in squares) */
 const blocks=[];
-for(const [x0,x1,y0,y1,h,mat,zc=0] of C.blocks){const m=add(new THREE.Mesh(new THREE.BoxGeometry((x1-x0)*S,(y1-y0)*S,h),{hull:hullM,hull2,wing:wingM,glass:glassM}[mat||'hull']));m.position.set((x0+x1)/2*S,(y0+y1)/2*S,zc);blocks.push({x0:x0*S,x1:x1*S,y0:y0*S,y1:y1*S,h,zc})}
+/* Dec 16 (David): "Trapezoidal bodies" — hull blocks are trapezoids in section, the top face narrower than the bottom; wings stay flat plates */
+const trap=(len,w,h,k)=>{const sh=new THREE.Shape();sh.moveTo(-w/2,-h/2);sh.lineTo(w/2,-h/2);sh.lineTo(w*k/2,h/2);sh.lineTo(-w*k/2,h/2);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false});
+  g.applyMatrix4(new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1));g.translate(-len/2,0,0);g.computeVertexNormals();return g};
+for(const [x0,x1,y0,y1,h,mat,zc=0] of C.blocks){const flat=mat==='wing',g=flat?new THREE.BoxGeometry((x1-x0)*S,(y1-y0)*S,h):trap((x1-x0)*S,(y1-y0)*S,h,C.topK||.6);
+  const m=add(new THREE.Mesh(g,{hull:hullM,hull2,wing:wingM,glass:glassM}[mat||'hull']));m.position.set((x0+x1)/2*S,(y0+y1)/2*S,zc);blocks.push({x0:x0*S,x1:x1*S,y0:y0*S,y1:y1*S,h,zc})}
 const topAt=(x,y)=>{let t=0;for(const b of blocks)if(x>=b.x0-1e-6&&x<=b.x1+1e-6&&y>=b.y0-1e-6&&y<=b.y1+1e-6)t=Math.max(t,b.zc+b.h/2);return t};
 /* guns: barrels [x0,x1,y] running forward, at z */
 for(const [x0,x1,y,z=0] of C.guns||[]){const g=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,(x1-x0)*S,8),barM));g.rotation.z=-Math.PI/2;g.position.set((x0+x1)/2*S,y*S,z);
