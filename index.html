@@ -1432,6 +1432,11 @@ function shouldStop(){
   if(STOP.first&&impOf(T)===1)why.push('Impulse 1 done — adjust your orders');
   if(STOP.ready&&ev.length)why.push('Weapon ready: '+ev.join(', '));
   if(STOP.full&&full.length)why.push('Energy full (income wasted): '+full.join(', '));
+  /* Dec 17 (David): "Add pop up from weapons officer if your ship has the missile advantage and missiles ready to launch but you didn't order the launch". Advantage = more working launchers than
+     the target; said once each time launchers that were ready are left unfired through an impulse with the target inside 30 hexes; quiet again until the ship has launched or has nothing ready. */
+  {const ms=[];for(const s of mine()){if(s.dead||isAI(s))continue;const t=tgt(s),rd=s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0).length;
+     const had=s._msPrev>0;s._msPrev=rd;if(!rd||s._mslT>=T-1){s._msNag=false;continue}if(!had||s._msNag||!t||hexDist(s,t)>30||STY.launchers(s)<=STY.launchers(t))continue;s._msNag=true;ms.push(`${s.name} — ${rd} launcher${rd>1?'s':''} ready`)}
+   if(ms.length){why.push('🚀 Weapons officer: we have the missile advantage and did not launch: '+ms.join(', '));if(typeof mobReady==='function')mobReady(ms.map(x=>x.replace(' — ',' missiles: ')))}}
   {const dc=[...new Set(dcEvt)].filter(n=>{const x=ships.find(y=>y.name===n);return x&&dcAvail(x)});dcEvt=[];if(dc.length)why.push('🔧 Damage control team available: '+dc.join(', '))}
   if(why.length){lastFireOpp=fireOppCount();return why.join(' · ')}
   const opp=fireOppCount();
@@ -1520,7 +1525,7 @@ function commit(){
     if(!(key[0]==='w'&&s.weapons[+key.slice(1)].T.kind==='missile'))s.darkFiredT=T;
     if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];const n=p.shots;p.shots=0;fireRec(s,'PD','pd',n,t,n);for(let i=0;i<n;i++)shots.push({s,t,kind:'pd',dmg:1,mk:key,...shotRoll(s,key,t)});continue}
     const w=s.weapons[+key.slice(1)],K=w.T.kind;
-    if(K==='missile'){mslSpent(w)
+    if(K==='missile'){s._mslT=T;mslSpent(w)
       if(s.msDeploy===true||s.msDeploy>0){if(s.msDeploy!==true)s.msDeploy--;missiles.push(newMissile(s,t,{dmg:mslDmg(s,w.T),dorm:true,split:w.T.split||0}));if(own(s))sfx('missile',.35);continue}
       s.darkFiredT=T;fireRec(s,w.T.ab,K,0,t);missiles.push(newMissile(s,t,{dmg:mslDmg(s,w.T),split:w.T.split||0}));sfx('missile',fr(s)?1:.65);continue}
     let dmg=K==='lance'?lanceDmg(w.T,hexDist(s,t)):w.T.dmg;if(K==='torp'){dmg=torpDmg(w);w.cdT=T+2*IMP;w.lockT=T+IMP;w.lockSaid=false;   /* Dec 15 (David): "Energy Torps now have a two-turn downtime before they can be fired again. They cannot even be loaded for the first turn after firing." */w.stages=0;w.paid=0;w.charging=false;w.holding=false;w.state='idle';for(const o of ships)if(o.team!==s.team&&!s.weapons.some(v=>v!==w&&v.alive&&v.T.kind==='torp'&&v.stages>=3)){(o.torpMem||(o.torpMem={}))[s.name]=false;(o.torpSeen||(o.torpSeen={}))[s.name]=T}}else if(w.T.battery){w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else{w.state='empty';w.readyT=Infinity}}else w.state='idle';
