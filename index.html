@@ -1977,7 +1977,8 @@ const STY={
 const STYLES={
   ai:(s,r)=>r,                                                   // the stock AI
   slow4:(s,r,t)=>STY.rb(s,r,t,{R:4,V:7,open:'none'}),            // close slowly to 4 hexes and stay there, never back off
-  pass14:(s,r,t)=>STY.rb(s,r,t,{R:0,V:14,open:'none'}),          // fly straight through at speed 14, turn, come back
+  pass14:(s,r,t)=>STY.rb(s,r,t,{R:0,V:14,open:'none'}),
+  pass10:(s,r,t)=>STY.rb(s,r,t,{R:0,V:10,open:'none'}),pass16:(s,r,t)=>STY.rb(s,r,t,{R:0,V:16,open:'none'}),pass20:(s,r,t)=>STY.rb(s,r,t,{R:0,V:20,open:'none'}),pass26:(s,r,t)=>STY.rb(s,r,t,{R:0,V:26,open:'none'}),pass18:(s,r,t)=>STY.rb(s,r,t,{R:0,V:18,open:'none'}),pass22:(s,r,t)=>STY.rb(s,r,t,{R:0,V:22,open:'none'}),pass30:(s,r,t)=>STY.rb(s,r,t,{R:0,V:30,open:'none'}),sprint:(s,r,t)=>STYLES._sprint(s,r,t),          // fly straight through at speed 14, turn, come back
   adv10:(s,r,t)=>STY.rb(s,r,t,{R:10,V:7,open:'none'}),           // advance to 10 hexes
   hold19:(s,r,t)=>STY.rb(s,r,t,{R:19,V:6,open:'rev'}),           // sit at the edge of gun range, backing off with reverse burns
   // wait outside 19 hexes while a missile wave is due; sprint in right after it launches; then stay inside 3
@@ -1996,7 +1997,7 @@ const STYLES={
   kite(s,r,t,R){const g=STY.geo(s,t),want=Math.max(-20,Math.min(20,g.d-R)),e=want-g.closing,o={face:g.ang,burns:0};s.msMode='off';s.msDef=0;
     r.fire=(r.fire||[]).filter(k=>!(k[0]==='w'&&s.weapons[+k.slice(1)].T.kind==='missile'));if(g.d<=30)s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0)r.fire.push('w'+i)});
     if(e>1)o.burns=2;else if(e<-1){if(s._side==null)s._side=Math.random()<.5?1:-1;o.face=g.ang+Math.PI+s._side*Math.PI/9;o.burns=2}return STY.steer(s,r,o)},
-  kite22:(s,r,t)=>STYLES.kite(s,r,t,22),
+  kite22:(s,r,t)=>STYLES.kite(s,r,t,22),kite24:(s,r,t)=>STYLES.kite(s,r,t,24),kite30:(s,r,t)=>STYLES.kite(s,r,t,30),kite34:(s,r,t)=>STYLES.kite(s,r,t,34),
   // kite until the enemy is hurt (hull at or under 45%), then turn in and finish it with the stock AI
   kiteF(s,r,t){if(t.hull<=t.d.hull*.45)s._fin=1;return s._fin?r:STYLES.kite(s,r,t,22)},
   kite19:(s,r,t)=>STYLES.kite(s,r,t,19),kite26:(s,r,t)=>STYLES.kite(s,r,t,26),
@@ -2016,7 +2017,7 @@ const STYLES={
   _sprint(s,r,t){s._ic=false;s._sprint=T;const cap=AIV.sprCap,g=STY.geo(s,t);return STY.steer(s,r,{face:STY.lead(s,t),burns:cap&&g.closing>=cap?0:2,tol:2})},
   /* Dec 8 (David's own pass, from his records): build to a moderate closing speed and stop burning, so the ship arrives with energy in hand; jink on the impulses its own guns are not firing and the enemy's are loaded;
      a gun fires on the way in only if it will be loaded again by the time the range is best; strike at point blank; turn and come back. */
-  dpass(s,r,t){const g=STY.geo(s,t),V=AIV.dpV??14,Rs=strikeRange(s),isGun=w=>w.T.kind==='beam'||w.T.kind==='slug';
+  dpass(s,r,t){const g=STY.geo(s,t),V=AIV.fp&&STY.launchers(t)>0?99:AIV.dpV??14,   /* Dec 17 (fp): every turn spent closing on an enemy with launchers is another missile wave to get through, so against one the pass is made at full thrust all the way in — no closing speed to settle at */Rs=strikeRange(s),isGun=w=>w.T.kind==='beam'||w.T.kind==='slug';
     if(AIV.gt8&&g.closing>1&&g.d>Rs){const eta=(g.d-Rs)/g.closing*IMP;r.fire=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];if(!isGun(w)||w.T.battery||!w.T.acc||AIV.gt8===2&&w.T.kind!=='slug')return true;
       const pN=accAt(accK(s,w.T.acc),g.d),pB=accAt(accK(s,w.T.acc),Rs);return eta>=cycleImp(s,w)+(AIV.gtM??0)?pN>=(AIV.gtP??.45)-1e-6:pN>=pB-(AIV.gtD??.1)})}
     const want=Math.min(V,Math.max(g.d,AIV.dpMin??0)),e=want-g.closing;
@@ -2121,7 +2122,7 @@ const STYLES={
   // torpedo ship against a gun ship: fast pass if it is coming, slow close to 4 hexes if it stands off, run it down if it turns away
   // fleets, the fight won: take the nearest enemy and run it down
   mop(s,r,t){let n=t,bd=STY.geo(s,t).d;for(const e of enemiesOf(s)){const d=STY.geo(s,e).d;if(d<bd-2){bd=d;n=e}}s.target=n;return STYLES._sprint(s,r,n)},
-  mhard(s,r,t){if(AIV.dp&&(AIV.dpFleet||enemiesOf(s).length<=1)){s._ic=false;return STYLES.dpass(s,r,t)}   /* the pass is a duel manoeuvre: against several enemies it carries the ship through all their broadsides (3-ship fleets: 27% passing, 50-60% closing together) */const m=STYLES._read(s,t);if(m==='ai'){if(AIV.spr)return STYLES._sprint(s,r,t);s._ic=true;return r}s._ic=false;return STYLES[m==='pass'?'pass14':'slow4'](s,r,t)},
+  mhard(s,r,t){if(AIV.dp&&(AIV.dpFleet||enemiesOf(s).length<=1)){s._ic=false;return STYLES.dpass(s,r,t)}   /* the pass is a duel manoeuvre: against several enemies it carries the ship through all their broadsides (3-ship fleets: 27% passing, 50-60% closing together) */if(AIV.fpF&&STY.launchers(t)>0){s._ic=false;return STY.rb(s,r,t,{R:0,V:99,open:'none'})}   /* Dec 17 (fpF): in a fleet battle too, a torpedo ship goes in at full thrust against an enemy with launchers */const m=STYLES._read(s,t);if(m==='ai'){if(AIV.spr)return STYLES._sprint(s,r,t);s._ic=true;return r}s._ic=false;return STYLES[m==='pass'?'pass14':'slow4'](s,r,t)},
   // any other torpedo ship: the stock flying, except that an enemy that turns away is run down
   chase(s,r,t){const m=STYLES._read(s,t);s._ic=false;return m==='ai'&&AIV.spr?STYLES._sprint(s,r,t):r},
   // C: hover K impulses, decide once from the enemy's speed toward us; afterwards only a fleeing enemy changes the plan (to the stock AI, which chases)
@@ -2132,6 +2133,13 @@ const STYLES={
     s._ic=s._hm==='ai';return s._hm==='ai'?r:STYLES[s._hm==='wave'?'wave19':'adapt'](s,r,t)},
   // advance on a slow enemy, stock AI against a fast one (thr = the enemy's speed toward us)
   dadapt6:(s,r,t)=>STYLES._dadapt(s,r,t,6),dadapt9:(s,r,t)=>STYLES._dadapt(s,r,t,9),
+  /* Dec 16 night trials: kite while the enemy lets us; turn and fight (stock) when it comes at us faster than thr hexes a turn */
+  ksw13:(s,r,t)=>STYLES._ksw(s,r,t,13),ksw15:(s,r,t)=>STYLES._ksw(s,r,t,15),ksw17:(s,r,t)=>STYLES._ksw(s,r,t,17),
+  _ksw(s,r,t,thr){if(!s._kw&&STY.toward(t,s)>=thr)s._kw=1;return s._kw?STYLES.kite(s,r,t,26):r},
+  kts6:(s,r,t)=>STYLES._kts(s,r,t,6,14.5),kts8:(s,r,t)=>STYLES._kts(s,r,t,8,14.5),kts10:(s,r,t)=>STYLES._kts(s,r,t,10,14.5),
+  _kts(s,r,t,n,thr){s._kn=(s._kn||0)+1;if(s._kn===n&&STY.toward(t,s)<thr)s._ks=1;return s._ks?r:STYLES.kite(s,r,t,26)},
+  kad6:(s,r,t)=>STYLES._kad(s,r,t,6),kad9:(s,r,t)=>STYLES._kad(s,r,t,9),kad12:(s,r,t)=>STYLES._kad(s,r,t,12),
+  _kad(s,r,t,thr){const tv=STY.toward(t,s);if(s._km==null)s._km='kite';if(s._km==='kite'&&tv>=thr)s._km='stand';else if(s._km==='stand'&&tv<thr-3)s._km='kite';return s._km==='stand'?r:STYLES.kite(s,r,t,26)},
   _dadapt(s,r,t,thr){const tv=STY.toward(t,s);if(s._md==null)s._md=tv>thr?'stand':'adv';else if(s._md==='adv'&&tv>thr+1)s._md='stand';else if(s._md==='stand'&&tv<thr-1)s._md='adv';return s._md==='stand'?r:STYLES.adv10(s,r,t)}
 };
 /* Dec 7 (David): two AI settings, one AI. Easy = the stock AI. Hard = the stock AI plus the piloting and energy principles below.
@@ -2139,8 +2147,8 @@ const STYLES={
 /* Dec 12 (David): "Collapse Dec 7 through 9 together. We'll start a new script for the new rules in addition to the Dec 6 and Dec 9 rules."
    Three AI scripts now: 0 = Dec 6 (the AI as it stood that day), 1 = Dec 9 (everything built Dec 7 to Dec 11: the gunnery and energy rules, the adaptive close pass, the PD bank, the oblique attack),
    2 = Dec 12 (Dec 9 plus flying written for the Rotation rules; with Rotation off it flies exactly as Dec 9). The separate Dec 7 level and the "Dec 9 trial" (a speed cap, which tested worse) are gone. */
-let aiLevel=2;   /* Dec 14: Rotation is always on, so the script written for it (Dec 12) is the default */try{const v=localStorage.getItem('shtAiLvl5');if(v==='0'||v==='1')aiLevel=+v}catch(e){}
-const AILVL=['Dec 6','Dec 9','Dec 12'];
+let aiLevel=2;   /* Dec 14: Rotation is always on, so the script written for it (Dec 12) is the default */try{const v=localStorage.getItem('shtAiLvl5');if(v==='0'||v==='1'||v==='3')aiLevel=+v}catch(e){}
+const AILVL=['Dec 6','Dec 9','Dec 12','Dec 17'];   /* Dec 17: the script from the overnight Martian v Dogahr iteration under the PD-gun, torpedo-lock and spinal-range rules. Built, not the default until David has read the report. */
 STY.launchers=s=>s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!(w.T.noReload&&w.ammo<=0)).length;
 STY.pdGuns=s=>s.pd.filter(p=>p.alive).length;
 // the furthest any gun- or torpedo-armed enemy's targeting computer reaches (0 if none is armed that way)
@@ -2185,6 +2193,7 @@ STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
+  if(AIV.kiteF&&!alone){/* Dec 17 (kiteF): a fleet whose combined waves leak holds the range open together */const tm=ships.filter(x=>!x.dead&&x.team===s.team&&!x.d.drone),lk=tm.reduce((a,x)=>a+Math.max(0,STY.kiteLeak(x,t)),0);if(lk>=K*(s._stPlan==='kite26'?.4:1))return 'kite26'}
   if(AIV.kite){if(s._stPlan==='kite26'&&my>=K*.4&&alone)return 'kite26';if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95)return 'kite26'}
   /* Dec 9 (David): a ship that out-reaches every enemy by 3 hexes or more (4 until Dec 10, when TL2 computers went to 15) flies the oblique attack, whatever else it is (duels for now; fleets next) */
   if(AIV.oblF&&AIV.obDom&&enemiesOf(s).length>1&&STY.dom(s)>=AIV.obDom)return 'mop';   // fleets: what is left of the enemy can no longer hurt us much — go in and finish it
@@ -2248,8 +2257,15 @@ const AIHARD9={mob8:1,dpCap:16,thr8:1};   // no longer used by any level (Dec 12
 /* Dec 12 (David): the script for the Rotation rules. sp12 = the AI flies its own spin (see aiSpin12) instead of having each pivot converted into a burn and a counter-burn. */
 const AIHARD12={sp12:1,spLos:1,hf:1,jk:2};   /* Dec 13: hf = volley timing (aiVolley); jk = brace for the pass itself — jink only from two impulses before the enemy's closest approach (before: from 13 hexes in, which pinned the ship for the whole approach: a jinking ship cannot turn) */   // spLos (second round): let a spin equal to the target's swing across the sky stand, so the guns track it for free
 function aiDecide(s){if(!SPIN_ON)return aiDecideRaw(s);AIBUILD++;/* Dec 13: the AI plans in whole 30° facings. A ship caught on a half facing (mid-turn) plans as if it were already on the whole facing its spin is carrying it to; the spin controller then makes up the half. */const f0=s.f;let off=0;if(!Number.isInteger(f0)){const fp=(s.spin||0)>0?Math.ceil(f0):(s.spin||0)<0?Math.floor(f0):Math.round(f0);off=fp-f0;s.f=((fp%NF)+NF)%NF}let r;try{r=aiDecideRaw(s)}finally{AIBUILD--;s.f=f0}if(r&&r.queue){if(r.queue.some(x=>x.type==='evade'))r.queue=r.queue.filter(x=>x.type!=='roll');r.queue=(s._sp12?aiSpin12:aiSpinQueue)(s,r.queue,r,off);if(s.rollSpin&&!s.rollWant&&!r.queue.some(x=>x.type==='roll'||x.type==='evade')){const su=Math.min(Math.abs(s.rollSpin),rollFull(s)),c=rollUCost(s,su);if(isFinite(c)&&s.E>=c){/* Dec 12: stopping a finished roll comes before everything else — other orders wait until it is paid for */if(s._sp12)while(r.queue.length&&s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)<c)r.queue.pop();if(s.E-r.queue.reduce((a,x)=>a+(x.cost||0),0)>=c)r.queue.unshift({type:'roll',dir:-Math.sign(s.rollSpin),u:su,cost:c})}}}return r}   /* Dec 12: with the spin rule on, the AI's pivots become spin burns */
+/* Dec 17 script (AI level 3) — what the overnight trial and error found, as three principles; everything else is the Dec 12 script.
+   fp:    every turn spent closing on an enemy with launchers is another missile wave to get through — against one, the pass is made at full thrust all the way in.
+   dpCap: no limit on the passing ship's own speed (the old 16 was an arbitrary number; without it the pursuit of a kiter is no worse and the pass on a standing ship is as good).
+   kite:  a ship whose missile waves leak through the enemy's defence, alone against one enemy it can keep pace with, holds the range open and lets the waves work
+          (the Dec 7 rule in STY.plan, switched back on: under these rules standing to receive a full-thrust pass loses about three games in four).
+   OV17 lets a test override one of them for one side. */
+const AIHARD17={fp:1,dpCap:0,kite:1},OV17={};
 function aiDecideRaw(s){if(s.d.drone)return{queue:[],fire:[]};const F=s.d.faction[0],lvl=typeof TUT!=='undefined'&&TUT?0:(AIV['lvl'+F]??AIV.lvl??aiLevel);if(!lvl)return aiDecide1(s);
-  const sv=[];for(const k in AIHARD)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD[k]}for(const k in AIHARD8)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD8[k]}if(lvl>=2)for(const k in AIHARD12)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD12[k]}s._sp12=!!AIV.sp12&&!!(AIV['spc'+F]??1);try{return aiDecide1(s)}finally{for(const k of sv)delete AIV[k]}}
+  const sv=[];for(const k in AIHARD)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD[k]}for(const k in AIHARD8)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD8[k]}if(lvl>=2)for(const k in AIHARD12)if(AIV[k]===undefined){sv.push(k);AIV[k]=AIHARD12[k]}s._sp12=!!AIV.sp12&&!!(AIV['spc'+F]??1);const sv17={};if(lvl>=3)for(const k in AIHARD17)if(!(k in OV17)){sv17[k]=AIV[k];AIV[k]=AIHARD17[k]}try{return aiDecide1(s)}finally{for(const k of sv)delete AIV[k];for(const k in sv17){if(sv17[k]===undefined)delete AIV[k];else AIV[k]=sv17[k]}}}
 function aiDecide1(s){if(s.d.drone)return{queue:[],fire:[]};if(s.plate&&!s.plateOff&&aiJett(s))jettison(s);const _ic=s._ic&&!AIV.icCap;if(_ic){AIV.icCap=18;AIV.icE=12;AIV.icBrake=5}let r=aiDecide0(s);if(_ic){AIV.icCap=0;AIV.icE=0;AIV.icBrake=0}r=aiStyle(s,r);r=aiEnergy(s,r);const stn=s.order&&(s.order.k==='follow'||s.order.k==='cover');   /* a wingman holding station (Follow / Cover) keeps the stock thrust rules: it needs its reverse burns to keep its place */
   if(AIV.noRev&&!stn)r.queue=r.queue.filter(q=>!(q.type==='burn'&&q.a==='R'));if(SCEN&&SCENARIOS[SCEN.id].passive&&SCENARIOS[SCEN.id].passive(s))r.queue=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade');if(typeof wings!=='undefined'&&wings.some(w=>w.team!==s.team&&wingFlying(w)&&Math.hypot(w.px.x-s.px.x,w.px.y-s.px.y)/HS<=12))r.fire=(r.fire||[]).filter(k=>!k.startsWith('pd'));   /* Nov 28 (David): enemy craft within 12 hexes — PD is kept for them, not fired at ships */s._lastQ=r.queue.map(q=>q.type+(q.type==='start'?s.weapons[q.i].T.grp:'')).join(',');if(typeof QC!=='undefined'&&s.ai)for(const q of r.queue){const k=s.d.short+' '+q.type+(q.type==='start'?s.weapons[q.i].T.grp:'');QC[k]=(QC[k]||0)+(q.cost||0)}if(s.order&&s.order.k==='cover'&&s.ai)s.msMode='def';   /* Nov 26 (David): covering ships keep their launchers on Defend so their interceptors protect the ship they cover */const t=s.target;if(t&&r.fire)r.fire=r.fire.filter(k=>{const w=k[0]==='w'&&s.weapons[+k.slice(1)];return !w||w.T.kind!=='lance'||hexDist(s,t)<=(s.d.lanceRange||9)});aiDark(s,r);if(AIV.roll&&(AIV['roll'+s.d.faction[0]]??1)&&rollOn())aiRoll(s,r);if(AIV.gf)aiGunFirst(s,r);if(!(AIV.b7&&aiBudget7(s,r))&&AIV.r7)aiBudget(s,r);if(s.d.pcr)aiPCR(s,r);if(AIV.torpCoil&&MDOC(s)&&(!U(s)||AIV.uniTC)){aiTorpCoil(s,r);aiTorpGate(s,r)}if(AIV.ovk)aiOverkill(s,r);if(AIV.pd8)aiPD8(s,r);
   /* Dec 8 (stg8), from David's records: he jinked on exactly the impulse the Condor's opening volley and its point-blank torpedoes were due. An enemy that has jinked one of our volleys in the last three turns
