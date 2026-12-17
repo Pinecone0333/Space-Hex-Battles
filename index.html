@@ -1201,10 +1201,15 @@ const spinTxt=s=>!s.spin?'':`spinning ${s.spin>0?'⟳ right':'⟲ left'} ${spinD
 /* what a ship's rotation reads as on the map: its turn rate each impulse, and whether it is rolling */
 const rotLabel=s=>!SPIN_ON||!s.spin&&!s.rollSpin?'':[s.spin?(s.spin>0?'⟳ ':'⟲ ')+(+(Math.abs(s.spin)*7.5).toFixed(1))+'°/imp':'',s.rollSpin?'rolling '+(s.rollSpin>0?'⤾ ':'⤿ ')+Math.abs(s.rollSpin)*22.5+'°/imp':''].filter(Boolean).join(' · ');
 function critSpin(s,dir){const k=dir>0?'thrP':'thrS',box=(s.boxes||[]).find(x=>x.k===k);log(`${s.name}: THIRD SPIN BURN — ${thrName(dir).toLowerCase()} overloaded`,own(s)?'bad':'good');if(!box)return;s.boxes.splice(s.boxes.indexOf(box),1);if(s.hull>1)s.hull-=1;sysHit(s,box)}
+/* Dec 16 (David's record: a Dogahr with its port thrusters shot away burned into a left spin it had no way to stop, and turned on the spot for two turns): the AI never starts or adds to a spin
+   whose stopping burn needs a destroyed thruster. */
+/* Dec 16: damage control — a destroyed turning thruster is repaired right after the reactor and engine (without it the ship cannot turn that way at all); the one needed to stop a spin the ship is in comes before everything. */
+const thrPr=(s,x)=>{if(x.k!=='thrP'&&x.k!=='thrS')return undefined;const dir=x.k==='thrP'?1:-1;if(isFinite(pivotCost(s,dir)))return undefined;return (s.spin||0)*dir<0?-2:1.5};
+const spinStuck=(s,t,s0)=>t!==0&&t!==s0&&!isFinite(spinCost(s,-Math.sign(t),1));
 /* the AI planned in plain pivots (want = the net 30° steps it wants this impulse). Choose the cheapest burns that turn it that far now, and stop the spin when it wants no turn. */
 function aiSpinQueue(s,q,r,off=0){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.dir:0),0)+off,rest=q.filter(x=>x.type!=='pivot'),s0=s.spin||0,F=spinFull(s);if(!want&&!s0&&!(s.spinAcc))return rest;
   const budget=s.E-rest.reduce((a,x)=>a+(x.cost||0),0);let best=null,bs=1e9;
-  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,cost=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(cost)||cost>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]),sc=Math.abs(p.steps-want)*10+cost*2+(want===0&&t?6:0)+(want&&t&&Math.sign(t)!==Math.sign(want)?4:0);if(sc<bs){bs=sc;best=d}}
+  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,cost=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(cost)||cost>budget+1e-9||Math.abs(d)>2*F||spinStuck(s,t,s0))continue;const p=spinPlan(s,d?[d]:[]),sc=Math.abs(p.steps-want)*10+cost*2+(want===0&&t?6:0)+(want&&t&&Math.sign(t)!==Math.sign(want)?4:0);if(sc<bs){bs=sc;best=d}}
   if(typeof SPM!=='undefined'&&best){SPM[s.key]=(SPM[s.key]||0)+spinCost(s,Math.sign(best),Math.abs(best))}
   return (best?[{type:'pivot',dir:Math.sign(best),u:Math.abs(best),cost:spinCost(s,Math.sign(best),Math.abs(best))}]:[]).concat(rest)}
 /* Dec 12 (David): the Dec 12 script's own spin flying. The AI still decides which way it wants to face (want = the 30° steps it asked for this impulse; when that is its most per impulse, the turn is at
@@ -1228,7 +1233,7 @@ function aiSpin12(s,q,r,off=0){const want=q.reduce((a,x)=>a+(x.type==='pivot'?x.
   const budget=s.E-rest.reduce((a,x)=>a+(x.cost||0),0),hasBurn=rest.some(x=>x.type==='burn'),n=Math.abs(want),dw=Math.sign(want),sat=n>=maxPiv(s),pc=pivotCost(s,dw||Math.sign(s0)||1);
   let urgent=hasBurn;if(!urgent&&want){const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(t&&t.n==null){const SG=soonGuns(s,AIV.spSoon??2),f1=((s.f+want)%NF+NF)%NF;if(SG.length&&arcScore(s,t,f1,SG)>arcScore(s,t,s.f,SG))urgent=true}}
   const mu=(urgent?(AIV.spMuH??4):(AIV.spMu??.4))*(isFinite(pc)?pc:1);let best=null,bs=1e9,bp=null;
-  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,c0=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(c0)||c0>budget+1e-9||Math.abs(d)>2*F)continue;const p=spinPlan(s,d?[d]:[]);let sc;
+  for(let t=-2*F;t<=2*F;t+=2){const d=t-s0,c0=d?spinCost(s,Math.sign(d),Math.abs(d)):0;if(!isFinite(c0)||c0>budget+1e-9||Math.abs(d)>2*F||spinStuck(s,t,s0))continue;const p=spinPlan(s,d?[d]:[]);let sc;
     if(!want)sc=c0+Math.abs(t-L)*(AIV.spIdle??3)*pc/F+(L&&t&&Math.abs(p.steps)>(avF('spLosOv',s)??.5)?5:0);
     else if(t*dw<=0)sc=60+c0+Math.abs(t);
     else{const K=Math.max(1,Math.ceil(n/(Math.abs(t)/4)-1e-9)),over=Math.max(0,Math.abs(p.steps)-n);sc=c0+(sat?(AIV.spSatC??.5):1)*Math.abs(t)/F*pc+mu*(K-1)+over*20}
@@ -1674,7 +1679,7 @@ function moveMissiles(){const dt=1/IMP;let ev=0,last=0;
           const k=(m.dorm?200:m.target===s?0:100)+c.d;if(k<bk){bk=k;best=m;bp=c;bep=ep;bfar=far}}
         if(!best)break;if(!gun)claimed.add(best);p.shots--;pdShot(s,best,bp,bep,bfar,pdNm(p),Math.max(.1,pdAcc(s)+(best.dorm?.15:0)-(s.d.pdKind==='chain'?.1:0)+.05*((s.d.tl||4)-((best.owner&&best.owner.d.tl)||4))-(bfar?R.pdFar*Math.max(0,bfar-R.pdRange):0)),s.pd.indexOf(p))}}}}
   if(typeof smsDefense==='function')smsDefense(at,segD,pdEntry);   // Nov 28 (David): leftover PD at craft small-missile salvos, then their impacts
-  for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,pl=msPdLeft(mt,P0);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,P0),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
+  for(const m of missiles){if(m.dead||m.dorm||m.intercept)continue;if(m.closest<=HX){MST.h++;const hb=Math.min(24,Math.floor((m.ld||0)/4)*4);(MST.hd||(MST.hd={}))[hb]=(MST.hd[hb]||0)+1;m.dead=true;FXD=at('imp');const g=inPt(m,1),hp_=inPt(m,.35);ghost(m,g.x,g.y,FXD);const mt=m.target,P0=m.ppx||m.px,b0=mt.shield+reinfAmt(mt),h0=mt.hull,EP=m.ppx?pdEntry(m,mt.px,mt.ppx||mt.px):P0,pl=msPdLeft(mt,EP);applyDamage(m.target,m.dmg,m.owner,m.ppx||m.px);msEv({e:'H',id:m.mid,at:sIx(mt),dmg:m.dmg,shDmg:r1(b0-(mt.shield+reinfAmt(mt))),hullDmg:Math.round(h0-mt.hull),brg:msBrg(mt,EP),age:m.age,pdLeft:pl[0],pdLeftArc:pl[1],killed:mt.dead?1:undefined});burst(hp_,26,'#ffb36b',true);ring(hp_,40,'#ffb36b',true);sfxAt('boom',.5);FXD=0}}
   missiles=missiles.filter(m=>!m.dead);msHold=ev?Math.max(0,last+.45-ANIM/1000):0;
   if(deathQ.length){const d=Math.max(ev?last+.35:0,ANIM/1000+.1);flushDeaths(d);msHold=Math.max(msHold,d+.9-ANIM/1000)}
 }
@@ -1917,7 +1922,7 @@ function aiDecideOld(s){if(T>0&&impOf(T)===1&&!s.isPlayer)s.target=nearestEnemy(
     if(inbound||(d<=10&&!idleGuns)){const room=Math.min(2,s.d.shield*2-s.shield-reinfAmt(s),Math.max(0,s.d.shield*.4-reinfAmt(s)));const n=Math.floor(room);
       if(n>=1&&s.E-qCost(s)-genReserve(s)-n*REINF_COST>=(s.mode==='charge'?6:s.d.faction==='Dogahr'?4:2))queue(s,{type:'reinf',n,cost:n*REINF_COST})}}
   // damage control: reactor first, then engine, torpedoes/coilguns, other weapons, PD, thrusters
-  {const pr=x=>x.k==='rea'?0:x.k==='eng'?1:x.k==='w'&&(s.weapons[x.i].T.kind==='torp'||s.weapons[x.i].T.kind==='slug'||s.weapons[x.i].T.kind==='lance'||s.weapons[x.i].T.kind==='ap')?2:x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?3:x.k==='pd'?4:x.k==='sen'?4.5:x.k==='w'?6:5;
+  {const pr=x=>thrPr(s,x)??(x.k==='rea'?0:x.k==='eng'?1:x.k==='w'&&(s.weapons[x.i].T.kind==='torp'||s.weapons[x.i].T.kind==='slug'||s.weapons[x.i].T.kind==='lance'||s.weapons[x.i].T.kind==='ap')?2:x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?3:x.k==='pd'?4:x.k==='sen'?4.5:x.k==='w'?6:5);
    const todo=s.damaged.filter(x=>!s.dc.some(j=>j.box===x)).sort((a,b)=>pr(a)-pr(b));for(const x of todo)if(!queue(s,{type:'dc',id:x.id,cost:0}))break}
   const gunsWaiting=s.weapons.some((w,i)=>w.alive&&w.T.kind!=='missile'&&w.state==='idle'&&!s.queue.some(x=>x.type==='start'&&x.i===i));
   if(!gunsWaiting&&s.shield<s.d.shield&&s.E-qCost(s)>16)queue(s,{type:'repair',n:2,cost:2*REPAIR_COST});   // repair only once every gun is loaded or loading
@@ -2206,6 +2211,9 @@ function aiVolley(s,r){const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLevel
   r.fire=r.fire.filter(key=>{if(key[0]!=='w')return true;const w=s.weapons[+key.slice(1)];if(!w||w.T.battery||!w.T.acc||(w.T.kind!=='beam'&&w.T.kind!=='slug'))return true;
     const N=cycleImp(s,w)+1;if(ks>=N)return true;const A=ARCS[w.arc],fwd=A&&A[0]===0&&A[1]<=30;if(fwd&&swing>A[1])return true;   /* a fixed forward gun fires on its last good look: the target will cross more than the gun's arc before the next impulse */
     const p=d=>Math.max(0,accAt(accK(s,w.T.acc),d)||0),after=k=>fwd&&k>ks?0:p(dk(k));
+    /* Dec 16 (David's record: the Dogahr carried two loaded coilguns from 26 hexes to point-blank and never fired — it was waiting for the closest approach, where the target was 50° off its nose).
+       A fixed forward gun waits only for the last impulse the target is still inside its arc on the present heading; if that is now, it fires now. */
+    if(fwd){const fa=fAng(s.f),inA=k=>Math.abs(norm(Math.atan2(ry+vy*k,rx+vx*k)-fa))/D2R<=A[1]-1;let kl=0;for(let k=1;k<=ks;k++){if(!inA(k))break;kl=k}if(!kl)return true;return !(p(dk(kl))>p(dk(0))+1e-9)}
     return !(p(dm)+after(ks+N)>p(dk(0))+after(N)+1e-9)});
   return r}
 function aiStyle(s,r){return aiVolley(s,aiStyle0(s,r))}
@@ -2279,7 +2287,7 @@ function aiPD8(s,r){if(s.d.pdKind||!s.pd.length||s.d.drone)return;const q=r.queu
    expected damage reaches the target's shields + reinforcement + hull with a small margin (×1.2 + 4) — and, when one hit is enough to kill, once the chance
    that every such shot misses is 15% or less. Weapons it holds back stay loaded. */
 function msLeak(t,n){if(n<=0)return 0;const pd=(t.pd||[]).reduce((a,p)=>a+(p.alive===false?0:(p.shots||0)),0);const ic=t.msMode==='off'||t.msDef?defLaunchers(t).filter(w=>w.state==='ready'&&w.ammo>0).length:0;
-  const D=pd*.8+ic*.7;return Math.max(n-D,n*.15)}
+  const D=pd*(pdIsGun(t)?.6*PDI_HIT:.8)+ic*.7;return Math.max(n-D,n*.15)}   /* Dec 16: PD guns hit 60% and about 12 of 20 bear on one bearing */
 function aiOverkill(s,r){const t=s.target;if(!t||t.dead||t.team===s.team||!r.fire||!r.fire.length)return;
   const need=(t.shield||0)+reinfAmt(t)+Math.max(0,t.hull);const goal=need*1.2+4;
   /* Nov 27 (David's record): count only missiles that will actually arrive soon — closing on the target fast enough to reach it within ~half a turn (or already within 2 hexes).
@@ -2733,7 +2741,7 @@ function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)==
     if(AIV.rfFc&&(inbound||brace||d<=15)){const f=eForecast(s),room=Math.min(2,s.d.shield*2-s.shield-reinfAmt(s),Math.max(0,s.d.shield-reinfAmt(s))),n=Math.min(Math.floor(room),Math.floor(Math.max(f.surplus-reserve,f.over)/REINF_COST));
       if(n>=1&&s.E-qCost(s)-genReserve(s)-n*REINF_COST>=0)queue(s,{type:'reinf',n,cost:n*REINF_COST})}}
   // damage control: reactor first, then engine, torpedoes/coilguns, other weapons, PD, thrusters
-  {const noGuns=AIV.lastGasp&&!s.weapons.some(w=>w.alive&&w.T.kind!=='missile');const pr=x=>noGuns&&x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?-1:x.k==='rea'?0:x.k==='eng'?1:x.k==='w'&&(s.weapons[x.i].T.kind==='torp'||s.weapons[x.i].T.kind==='slug'||s.weapons[x.i].T.kind==='lance'||s.weapons[x.i].T.kind==='ap')?2:x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?3:x.k==='pd'?4:x.k==='sen'?4.5:x.k==='w'?6:5;
+  {const noGuns=AIV.lastGasp&&!s.weapons.some(w=>w.alive&&w.T.kind!=='missile');const pr=x=>noGuns&&x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?-1:thrPr(s,x)??(x.k==='rea'?0:x.k==='eng'?1:x.k==='w'&&(s.weapons[x.i].T.kind==='torp'||s.weapons[x.i].T.kind==='slug'||s.weapons[x.i].T.kind==='lance'||s.weapons[x.i].T.kind==='ap')?2:x.k==='w'&&s.weapons[x.i].T.kind!=='missile'?3:x.k==='pd'?4:x.k==='sen'?4.5:x.k==='w'?6:5);
    const todo=s.damaged.filter(x=>!s.dc.some(j=>j.box===x)).sort((a,b)=>pr(a)-pr(b));for(const x of todo)if(!queue(s,{type:'dc',id:x.id,cost:0}))break}
   const gunsWaiting=s.weapons.some((w,i)=>w.alive&&w.T.kind!=='missile'&&w.state==='idle'&&!s.queue.some(x=>x.type==='start'&&x.i===i));
   if(AIV.rfFc){const f=eForecast(s);if(s.shield<s.d.shield&&Math.max(f.surplus-reserve,f.over)>=2*REPAIR_COST&&s.E-qCost(s)-genReserve(s)>=2*REPAIR_COST)queue(s,{type:'repair',n:2,cost:2*REPAIR_COST})}
@@ -5904,7 +5912,7 @@ function b3Ent(s){const b=B3,T=b.T,d=s.d,build=SY_modelFor(s.key||''),model=buil
   /* give each weapon the mount of its kind that best suits its arc; no mount of that kind (or a placeholder) means the ship's centre */
   const pick=(kind,arc,used)=>{const L=M[kind];if(!L.length)return null;const v=B3DIR[arc]||[0,0,0];let bi=0,bs=-1e9;L.forEach((m,i)=>{const dx=m.p.x-c.x,dy=m.p.y-c.y,dz=m.p.z-c.z,n=Math.hypot(dx,dy,dz)||1,sc=(kind==='las'&&arc==='ALL'?-Math.abs(dy)/n+dx/n*.1+dz/n*.05:(dx*v[0]+dy*v[1]+dz*v[2])/n)-(used.has(i)?10:0);   // a 360° laser belongs on a centreline turret (deck first, then the underslung one), not on a flank
    if(sc>bs){bs=sc;bi=i}});used.add(bi);return L[bi]};
-  const used={},mt={},all=new Set();(s.weapons||[]).forEach((w,i)=>{const kd=B3KIND(w.T&&w.T.kind),m=pick(kd,w.arc0||w.arc,used[kd]||(used[kd]=new Set()));mt['w'+i]=m;if(m){m.keys.push('w'+i);all.add(m)}});
+  const used={},mt={},all=new Set();(s.weapons||[]).forEach((w,i)=>{/* Dec 16 (David): "Railgun turrets are not tracking their targets like laser turrets do" — a railgun in a turret (any arc but the spinal one) takes a turret dome, so it swivels, elevates and fires from its rails; it used to be filed with the fixed coilguns */const kd=w.T&&w.T.fx==='rail'&&(w.arc0||w.arc)!=='S'&&M.las.length?'las':B3KIND(w.T&&w.T.kind),m=pick(kd,w.arc0||w.arc,used[kd]||(used[kd]=new Set()));mt['w'+i]=m;if(m){m.keys.push('w'+i);all.add(m)}});
   /* Dec 16: a gun-coded ship's PD gun i is the model's PD gun i (model.pds, the order the PD_GUNS table was made in), so each interception is drawn from the gun that fired it */
   const pdOf=i=>{const g=model.pds&&model.pds[i];if(g){const m=M.pd.find(q=>q.node&&(q.node===g||q.node.parent===g));if(m)return m}return M.pd.length?M.pd[i%M.pd.length]:null};
   (s.pd||[]).forEach((p,i)=>{const m=pdOf(i);mt['pd'+i]=m;if(m){m.keys.push('pd'+i);all.add(m)}});
@@ -6080,7 +6088,7 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
   for(const f of fx){if(f.d>0||f.max==null)continue;const a=Math.max(0,Math.min(1,f.t/f.max)),k=1-a,ty=f.type;
     if(ty==='text'){/* damage numbers and notes: small labels facing the camera (Chase and Free; Overhead shows the 2D map's own) */if(B3MODE==='top'||CINE||f.x==null)continue;const o=b.txts.get(),key=f.text+'|'+f.color;if(o.userData.key!==key){o.userData.key=key;const c=o.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 28px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=6;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(f.text,c.width/2,c.height/2);g2.fillStyle=f.color||'#fff';g2.fillText(f.text,c.width/2,c.height/2);o.material.map.needsUpdate=true}o.material.opacity=a;o.scale.set(tsc*8,tsc,1);o.position.set(f.x,-f.y,Z+10);continue}
     if(f.x1!=null){/* a shot: from the mount that fired it (when the effect says which) to its target at the ships' height */
-      let x1=f.x1,y1=-f.y1,z1=Z;const s=f.b3s!=null?ships[f.b3s]:null;if(s&&b.ents.get(s)){b3Mount(s,f.b3k,B);x1=B.x;y1=B.y;z1=B.z}
+      let x1=f.x1,y1=-f.y1,z1=Z;const s=f.b3s!=null?ships[f.b3s]:null;if(s&&b.ents.get(s)){b3Mount(s,f.b3k,B);x1=B.x;y1=B.y;z1=B.z;if(ty==='rail'){const mz=b3Muz(s,f.b3k);if(mz&&mz.length){x1=y1=z1=0;for(const p of mz){x1+=p.x/mz.length;y1+=p.y/mz.length;z1+=p.z/mz.length}}}}
       const x2=f.x2,y2=-f.y2,z2=Z,at=u=>[x1+(x2-x1)*u,y1+(y2-y1)*u,z1+(z2-z1)*u];
       if(ty==='beam'){const n=f.n||1,wd=(f.w||1.4)*.45,mz=s&&b.ents.get(s)?b3Muz(s,f.b3k):null;if(mz){/* the beams run parallel: each ends as far from the aim point as its barrel is from the middle of the turret */let cx=0,cy=0,cz=0;for(const p of mz){cx+=p.x;cy+=p.y;cz+=p.z}cx/=mz.length;cy/=mz.length;cz/=mz.length;for(const p of mz)rod(p.x,p.y,p.z,x2+p.x-cx,y2+p.y-cy,z2+p.z-cz,wd*(mz.length>1?.75:1),f.color,a)}else for(let i=0;i<n;i++){const o=(i-(n-1)/2)*1.6;rod(x1,y1,z1+o,x2,y2,z2+o,wd,f.color,a)}ball(x2,y2,z2,2+wd*2,f.color,a*.8)}
       else if(ty==='lance'){const ext=Math.min(1,k/.22),fade=k<.22?1:Math.max(0,1-(k-.22)/.78),e=at(ext);rod(x1,y1,z1,e[0],e[1],e[2],(f.w||5)*.55*(.6+.4*fade),f.color,fade);rod(x1,y1,z1,e[0],e[1],e[2],(f.w||5)*.18,'#ffffff',fade*.9);if(ext>=1)ball(x2,y2,z2,(f.w||5)*(1.2+1.4*(1-fade)),f.color,fade*.8)}
