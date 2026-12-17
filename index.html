@@ -1128,7 +1128,7 @@ function setOpt(k,on,remote){const o=OPTS[k];if(!o)return;o.on=!!on;if(!remote)t
   if(!remote&&typeof lobbyChanged==='function')try{lobbyChanged()}catch(e){}}
 let AIBUILD=0;                                        // >0 while the AI is working out its orders: it plans in plain pivots, which are converted afterwards
 const spinOn=()=>SPIN_ON&&!AIBUILD;
-function setSpin(on,remote){on=true;SPIN_ON=ROLL_ON=true;   /* kept for callers; Rotation can no longer be turned off */if(!remote&&on&&typeof aiLevel!=='undefined'&&aiLevel===1){aiLevel=2;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}if(typeof toast==='function')toast('AI: Dec 12 (the script for the Rotation rules)');try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(e){}}   /* Dec 12: the Rotation rules get the script written for them */
+function setSpin(on,remote){on=true;SPIN_ON=ROLL_ON=true;   /* kept for callers; Rotation can no longer be turned off */if(!remote&&on&&typeof aiLevel!=='undefined'&&aiLevel===1){aiLevel=3;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}if(typeof toast==='function')toast('AI: Dec 17');try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(e){}}   /* Dec 12: the Rotation rules get the script written for them */
   if(!remote)try{localStorage.setItem('shtSpin',SPIN_ON?'1':'0')}catch(e){}const b=typeof document!=='undefined'&&document.getElementById('spinbtn');if(b){b.textContent='Rotation: '+(SPIN_ON?'On':'Off');b.classList.toggle('aion',SPIN_ON);b.disabled=typeof MP!=='undefined'&&MP.role==='guest'}
   {const h=typeof document!=='undefined'&&document.getElementById('rollhelp');if(h)h.style.display=ROLL_ON?'':'none'}
   if(!remote&&typeof lobbyChanged==='function')try{lobbyChanged()}catch(e){}}
@@ -2147,8 +2147,8 @@ const STYLES={
 /* Dec 12 (David): "Collapse Dec 7 through 9 together. We'll start a new script for the new rules in addition to the Dec 6 and Dec 9 rules."
    Three AI scripts now: 0 = Dec 6 (the AI as it stood that day), 1 = Dec 9 (everything built Dec 7 to Dec 11: the gunnery and energy rules, the adaptive close pass, the PD bank, the oblique attack),
    2 = Dec 12 (Dec 9 plus flying written for the Rotation rules; with Rotation off it flies exactly as Dec 9). The separate Dec 7 level and the "Dec 9 trial" (a speed cap, which tested worse) are gone. */
-let aiLevel=2;   /* Dec 14: Rotation is always on, so the script written for it (Dec 12) is the default */try{const v=localStorage.getItem('shtAiLvl5');if(v==='0'||v==='1'||v==='3')aiLevel=+v}catch(e){}
-const AILVL=['Dec 6','Dec 9','Dec 12','Dec 17'];   /* Dec 17: the script from the overnight Martian v Dogahr iteration under the PD-gun, torpedo-lock and spinal-range rules. Built, not the default until David has read the report. */
+let aiLevel=3;   /* Dec 17 (David): "Make Dec 17 the default, and eliminate the other settings besides Dec 6." Level 3 = Dec 17, level 0 = Dec 6; 1 and 2 are no longer selectable */   /* Dec 14: Rotation is always on, so the script written for it (Dec 12) is the default */try{const v=localStorage.getItem('shtAiLvl5');if(v==='0')aiLevel=0}catch(e){}
+const AILVL={0:'Dec 6',3:'Dec 17'};   /* Dec 17: the script from the overnight Martian v Dogahr iteration under the PD-gun, torpedo-lock and spinal-range rules — the default */
 STY.launchers=s=>s.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!(w.T.noReload&&w.ammo<=0)).length;
 STY.pdGuns=s=>s.pd.filter(p=>p.alive).length;
 // the furthest any gun- or torpedo-armed enemy's targeting computer reaches (0 if none is armed that way)
@@ -3925,7 +3925,7 @@ function renderBuilder(){for(let i=0;i<fleet.length&&i<8;i++)if(!formManual[i]&&
   $('sdist').onchange=e=>{R.startDist=distPick=+e.target.value;distManual=R.startDist!==distAuto();renderBuilder();lobbyChanged()};
   {const g=$('gform');if(g)g.onchange=e=>{fleetForm[selSlot]=e.target.value;formManual[selSlot]=true;renderBuilder();lobbyChanged()}}
   {const g=$('gtl');if(g)g.onchange=e=>{globalTL=+e.target.value;if(globalTL)for(let i=0;i<MAXSLOTS;i++)if(SLOTS[i]&&canEditSlot(i)){const tls=allTLs(fleetFaction[i]);fleetTL[i]=nearTL(tls,globalTL);tlManual[i]=false}renderBuilder();lobbyChanged();if(globalTL)tlOffer([...Array(MAXSLOTS).keys()].filter(i=>SLOTS[i]&&canEditSlot(i)&&fleetTL[i]))}}
-  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=(aiLevel+1)%AILVL.length;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
+  {const lb=$('ailvlb');if(lb)lb.onclick=()=>{aiLevel=aiLevel?0:3;try{localStorage.setItem('shtAiLvl5',aiLevel)}catch(e){}toast('AI: '+AILVL[aiLevel]);renderBuilder();lobbyChanged()}}
   {const ab=$('alphab');if(ab)ab.onclick=()=>{alphaMode=!alphaMode;try{localStorage.setItem('shtAlpha',alphaMode?'1':'0')}catch(e){}const n=alphaApply();if(alphaMode&&globalTL&&globalTL!==3&&globalTL!==4)globalTL=0;toast(alphaMode?`Alpha: playtested ships only${n?` — removed ${n} prototype ship${n>1?'s':''} from the fleets`:''}`:'Prototype: every ship and faction is available');renderBuilder();lobbyChanged()}}
   {const g=$('gnoftr');if(g)g.onchange=e=>{noFighters=e.target.checked;if(noFighters){let n=0;for(let i=0;i<MAXSLOTS;i++)if(fleet[i]){const L=fleet[i].filter(x=>!(SHIPS[x.key]&&isCarrierCls(SHIPS[x.key])));n+=fleet[i].length-L.length;fleet[i]=L}if(n)toast(`No fighters: removed ${n} carrier${n>1?'s':''} or starfighter skiff${n>1?'s':''} from the fleets`)}renderBuilder();lobbyChanged()}}
   $('era').onchange=e=>{era=e.target.value;if(era!=='open')globalTL=0;tlManual.fill(false);
