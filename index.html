@@ -272,7 +272,8 @@ const BASE={torp:Array.from({length:61},(_,r)=>r<=12?LASER_ACC(r):.05),coil:Arra
 BASE.laser=BASE.torp.map((p,r)=>r<=12?up5(p):.1);BASE.rail=BASE.coil.map((p,r)=>r<=12?up5(p):.05);
 /* Dec 16 (David): "the Dogahr are simply outgunned. The penalty for spinal weapons at range needs to be slightly higher." Spinal weapons (torpedoes, lances, coilguns) lose a further
    5 points from 6 base hexes out and 10 from 10 out (on the 12-hex base curve, so it stretches with the targeting computer like everything else); turrets are unchanged. */
-const SPINAL_PEN=r=>r>=10?.1:r>=6?.05:0;for(const k of['torp','coil'])BASE[k]=BASE[k].map((p,r)=>r<=12?Math.max(.05,+(p-SPINAL_PEN(r)).toFixed(2)):p);
+/* Dec 17 (David): "Resize the spinal range penalty. -5 out to one third of computer, -10 out to two thirds, -15 out to three." (was 0 / -5 / -10, the last from five sixths out). The base curve is 12 hexes, so the thirds fall at 4 and 8 and stretch with each tech level's computer. */
+const SPINAL_PEN=r=>r>8?.15:r>4?.1:r>=1?.05:0;for(const k of['torp','coil'])BASE[k]=BASE[k].map((p,r)=>r<=12?Math.max(.05,+(p-SPINAL_PEN(r)).toFixed(2)):p);
 const shrinkTo=(A,max,add=0,floor=.05,whole=false)=>A.map((p,r)=>{if(r>max)return floor;const x=r*12/max,i=Math.floor(x),f=x-i,v=A[Math.min(A.length-1,i)]*(1-f)+A[Math.min(A.length-1,i+1)]*f;return Math.min(1,whole?Math.ceil((v+add)*100-1e-6)/100:Math.round((v+add)*20)/20)});
 /* Dec 4 (David): tech level names. What the code calls 4 is shown as TL 3.5 everywhere (still the default); tlN turns a stored level into its name.
    TL 1.5 = TL1 weapons and systems (railgun turrets, chain-gun PD, no shields) with the TL2 targeting computer (15 hexes since Dec 10; was 12). Every Martian TL1 ship is now TL 1.5. */
