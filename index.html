@@ -5315,8 +5315,10 @@ function hexSeg(x0,x1,r0,r1,mat,cap){const A=sec(r0),B=sec(r1),P=[],quad=(a,b,c,
 segs.forEach(([a,b,r0,r1],i)=>hexSeg(a,b,r0,r1,r0===r1?hullM:hull2));
 const rAt=x=>{for(const [a,b,r0,r1] of segs)if(x>=a-1e-6&&x<=b+1e-6)return r0+(r1-r0)*(x-a)/(b-a);return segs[0][2]};
 const RS=segs[0][2],RN=segs[segs.length-1][3];
-{const g=new THREE.Shape();sec(RS*.86).forEach(([y,z],i)=>i?g.lineTo(y,z):g.moveTo(y,z));const e=new THREE.ExtrudeGeometry(g,{depth:.12,bevelEnabled:false});e.rotateY(-Math.PI/2);e.translate(.04,0,0);add(new THREE.Mesh(e,darkM))}
-{const g=new THREE.Shape();sec(RN*.9).forEach(([y,z],i)=>i?g.lineTo(y,z):g.moveTo(y,z));const e=new THREE.ExtrudeGeometry(g,{depth:.1,bevelEnabled:false});e.rotateY(-Math.PI/2);e.translate(L+.08,0,0);add(new THREE.Mesh(e,hull2))}
+/* stern and nose plates: the section's shape (y, z) extruded along x (shape x → y, shape y → z, depth → x) */
+const plateX=(r,x0,d,mat)=>{const g=new THREE.Shape();sec(r).forEach(([y,z],i)=>i?g.lineTo(y,z):g.moveTo(y,z));const e=new THREE.ExtrudeGeometry(g,{depth:d,bevelEnabled:false});e.applyMatrix4(new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1));e.translate(x0,0,0);e.computeVertexNormals();return add(new THREE.Mesh(e,mat))};
+plateX(RS*.86,-.1,.12,darkM);
+plateX(RN*.9,L-.02,.1,hull2);
 const lineM=new THREE.LineBasicMaterial({color:0x1b2026});
 segs.forEach(([a,b,r0,r1])=>{const A=sec(r0*1.002),B=sec(r1*1.002);for(let k=0;k<4;k++)add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a,...A[k]),new THREE.Vector3(b,...B[k])]),lineM))});
 /* angles from straight up (0 = dorsal), positive toward port; corners at ±30°, ±90°, ±150°, flats at 0, ±60°, ±120°, 180° */
@@ -5367,7 +5369,8 @@ let wr=null;if(W)[UP,PORT,DOWN,STBD].forEach(a=>{wr=wing(a)});
 function coil(y,z,sc=1){const h=new THREE.Mesh(new THREE.BoxGeometry(.2,.42*sc,.3*sc),cgM);h.position.set(L+.1,y,z);ship.add(h);const m=new THREE.Mesh(new THREE.CylinderGeometry(.075*sc,.075*sc,.24,10),muzM);m.rotation.z=-Math.PI/2;m.position.set(L+.14,y,z);ship.add(m)}
 /* engines: a main bell on the centreline, four smaller ones between the wings */
 function bell(y,z,r,l){const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,engM);m.material.side=THREE.DoubleSide;m.position.set(-l/2-.08,y,z);ship.add(m);const c=new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM);c.rotation.y=-Math.PI/2;c.position.set(-.12,y,z);ship.add(c)}
-bell(0,0,RS*.4,RS*.45);for(const a of[Math.PI/3,2*Math.PI/3,-Math.PI/3,-2*Math.PI/3]){const n=dirOf(a),t=hexR(RS,a)*.62;bell(n.y*t,n.z*t,RS*.17,RS*.26)}
+/* engines inside the trapezoid's stern face: a main bell low in the middle, a smaller one either side of it where the face is widest */
+bell(0,-RS*.06,RS*.32,RS*.42);for(const y of[RS*.64,-RS*.64])bell(y,-RS*.27,RS*.15,RS*.24);
 /* bridge: a glazed dome on the top flat */
 function bridge(x,sc=1){const g=frame(x,UP,surf(x,UP)),d=new THREE.Mesh(new THREE.SphereGeometry(.38*sc,16,10,0,Math.PI*2,0,Math.PI/2),glassM);d.rotation.x=Math.PI/2;d.scale.set(1.5,1,.7);g.add(d)}
 /* cargo rings: raised bands round the hull */
