@@ -2853,7 +2853,7 @@ function scanPanel(s,t){if(t.dead)return `<div class="panel"><h2>Target: <span s
 const DG={W:300,H:232};let dgMode='repair',dgTab='fire';   // Nov 21 (David): weapons panel tabs — 'fire' (the classic weapon list) or 'dc' (ship diagram, repair clicks)   // Nov 21 (David): the diagram's click mode — 'fire' (arm to fire / reload) or 'repair' (damage control)
 function dgLayout(s){const d=s.d,GUN=pdIsGun(s),CK=GUN?'_dgG':'_dg';if(d[CK])return d[CK];
   const P=(d.shape||[]).filter(Boolean);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [x,y] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
-  const L=x1-x0||1,Wd=y1-y0||1,xc=(x0+x1)/2,yc=(y0+y1)/2,sc=Math.min((DG.W-(GUN?64:30))/Wd,(DG.H-24)/L);   /* a gun-coded ship keeps a clear strip down each edge for its PD guns */
+  const L=x1-x0||1,Wd=y1-y0||1,xc=(x0+x1)/2,yc=(y0+y1)/2,sc=Math.min((DG.W-30)/Wd,(DG.H-24)/L);
   const tp=(x,y)=>({x:DG.W/2+(y-yc)*sc,y:DG.H/2-(x-xc)*sc});   // nose up, starboard to the right
   const spread=(n,a,b)=>n<=1?[(a+b)/2]:Array.from({length:n},(_,k)=>a+(b-a)*k/(n-1));
   const items=[];const add=(it,x,y)=>{const p=tp(x,y);items.push({...it,x:p.x,y:p.y})};
@@ -2875,16 +2875,19 @@ function dgLayout(s){const d=s.d,GUN=pdIsGun(s),CK=GUN?'_dgG':'_dg';if(d[CK])ret
     else{x=x0+L*(.6-.1*step);y=yc+side*Wd*.24}add({t:'pd',i,r:6},x,y)});
   add({t:'sys',k:'eng',r:10},x0+L*.05,yc);add({t:'sys',k:'thrF',r:8},x1-L*.01,yc+Wd*.42);add({t:'sys',k:'thrP',r:8},x0+L*.16,y0+Wd*.08);add({t:'sys',k:'thrS',r:8},x0+L*.16,y1-Wd*.08);if((s.boxes||[]).some(b=>b.k==='thrA')||(s.dmgThrA||0)>0)add({t:'sys',k:'thrA',r:14},x1-L*.52,yc-Wd*.42);   /* Dec 14 (David): the axial thrusters stand out at the port edge amidships, opposite the sensors — they sat on the centreline among the launchers */
   add({t:'sys',k:'rea',r:11},x0+L*.47,yc);add({t:'sys',k:'sen',r:9},x1-L*.52,yc+Wd*.42);
+  /* PD guns (Dec 16, David: "position PD slots roughly where they are on the actual ships. Arc them — an arc of 8 fore guns on ships with 8 fore guns, for instance"):
+     each gun sits where it is on the 3D model (PD_GUNS x: stern 0 → bow 1, y: port +1 → starboard −1). Guns at the same station along the hull form a group, laid out port to starboard
+     (deck guns before the ones underneath) along an arc across the hull — bowed toward the bow for a forward station, toward the stern for an aft one */
+  if(GUN){const A=s.pd.map((p,i)=>({i,x:p.G.x,y:p.G.y,u:/underside|lower/i.test(p.G.n||'')?1:0})).sort((a,b)=>b.x-a.x),grp=[];
+    for(const g of A){const G=grp[grp.length-1];if(G&&G[0].x-g.x<.07)G.push(g);else grp.push([g])}
+    for(const G of grp){G.sort((a,b)=>b.y-a.y||a.u-b.u);const n=G.length,xs=x0+L*(G.reduce((t,g)=>t+g.x,0)/n),fore=xs>xc,Rw=Wd*.44,th=Math.min(70,n*11)*D2R;
+      G.forEach((g,k)=>{if(n<2){add({t:'pd',i:g.i,r:4.6,rail:1},xs,yc-g.y*Wd/2);return}const a=-th+2*th*k/(n-1),y=yc+Rw*Math.sin(a),x=xs-(fore?1:-1)*Rw*.5*(1-Math.cos(a));add({t:'pd',i:g.i,r:4.6,rail:1},x,y)})}}   // sprite y: port is negative (left on the diagram)
   for(let it=0;it<60;it++)for(let a=0;a<items.length;a++)for(let b=a+1;b<items.length;b++){const A=items[a],B=items[b],dx=B.x-A.x,dy=B.y-A.y,dd=Math.hypot(dx,dy)||.01,m=A.r+B.r+1.5;
     if(dd<m){const push=(m-dd)/2,ux=dx/dd,uy=dy/dd;A.x-=ux*push;A.y-=uy*push;B.x+=ux*push;B.y+=uy*push}}
-  for(const it of items){it.x=clamp(it.x,it.r+2+(GUN?16:0),DG.W-it.r-2-(GUN?16:0));it.y=clamp(it.y,it.r+2,DG.H-it.r-2)}
-  /* PD guns (playtest; Dec 14, David: "fix the now overcrowded damage control screens and enemy HUD screens"): 16 to 20 guns do not fit among the weapon and system labels,
-     so they stand in two columns down the edges of the picture — port guns on the left, starboard guns on the right, bow at the top — as small dots with no lettering */
-  if(GUN){const A=s.pd.map((p,i)=>({i,x:p.G.x,y:p.G.y})).sort((a,b)=>b.x-a.x||b.y-a.y),Lf=[],Rt=[];for(const g of A)if(g.y>.03)Lf.push(g);else if(g.y<-.03)Rt.push(g);for(const g of A)if(Math.abs(g.y)<=.03)(Lf.length<=Rt.length?Lf:Rt).push(g);
-    for(const [col,cx] of [[Lf,9],[Rt,DG.W-9]]){col.sort((a,b)=>b.x-a.x);col.forEach((g,k)=>items.push({t:'pd',i:g.i,r:4.6,rail:1,x:cx,y:col.length<2?DG.H/2:20+(DG.H-34)*k/(col.length-1)}))}}
+  for(const it of items){it.x=clamp(it.x,it.r+2,DG.W-it.r-2);it.y=clamp(it.y,it.r+2,DG.H-it.r-2)}
   const hull=[];let cur=[];for(const p of d.shape||[]){if(!p){if(cur.length)hull.push(cur);cur=[];continue}cur.push(tp(p[0],p[1]))}if(cur.length)hull.push(cur);
   const inner=d.inner?[d.inner.map(p=>tp(p[0],p[1]))]:[];
-  return d[CK]={items,hull,inner,rails:GUN}}
+  return d[CK]={items,hull,inner,rails:false}}
 const dgJob=(s,b)=>(s.dc||[]).some(j=>j.box===b)||s.queue.some(q=>q.type==='dc'&&q.id===b.id);
 const SYSN={eng:'Main engine',thrF:'Fore thrusters',thrP:'Port thrusters',thrS:'Starboard thrusters',thrA:'Axial thrusters',rea:'Reactor',sen:'Sensors'};
 const SYSMAX={eng:3,thrF:3,thrP:3,thrS:3,thrA:3,rea:20,sen:5};   /* rea is per ship: REA_N */
