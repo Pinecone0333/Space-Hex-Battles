@@ -5840,23 +5840,30 @@ function openModelViewer(){let el=$('mv3d');if(el)el.remove();el=document.create
    traced onto that plane (or onto a ship) and handed to the normal click handler, so selecting and targeting work the same way.
    World: 3D x = map x, 3D y = −map y, z = up. Ship centres ride B3Z above the hex plane, on a thin stalk down to their hex. */
 let B3DIRTY=false;addEventListener('pointerup',()=>{B3DIRTY=true},true);addEventListener('keydown',()=>{B3DIRTY=true},true);   // something was clicked or pressed: the map drawn on the 3D hex plane may be out of date
-let B3=null,B3MODE='off';try{const m=localStorage.getItem('shtB3');if(['top','chase','free'].includes(m))B3MODE=m}catch(e){}
+/* Dec 17 (David): "3D is default now. It only flops back to 2D if someone selects a ship that doesn't yet have a 3D model".
+   B3PREF is what the player has chosen (Chase unless they picked otherwise; new storage key so the old default of Off does not carry over). B3MODE is what is showing: the same, except in a
+   battle that includes a ship with no model, where it is Off for that battle only. b3Auto watches the ships in play and switches. */
+let B3=null,B3PREF='chase',B3MODE='off',B3SIG=null,B3FLOP=false;try{const m=localStorage.getItem('shtB3v2');if(['off','top','chase','free'].includes(m))B3PREF=m}catch(e){}
+function b3Auto(){if(typeof ships==='undefined'||typeof SY_modelFor!=='function')return;const sig=ships.map(s=>s.key).join(',');if(sig===B3SIG)return;B3SIG=sig;
+  const miss=ships.filter(s=>!SY_modelFor(s.key)),was=B3FLOP;B3FLOP=miss.length>0;const want=B3FLOP?'off':B3PREF;if(want!==B3MODE)setB3(want,true,true);
+  if(ships.length&&B3FLOP&&B3PREF!=='off'&&typeof log==='function')log('2D view for this battle — no 3D model yet for: '+[...new Set(miss.map(s=>s.d.cls||s.name))].join(', '),'dim')}
+setInterval(b3Auto,400);
 const B3Z=22,B3NAMES={off:'Off',top:'Overhead',chase:'Chase',free:'Free'};
 let G3=null;                                            // set while the 2D map is being drawn onto the hex plane's texture
 /* the warning shown beside a ship in the fleet builder while the 3D view is switched on */
-const b3Warn=k=>B3MODE!=='off'&&!SY_modelFor(k)?' <span style="color:#ffcf7a;font-weight:normal;font-size:11px" title="No 3D model exists for this ship yet. In the 3D battle view it shows as a grey box with its 2D sprite.">⚠ no 3D model</span>':'';
+const b3Warn=k=>B3PREF!=='off'&&!SY_modelFor(k)?' <span style="color:#ffcf7a;font-weight:normal;font-size:11px" title="No 3D model exists for this ship yet. A battle that includes it is shown in 2D.">⚠ no 3D model — battle will be 2D</span>':'';
 const b3on=()=>B3MODE!=='off'&&!!B3&&B3.ready;          // the 2D renderer skips ships, missiles and shots while this is true
-function setB3(mode,quiet){B3MODE=mode;try{localStorage.setItem('shtB3',mode)}catch(e){}b3Buttons();
+function setB3(mode,quiet,auto){if(!auto){B3PREF=mode;try{localStorage.setItem('shtB3v2',mode)}catch(e){}if(B3FLOP&&mode!=='off'){b3Buttons();if(typeof toast==='function')toast('This battle has a ship with no 3D model yet, so it stays in 2D. Your choice ('+B3NAMES[mode]+') applies from the next battle.');return}}B3MODE=mode;b3Buttons();
   if(mode!=='off'&&!B3){B3={ready:false};load3D().then(b3Init).catch(e=>{B3=null;B3MODE='off';b3Buttons();if(typeof toast==='function')toast('The 3D view could not be loaded (it needs an internet connection the first time).')})}
   if(B3&&B3.ready){B3.needCam=true;B3.el.style.pointerEvents=mode==='top'||mode==='off'?'none':'auto';B3.ctl.enabled=mode==='chase'||mode==='free';B3.ctl.enablePan=mode==='free'}
   if(!quiet&&typeof log==='function'&&typeof ships!=='undefined'&&ships.length)log('3D view (playtest): '+B3NAMES[mode],'dim')}
-function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='🧪 3D view (playtest): '+B3NAMES[B3MODE];b.classList.toggle('aion',B3MODE!=='off')}
+function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='3D view: '+B3NAMES[B3PREF]+(B3FLOP&&B3PREF!=='off'?' (2D this battle)':'');b.classList.toggle('aion',B3MODE!=='off')}
   document.querySelectorAll('#b3bar [data-b3]').forEach(x=>x.classList.toggle('aion',x.dataset.b3===B3MODE))}
 /* the switch on the start screen (beside Rolling) and the camera buttons shown during a battle */
 {const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}if(document.getElementById('b3btn'))return;
   const b=document.createElement('button');b.id='b3btn';b.className='btn';b.style.cssText='font-size:13px;padding:5px 9px;border-color:#ffd24d;color:#ffe9a6';
   b.title='PLAYTEST: draws the battle in 3D. Overhead keeps the normal map with 3D ships on it; Chase follows your ship in third person; Free lets you orbit. Rules and controls are unchanged. Ships without a 3D model show as a grey box with their 2D sprite. Can be changed during a battle.';
-  b.addEventListener('click',e=>{e.stopPropagation();const o=['off','top','chase','free'];setB3(o[(o.indexOf(B3MODE)+1)%4],true);try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(x){}});box.insertBefore(b,box.firstChild);
+  b.addEventListener('click',e=>{e.stopPropagation();const o=['off','top','chase','free'];setB3(o[(o.indexOf(B3PREF)+1)%4],true);try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(x){}});box.insertBefore(b,box.firstChild);
   const st=document.createElement('style');st.textContent='#b3bar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:3px;align-items:center;background:#0b121bd9;border:1px solid #3a3320;border-radius:8px;padding:3px 5px;font-size:12px}#b3bar span{color:#ffd24d;margin-right:2px}#b3bar .btn{font-size:12px;padding:4px 7px;margin:0}body.cine #b3bar{display:none!important}#b3d{position:fixed;inset:0;display:none}#b3d canvas{display:block;width:100%;height:100%;touch-action:none}';document.head.appendChild(st);
   const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>🧪 3D</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k]+'</button>').join('');
   bar.addEventListener('click',e=>{const x=e.target.closest('[data-b3]');if(x)setB3(x.dataset.b3)});document.body.appendChild(bar);b3Buttons();if(B3MODE!=='off')setB3(B3MODE,true)};add()}
