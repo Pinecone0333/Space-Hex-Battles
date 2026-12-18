@@ -5848,7 +5848,7 @@ function b3Auto(){if(typeof ships==='undefined'||typeof SY_modelFor!=='function'
   const miss=ships.filter(s=>!SY_modelFor(s.key)),was=B3FLOP;B3FLOP=miss.length>0;const want=B3FLOP?'off':B3PREF;if(want!==B3MODE)setB3(want,true,true);
   if(ships.length&&B3FLOP&&B3PREF!=='off'&&typeof log==='function')log('2D view for this battle — no 3D model yet for: '+[...new Set(miss.map(s=>s.d.cls||s.name))].join(', '),'dim')}
 setInterval(b3Auto,400);
-const B3Z=22,B3NAMES={off:'Off',top:'Overhead',chase:'Chase',free:'Free'};
+const B3Z=22,B3NAMES={off:'2D',top:'3D Overhead',chase:'3D Chase',free:'3D Free'}   /* Dec 17 (David): "2D should still be a selectable option" — the first choice is named 2D, not Off */;
 let G3=null;                                            // set while the 2D map is being drawn onto the hex plane's texture
 /* the warning shown beside a ship in the fleet builder while the 3D view is switched on */
 const b3Warn=k=>B3PREF!=='off'&&!SY_modelFor(k)?' <span style="color:#ffcf7a;font-weight:normal;font-size:11px" title="No 3D model exists for this ship yet. A battle that includes it is shown in 2D.">⚠ no 3D model — battle will be 2D</span>':'';
@@ -5856,8 +5856,8 @@ const b3on=()=>B3MODE!=='off'&&!!B3&&B3.ready;          // the 2D renderer skips
 function setB3(mode,quiet,auto){if(!auto){B3PREF=mode;try{localStorage.setItem('shtB3v2',mode)}catch(e){}if(B3FLOP&&mode!=='off'){b3Buttons();if(typeof toast==='function')toast('This battle has a ship with no 3D model yet, so it stays in 2D. Your choice ('+B3NAMES[mode]+') applies from the next battle.');return}}B3MODE=mode;b3Buttons();
   if(mode!=='off'&&!B3){B3={ready:false};load3D().then(b3Init).catch(e=>{B3=null;B3MODE='off';b3Buttons();if(typeof toast==='function')toast('The 3D view could not be loaded (it needs an internet connection the first time).')})}
   if(B3&&B3.ready){B3.needCam=true;B3.el.style.pointerEvents=mode==='top'||mode==='off'?'none':'auto';B3.ctl.enabled=mode==='chase'||mode==='free';B3.ctl.enablePan=mode==='free'}
-  if(!quiet&&typeof log==='function'&&typeof ships!=='undefined'&&ships.length)log('3D view (playtest): '+B3NAMES[mode],'dim')}
-function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='3D view: '+B3NAMES[B3PREF]+(B3FLOP&&B3PREF!=='off'?' (2D this battle)':'');b.classList.toggle('aion',B3MODE!=='off')}
+  if(!quiet&&typeof log==='function'&&typeof ships!=='undefined'&&ships.length)log('View: '+B3NAMES[mode],'dim')}
+function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textContent='View: '+B3NAMES[B3PREF]+(B3FLOP&&B3PREF!=='off'?' (2D this battle)':'');b.classList.toggle('aion',B3MODE!=='off')}
   document.querySelectorAll('#b3bar [data-b3]').forEach(x=>x.classList.toggle('aion',x.dataset.b3===B3MODE))}
 /* the switch on the start screen (beside Rolling) and the camera buttons shown during a battle */
 {const add=()=>{const box=document.getElementById('musicbox');if(!box){setTimeout(add,200);return}if(document.getElementById('b3btn'))return;
@@ -5865,7 +5865,7 @@ function b3Buttons(){const b=document.getElementById('b3btn');if(b){b.textConten
   b.title='PLAYTEST: draws the battle in 3D. Overhead keeps the normal map with 3D ships on it; Chase follows your ship in third person; Free lets you orbit. Rules and controls are unchanged. Ships without a 3D model show as a grey box with their 2D sprite. Can be changed during a battle.';
   b.addEventListener('click',e=>{e.stopPropagation();const o=['off','top','chase','free'];setB3(o[(o.indexOf(B3PREF)+1)%4],true);try{if(typeof ships!=='undefined'&&!ships.length)renderBuilder()}catch(x){}});box.insertBefore(b,box.firstChild);
   const st=document.createElement('style');st.textContent='#b3bar{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:3px;align-items:center;background:#0b121bd9;border:1px solid #3a3320;border-radius:8px;padding:3px 5px;font-size:12px}#b3bar span{color:#ffd24d;margin-right:2px}#b3bar .btn{font-size:12px;padding:4px 7px;margin:0}body.cine #b3bar{display:none!important}#b3d{position:fixed;inset:0;display:none}#b3d canvas{display:block;width:100%;height:100%;touch-action:none}';document.head.appendChild(st);
-  const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>🧪 3D</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k]+'</button>').join('');
+  const bar=document.createElement('div');bar.id='b3bar';bar.innerHTML='<span>View</span>'+['off','top','chase','free'].map(k=>'<button class="btn" data-b3="'+k+'">'+B3NAMES[k].replace('3D ','')+'</button>').join('');
   bar.addEventListener('click',e=>{const x=e.target.closest('[data-b3]');if(x)setB3(x.dataset.b3)});document.body.appendChild(bar);b3Buttons();if(B3MODE!=='off')setB3(B3MODE,true)};add()}
 function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.createElement('div');el.id='b3d';cv.parentNode.insertBefore(el,cv.nextSibling);
   const R=new T.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));el.appendChild(R.domElement);
