@@ -5799,7 +5799,7 @@ function openModelViewer(){let el=$('mv3d');if(el)el.remove();el=document.create
 #mv3d .mv-ships .fp-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #mv3d .mv-name{color:#ffd24d;font-weight:600}`;document.head.appendChild(st)}
   const keys=Object.keys(SHIPS).filter(k=>!(/[23]$/.test(k)&&SHIPS[k.slice(0,-1)])&&SHIPS[k].shape&&!SHIPS[k].drone),facs=[...new Set(keys.map(k=>SHIPS[k].faction))];
-  const opt=k=>`<option value="${k}">${SHIPS[k].name}${has3D(k)?'':' — no 3D model yet'}</option>`;
+  const opt=k=>`<option value="${k}">${SH(k).name}${has3D(k)?'':' — no 3D model yet'}</option>`;   /* Dec 17: SH(k), not SHIPS[k] — fighters, bombers and shuttles are not in SHIPS, so picking Martian or Dogahr (the factions with craft) threw and listed nothing */
   /* Dec 15 (David): "Change the shipyard and ship viewer in-game to have faction select mode, like Skirmish" — the viewer opens on the faction cards; picking one lists only that faction's ships */
   const facList=(typeof facOrder==='function'?facOrder():facs).filter(f=>facs.includes(f)).concat(facs.filter(f=>typeof facOrder==='function'&&!facOrder().includes(f)));
   const facCard=f=>{const F=(typeof FACTIONS!=='undefined'&&FACTIONS[f])||{},L=keys.filter(k=>SHIPS[k].faction===f),n3=L.filter(has3D).length,col=F.color||SHIPS[L[0]].color,flag=typeof facFlag==='function'?facFlag(L.map(k=>SHIPS[k])):SHIPS[L[0]];
