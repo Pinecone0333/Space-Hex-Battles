@@ -3434,7 +3434,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
       if(f!==s.f){const h=fAng(f),L=HS*.9;ctx.save();ctx.strokeStyle=(own(s)?s.color:REL.ally)+'aa';ctx.lineWidth=2*devicePixelRatio;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(a.x+Math.cos(h)*L),sy(a.y+Math.sin(h)*L));ctx.stroke();ctx.restore()}}}
   const PT=P&&!P.dead?tgt(P):null;const AL=ships.filter(x=>!x.dead),DU=PT?[P,PT]:AL.length===2&&AL[0].team!==AL[1].team?AL:null;   /* Nov 26 (David): duels always show the range, even with every ship on AI */
   if(DU&&!CINE&&!G3){const [A1,B1]=DU,a=posOf(A1),b=posOf(B1);ctx.strokeStyle='rgba(150,190,220,.2)';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='rgba(180,210,235,.75)';ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillText(hexDist(A1,B1)+' hexes',sx((a.x+b.x)/2),sy((a.y+b.y)/2)-6*dpr)}
+    if(!TACV){ctx.fillStyle='rgba(180,210,235,.75)';ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillText(hexDist(A1,B1)+' hexes',sx((a.x+b.x)/2),sy((a.y+b.y)/2)-6*dpr)}}
   for(const s of ships)if(!CINE&&!s.dead&&own(s)&&s.dark&&s.d.runDark){const p=posOf(s),R0=12*HS,a0=s.drawAng==null?fAng(s.f):s.drawAng,on=darkOn(s);   /* Run Dark: bow wedge (±60°), enemies inside marked green, outside red */
     ctx.save();ctx.fillStyle=on?'rgba(90,220,140,.07)':'rgba(200,200,120,.05)';ctx.strokeStyle=on?'rgba(90,220,140,.45)':'rgba(200,200,120,.35)';ctx.setLineDash([5,5]);ctx.lineWidth=devicePixelRatio;
     ctx.beginPath();ctx.moveTo(sx(p.x),sy(p.y));ctx.arc(sx(p.x),sy(p.y),R0*cam.s,a0-Math.PI/3,a0+Math.PI/3);ctx.closePath();ctx.fill();ctx.stroke();ctx.setLineDash([]);
@@ -3447,7 +3447,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
   drawFireOrders();
   for(const m of missiles){if(m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m);if(m.dorm){ctx.save();ctx.globalAlpha=fr(m.owner)?.45:.7}if(!B3ON)drawMissile(p.x,p.y,mslHead(m),m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'');if(m.dorm){ctx.strokeStyle=fr(m.owner)?'rgba(199,166,255,.5)':'rgba(255,120,120,.8)';ctx.setLineDash([2,3]);ctx.lineWidth=devicePixelRatio;ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),7*devicePixelRatio,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore()}}
   /* Nov 26 (David): missile stacks show how many missiles they hold — missiles within ~14 px of each other on screen, same side and kind, get a "×N" badge */
-  if(!CINE){const dpr=devicePixelRatio,R2=(14*dpr)**2,G=[];for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),X=sx(p.x),Y=sy(p.y),k=(m.owner.team)+(m.intercept?'i':m.dorm?'d':'m');
+  if(!CINE&&!TACV){const dpr=devicePixelRatio,R2=(14*dpr)**2,G=[];for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),X=sx(p.x),Y=sy(p.y),k=(m.owner.team)+(m.intercept?'i':m.dorm?'d':'m');
       let g=G.find(g=>g.k===k&&(g.x-X)**2+(g.y-Y)**2<R2);if(!g)G.push(g={k,x:X,y:Y,n:0,o:m.owner});g.n++}
     ctx.font=`bold ${11*dpr}px ui-monospace,monospace`;ctx.textAlign='left';ctx.textBaseline='middle';
     for(const g of G){if(g.n<2)continue;const t='×'+g.n+(g.k.endsWith('i')?' int':g.k.endsWith('d')?' dark':''),w=ctx.measureText(t).width,x=g.x+9*dpr,y=g.y-10*dpr;
@@ -3506,7 +3506,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
     else if(f.type==='ring'){ctx.globalAlpha=a;ctx.strokeStyle=f.color;ctx.lineWidth=2.5*dpr;ctx.beginPath();ctx.arc(sx(f.x),sy(f.y),Math.max(2*dpr,f.r*(1-a)*cam.s+4*dpr),0,7);ctx.stroke()}
     else if(f.type==='text'){if(CINE)continue;ctx.globalAlpha=a;ctx.fillStyle=f.color;ctx.font=`bold ${12*dpr}px monospace`;ctx.textAlign='center';ctx.fillText(f.text,sx(f.x),sy(f.y))}}
   ctx.globalAlpha=1}
-function drawMissile(x,y,h,col,ic,kind){const dpr=devicePixelRatio;const ms=Math.max(1.2,cam.s/dpr*1.6)*dpr*(kind==='sub'?.6:kind==='split'?1.25:1);ctx.save();ctx.translate(sx(x),sy(y));ctx.rotate(h);ctx.scale(ms,ms);{/* Dec 14 (David): orange glow behind the missile */const g=ctx.createRadialGradient(-4,0,0,-4,0,9);g.addColorStop(0,'rgba(255,190,110,.85)');g.addColorStop(.4,'rgba(255,130,30,.4)');g.addColorStop(1,'rgba(255,100,10,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(-4,0,9,0,7);ctx.fill()}
+function drawMissile(x,y,h,col,ic,kind){const dpr=devicePixelRatio;const ms=Math.max(1.2,cam.s/dpr*1.6)*dpr*(kind==='sub'?.6:kind==='split'?1.25:1)*(TACV?1/3:1);   /* Dec 19 (David): "Missile icons on tactical display should be about one third as big" */ctx.save();ctx.translate(sx(x),sy(y));ctx.rotate(h);ctx.scale(ms,ms);{/* Dec 14 (David): orange glow behind the missile */const g=ctx.createRadialGradient(-4,0,0,-4,0,9);g.addColorStop(0,'rgba(255,190,110,.85)');g.addColorStop(.4,'rgba(255,130,30,.4)');g.addColorStop(1,'rgba(255,100,10,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(-4,0,9,0,7);ctx.fill()}
     if(kind==='split'){ctx.fillStyle=col;for(const [a,b] of [[1,-3.2],[1,3.2],[-2,-3.2],[-2,3.2]]){ctx.beginPath();ctx.arc(a,b,1.3,0,Math.PI*2);ctx.fill()}}   // Nov 23 (David): splitter — its four warheads ride outside the body
     const fl=4+Math.random()*3;ctx.fillStyle='rgba(255,170,60,.9)';ctx.beginPath();ctx.moveTo(-6,-1.6);ctx.lineTo(-6-fl,0);ctx.lineTo(-6,1.6);ctx.closePath();ctx.fill();
     ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(-6,-1.5);ctx.lineTo(-8,-4);ctx.lineTo(-3.5,-1.5);ctx.moveTo(-6,1.5);ctx.lineTo(-8,4);ctx.lineTo(-3.5,1.5);ctx.fill();
@@ -3574,13 +3574,13 @@ function leakDebris(dt){for(const s of ships){if(s.dead||!s.px)continue;const L=
   fx.push({type:'deb',x:wx,y:wy,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,t:1.4+Math.random()*1.4,max:2.8,rot:Math.random()*7,vr:(Math.random()-.5)*6,sz:ember?1.2:1.4+Math.random()*1.6,color:ember?'#ffb060':['#8b9098','#6d727a','#a3a8b0'][Math.floor(Math.random()*3)],ember})}}
 function drawShip(s,pos,ang,alpha){const dpr=devicePixelRatio,X=sx(pos.x),Y=sy(pos.y),sc=Math.max(cam.s*.75,.35*dpr)*(s.d.spr||1);const PT=P&&!P.dead?tgt(P):null;
   const g=genLvl(s),sh=s.shield+reinfAmt(s);if(g>0&&sh>0&&!G3){ctx.beginPath();ctx.arc(X,Y,42*sc,0,7);ctx.strokeStyle=`rgba(88,184,255,${.12+.4*Math.min(1,sh/s.d.shield)*g+(s.flash||0)})`;ctx.lineWidth=(1.5+(reinfAmt(s)>0?2:0)+(s.flash||0)*8)*dpr;ctx.stroke()}
-  {const dr=1-.5*Math.abs(Math.sin((s.roll||0)*Math.PI/2));s.drawRoll=s.drawRoll==null?dr:s.drawRoll+(dr-s.drawRoll)*.2}   /* Dec 9: a ship on its side shows a narrower hull (the side profiles are not in the game yet) */
-  if(!b3on()){ctx.save();ctx.translate(X,Y);ctx.rotate(ang);ctx.scale(sc,sc*s.drawRoll);{const L=dmgLvlV(s);drawSprite(ctx,s.d,s.color,L,sc,dpr,L?dmgVar(s,L):0,plateLvls(s))}
+  if(!TACV){const dr=1-.5*Math.abs(Math.sin((s.roll||0)*Math.PI/2));s.drawRoll=s.drawRoll==null?dr:s.drawRoll+(dr-s.drawRoll)*.2}   /* Dec 9: a ship on its side shows a narrower hull (the side profiles are not in the game yet) */
+  if(!b3on()){ctx.save();ctx.translate(X,Y);ctx.rotate(ang);ctx.scale(sc,sc*(TACV?1:s.drawRoll)   /* Dec 19 (David): "No squished sprite for a rolled ship in tac display" */);{const L=dmgLvlV(s);drawSprite(ctx,s.d,s.color,L,sc,dpr,L?dmgVar(s,L):0,plateLvls(s))}
   if(s.burnFx>0){ctx.fillStyle=`rgba(255,180,90,${s.burnFx})`;ctx.beginPath();ctx.moveTo(-36,-5);ctx.lineTo(-52-Math.random()*8,0);ctx.lineTo(-36,5);ctx.closePath();ctx.fill()}
   /* Dec 12 (David): thruster fire in 2D too — a reverse burn fires the fore thrusters, a pivot or spin burn one bow thruster and the opposite stern thruster, a roll burn the axial thrusters */
   if(s.thr3&&s.thr3.t>0&&s.thr3.k){const k=s.thr3.k,al=Math.min(1,s.thr3.t*1.6),puff=(x,y,dx,dy)=>{const L=10+Math.random()*6;ctx.beginPath();ctx.moveTo(x-dy*2.6,y+dx*2.6);ctx.lineTo(x+dx*L,y+dy*L);ctx.lineTo(x+dy*2.6,y-dx*2.6);ctx.closePath();ctx.fill()};ctx.fillStyle=`rgba(190,224,255,${al})`;
     if(k==='rev'){puff(28,-6,1,0);puff(28,6,1,0)}else if(k==='pivR'){puff(22,-8,0,-1);puff(-26,8,0,1)}else if(k==='pivL'){puff(22,8,0,1);puff(-26,-8,0,-1)}else if(k==='rollR'||k==='rollL'){puff(-4,-10,0,-1);puff(-4,10,0,1)}}
-  ctx.restore()}ctx.fillStyle=s.color;ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillStyle=REL[rel(s)];if(!CINE&&!G3&&(cam.s/dpr>=.55||s===P||s===PT)){const nm=s.name+(s.roll?(d=>d===180?'  ⟲180°':d<180?'  ⤾'+d+'°':'  ⤿'+(360-d)+'°')(rollDeg(s)):'')+(own(s)?(s.ai?' (AI)':''):'')+(nTeams()>2&&!fr(s)?' ['+TLET[s.team]+']':'')+(fr(s)&&!own(s)?(s.owner!=null?' (P'+(s.owner+1)+')':' (ally)'):''),ly=Y+48*sc+8*dpr;
+  ctx.restore()}ctx.fillStyle=s.color;ctx.font=`${11*dpr}px monospace`;ctx.textAlign='center';ctx.fillStyle=REL[rel(s)];if(!CINE&&!G3&&!TACV&&(cam.s/dpr>=.55||s===P||s===PT)){   /* (the tactical display writes names and speeds itself, last, so nothing covers them) */const nm=s.name+(s.roll?(d=>d===180?'  ⟲180°':d<180?'  ⤾'+d+'°':'  ⤿'+(360-d)+'°')(rollDeg(s)):'')+(own(s)?(s.ai?' (AI)':''):'')+(nTeams()>2&&!fr(s)?' ['+TLET[s.team]+']':'')+(fr(s)&&!own(s)?(s.owner!=null?' (P'+(s.owner+1)+')':' (ally)'):''),ly=Y+48*sc+8*dpr;
     {const vt=`  v ${vlen(s.vq,s.vr)}`;ctx.font=`bold ${12*dpr}px monospace`;const w1=ctx.measureText(nm).width,w2=ctx.measureText(vt).width,x0=X-(w1+w2)/2;ctx.textAlign='left';ctx.fillText(nm,x0,ly);ctx.fillStyle=REL2[rel(s)];ctx.fillText(vt,x0+w1,ly);ctx.textAlign='center';const rt=rotLabel(s);if(rt){ctx.font=`${11*dpr}px monospace`;ctx.fillText(rt,X,ly+14*dpr)}}}   /* Dec 12 (David): the ship's current rotation, under its name *//* speed after every ship's name: enemies yellow, yours light blue (Nov 20, David) */if(PT===s&&!CINE&&!G3){ctx.strokeStyle='#ffd24d';ctx.lineWidth=1.5*dpr;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(X,Y,52*sc,0,7);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1}}
 
 // ---- flow: fleet builder ----
@@ -6235,6 +6235,7 @@ const B3Z=22,B3NAMES={off:'2D',top:'3D Overhead',chase:'3D Chase',free:'3D Free'
 let G3=null;                                            // set while the 2D map is being drawn onto the hex plane's texture
 /* the warning shown beside a ship in the fleet builder while the 3D view is switched on */
 const b3Warn=k=>B3PREF!=='off'&&!SY_modelFor(k)?' <span style="color:#ffcf7a;font-weight:normal;font-size:11px" title="No 3D model exists for this ship yet. A battle that includes it is shown in 2D.">⚠ no 3D model — battle will be 2D</span>':'';
+const B3MIN=()=>Math.min(devicePixelRatio||1,1);   /* the lowest resolution Chase and Free may draw at: one drawn pixel per screen pixel */
 const b3on=()=>B3MODE!=='off'&&!!B3&&B3.ready&&!TACV;   /* (not while the tactical display draws the 2D map for itself) */          // the 2D renderer skips ships, missiles and shots while this is true
 function setB3(mode,quiet,auto){if(!auto){B3PREF=mode;try{localStorage.setItem('shtB3v2',mode)}catch(e){}if(B3FLOP&&mode!=='off'){b3Buttons();if(typeof toast==='function')toast('This battle has a ship with no 3D model yet, so it stays in 2D. Your choice ('+B3NAMES[mode]+') applies from the next battle.');return}}B3MODE=mode;b3Buttons();
   if(mode!=='off'&&!B3){B3={ready:false};load3D().then(b3Init).catch(e=>{B3=null;B3MODE='off';b3Buttons();if(typeof toast==='function')toast('The 3D view could not be loaded (it needs an internet connection the first time).')})}
@@ -6385,8 +6386,10 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   /* Dec 12 (David: Chase and Free still stutter on his PC, Overhead does not). Those two views fill the whole screen with the hex plane, which Overhead does not draw, so they cost the graphics card far more.
      The view now measures its own frame time and, when it is not keeping up, draws at a lower resolution (down to 0.75x) until it does. (The on-screen frame-rate readout was removed Dec 13 once the stutter was found.) */
   {const tn=performance.now();if(b.pt){const d=Math.min(250,tn-b.pt);b.fa=(b.fa||16)*.93+d*.07;b.fw=Math.max(b.fw||0,d)}b.pt=tn;
-    if(b.sc3==null)b.sc3=Math.min(dpr,1.5);if(b.mode0!==B3MODE){b.mode0=B3MODE;b.fa=16;b.slow=0}
-    if(!top&&b.frame%45===0){if(b.fa>21)b.slow=(b.slow||0)+1;else b.slow=0;if(b.slow>=2&&b.sc3>.75){b.sc3=Math.max(.75,b.sc3-.25);b.slow=0;b.fa=16}}
+    if(b.sc3==null)b.sc3=Math.min(dpr,1.5);if(b.sc3<B3MIN())b.sc3=B3MIN();if(b.mode0!==B3MODE){b.mode0=B3MODE;b.fa=16;b.slow=0}
+    if(!top&&b.frame%45===0){if(b.fa>21)b.slow=(b.slow||0)+1;else b.slow=0;if(b.slow>=2&&b.sc3>B3MIN()){b.sc3=Math.max(B3MIN(),b.sc3-.25);b.slow=0;b.fa=16}
+      /* Dec 19 (David): "Graphics in chase mode blurry. Tighten them up." — it never draws below the screen's own resolution now (it used to drop to 0.75x and stay there), and it goes back up when it has time to spare */
+      if(b.fa<13)b.fast=(b.fast||0)+1;else b.fast=0;if(b.fast>=4&&b.sc3<Math.min(dpr,1.5)){b.sc3=Math.min(Math.min(dpr,1.5),b.sc3+.25);b.fast=0;b.fa=16}}
     const want=top?Math.min(dpr,2):b.sc3;if(b.pr!==want){b.pr=want;b.R.setPixelRatio(want);b.w=0}
 }
   if(b.w!==w||b.h!==h){b.w=w;b.h=h;b.R.setSize(w,h)}
@@ -6566,7 +6569,7 @@ try{const j=JSON.parse(localStorage.getItem('shtTac')||'null');if(j){if(j.mode==
 function tacSave(){try{localStorage.setItem('shtTac',JSON.stringify({mode:TAC.mode,ori:TAC.ori}))}catch(e){}}
 function tacInit(){if(TAC.el)return;
   const st=document.createElement('style');st.textContent='#tac{position:fixed;z-index:29;display:none;background:#04070c;border:1px solid #3a4a5c;border-radius:0 0 0 8px;box-shadow:0 2px 10px #000a;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:auto;box-sizing:border-box}'
-    +'#tac canvas{display:block;cursor:pointer}#tac.big{z-index:3;border-color:#ffd24d;border-radius:0;box-shadow:none}body.mob #tac.big{z-index:30}#tac.big canvas{cursor:grab}#tac.big canvas.drag{cursor:grabbing}#tac.inl{position:static;border-radius:8px;margin-bottom:4px;visibility:visible}'
+    +'#tac canvas{display:block;cursor:pointer}#tac.big{z-index:3;border-color:#ffd24d;border-radius:0;box-shadow:none}body.mob #tac.big{z-index:30}#tac.big canvas{cursor:grab}#tac.big canvas.drag{cursor:grabbing}#rside.tacp{overflow-y:auto;overflow-x:hidden}#rside.tacp>*:not(#log){flex-shrink:0}#rside.tacp #log{flex:1 0 90px}#tac.inl{position:static;border-radius:8px;margin-bottom:4px;visibility:visible}'
     +'#tacbar{display:flex;gap:3px;padding:3px;justify-content:center;background:#0b121b}#tacbar button{font:11px monospace;color:#cfe3f5;background:#16222f;border:1px solid #2f4254;border-radius:5px;padding:3px 6px;cursor:pointer;flex:1;white-space:nowrap}#tacbar .tz{flex:0 0 26px;font-weight:bold;padding:3px 0}'
     +'#tac.big #tacbar{position:absolute;left:6px;top:6px;background:#0b121bd9;border:1px solid #2f4254;border-radius:7px}#tac.big #tacbar button{font-size:13px;padding:6px 10px;flex:0 1 auto}#tac.big #tacbar .tz{flex:0 0 36px;padding:6px 0}'
     +'#tacx{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:1px solid #ffd24d;background:#0b121be6;color:#ffd24d;font:bold 18px monospace;cursor:pointer;display:none}#tac.big #tacx{display:block}';
@@ -6592,8 +6595,8 @@ function tacBig(on){TAC.big=on;TAC.pan={x:0,y:0};TAC.zoom=1;TAC.drag=null;TAC.el
 /* whose display it is: the ship you have selected; with none (every ship on AI, or yours lost), the ship it last followed, then the first of your ships alive, then of your side */
 function tacMe(){if(typeof P!=='undefined'&&P&&!P.dead)return TAC.me=P;if(TAC.me&&!TAC.me.dead&&ships.includes(TAC.me))return TAC.me;
   return TAC.me=ships.find(s=>!s.dead&&own(s))||ships.find(s=>!s.dead&&s.team===MYTEAM)||ships.find(s=>!s.dead)||null}
-function tacPush(h){   /* the right-hand panel starts below the small display (desktop) */
-  const rs=document.getElementById('rside'),mob=typeof MOB!=='undefined'&&MOB,v=h&&!mob?h+'px':'';if(rs&&rs.style.top!==v)rs.style.top=v}
+function tacPush(h){   /* the right-hand panel starts below the small display (desktop); being shorter, it scrolls, so everything in it can still be reached */
+  const rs=document.getElementById('rside'),mob=typeof MOB!=='undefined'&&MOB,v=h&&!mob?h+'px':'';if(rs&&rs.style.top!==v){rs.style.top=v;rs.classList.toggle('tacp',!!v)}}
 function tacFrame(){requestAnimationFrame(tacFrame);
   const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select'&&!(typeof CINE!=='undefined'&&CINE);
   if(!on){if(TAC.el&&TAC.el.style.display!=='none'){TAC.el.style.display='none';if(TAC.big)tacBig(false);tacPush(0)}return}
@@ -6605,10 +6608,10 @@ function tacFrame(){requestAnimationFrame(tacFrame);
       s.left=L+'px';s.top='0px';s.right='auto';W=Math.max(120,innerWidth-L-R-2);H=Math.max(120,innerHeight-B-2);s.width=(W+2)+'px';tacPush(0)}
     else if(col){   /* a phone: at the top of the right-hand column, so the buttons and the target card move down */
       if(el.parentNode!==col)col.insertBefore(el,col.firstChild);el.classList.add('inl');W=Math.round(Math.min(170,innerWidth*.42));H=Math.round(W*.86);s.left=s.top=s.right='';s.width=(W+2)+'px'}
-    else{if(el.parentNode!==document.body)document.body.appendChild(el);el.classList.remove('inl');W=326;H=236;s.left='auto';s.right='0px';s.top='0px';s.width=(W+2)+'px';tacPush(H+(bar.offsetHeight||28)+6)}
+    else{if(el.parentNode!==document.body)document.body.appendChild(el);el.classList.remove('inl');W=326;H=206;s.left='auto';s.right='0px';s.top='0px';s.width=(W+2)+'px';tacPush(H+(bar.offsetHeight||28)+6)}
     if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px'}
     s.display='block'}
-  if(!TAC.big&&TAC.tick%2)return;   /* the small display redraws every other frame */
+  if(!TAC.big&&TAC.tick%3)return;   /* the small display redraws every third frame, to leave the graphics card's time to the 3D view */
   tacDraw(cv,dpr)}
 function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,big=TAC.big,me=tacMe();
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.fillStyle='#04070c';c.fillRect(0,0,Wc,Hc);
@@ -6629,8 +6632,24 @@ function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,bi
     c.save();render();c.restore()}
   catch(e){if(!TAC.err){TAC.err=1;console.error('tactical display',e)}}
   finally{delete c.fillText;delete c.strokeText;ctx=o.ctx;W=o.W;Hh=o.Hh;stars=o.stars;G3=o.G3;cam.x=o.cx;cam.y=o.cy;cam.s=o.cs;TACV=null}
-  /* captions: which way is up, and the range to the target */
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.setLineDash([]);c.textBaseline='alphabetic';
+  /* Dec 19 (David): "Current distance on tac display should override any other stuff. so too ship velocities. Number of missiles should display below that other information if they overlap."
+     The range, and every ship's name and speed, are written here, after the map, on a dark backing, so nothing covers them; a missile-stack count that would sit on one of them is moved down under it. */
+  {const cr=Math.cos(rot),sr=Math.sin(rot),S=p=>{const dx=(p.x-cx)*k,dy=(p.y-cy)*k;return{x:Wc/2+px+dx*cr-dy*sr,y:Hc/2+py+dx*sr+dy*cr}},PR=[],LAB=[],fs=(big?12:11)*dpr,lh=fs+3*dpr;
+    const put=(parts,x,y,bold)=>{c.font=`${bold?'bold ':''}${fs}px monospace`;const w=parts.reduce((a,q)=>a+c.measureText(q[0]).width,0),r={x:x-w/2-3*dpr,y:y-fs,w:w+6*dpr,h:lh};for(let n=0;n<6;n++){const hit=PR.find(q=>r.x<q.x+q.w&&r.x+r.w>q.x&&r.y<q.y+q.h&&r.y+r.h>q.y);if(!hit)break;y+=hit.y+hit.h-r.y+dpr;r.y=y-fs}   /* two of these never share a spot: the later one steps down */
+      PR.push(r);LAB.push({parts,x:x-w/2,y,bold,r});return y};
+    for(const s of ships){if(s.dead)continue;const p=S(posOf(s)),sc=Math.max(k*.75*(s.d.spr||1),.35*dpr),ly=p.y+48*sc+8*dpr,full=s===me||s===t||k/dpr>=.55;if(p.x<-40||p.y<-40||p.x>Wc+40||p.y>Hc+40)continue;
+      const nm=full?s.name+(s.roll?(d=>d===180?'  ⟲180°':d<180?'  ⤾'+d+'°':'  ⤿'+(360-d)+'°')(rollDeg(s)):'')+(own(s)?(s.ai?' (AI)':''):'')+(nTeams()>2&&!fr(s)?' ['+TLET[s.team]+']':'')+(fr(s)&&!own(s)?(s.owner!=null?' (P'+(s.owner+1)+')':' (ally)'):'')+'  ':'';
+      const y1=put([[nm,REL[rel(s)]],['v '+vlen(s.vq,s.vr),REL2[rel(s)]]],p.x,ly,true);const rt=full&&typeof rotLabel==='function'?rotLabel(s):'';if(rt)put([[rt,REL2[rel(s)]]],p.x,y1+lh,false)}
+    if(tp){const a=S(mp),b=S(tp);put([[(t.q!=null&&me.q!=null?hexDist(me,t):Math.round(dT/HS))+' hexes','#e6f1fb']],(a.x+b.x)/2,(a.y+b.y)/2-4*dpr,true)}
+    /* missile stacks: missiles within ~10 px of each other, same side and kind, share one count */
+    const R2=(10*dpr)**2,G=[];for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const q=S(posOf(m)),kk=(m.owner.team)+(m.intercept?'i':m.dorm?'d':'m');let g=G.find(g=>g.k===kk&&(g.x-q.x)**2+(g.y-q.y)**2<R2);if(!g)G.push(g={k:kk,x:q.x,y:q.y,n:0,o:m.owner});g.n++}
+    c.font=`bold ${(big?11:10)*dpr}px monospace`;c.textAlign='left';
+    for(const g of G){if(g.n<2)continue;const tx='×'+g.n+(g.k.endsWith('i')?' int':g.k.endsWith('d')?' dark':''),w=c.measureText(tx).width+6*dpr,h=13*dpr;let x=g.x+6*dpr,y=g.y-12*dpr;
+      for(let n=0;n<8;n++){const hit=PR.find(r=>x<r.x+r.w&&x+w>r.x&&y<r.y+r.h&&y+h>r.y);if(!hit)break;y=hit.y+hit.h+2*dpr}PR.push({x,y,w,h});
+      c.fillStyle='rgba(5,10,16,.85)';c.fillRect(x,y,w,h);c.strokeStyle=own(g.o)?'#7fd17f':fr(g.o)?'#6fb6ff':'#ff9a4d';c.lineWidth=dpr;c.strokeRect(x,y,w,h);c.fillStyle=c.strokeStyle;c.fillText(tx,x+3*dpr,y+h-3.5*dpr)}
+    for(const L of LAB){c.font=`${L.bold?'bold ':''}${fs}px monospace`;c.fillStyle='rgba(4,7,12,.8)';c.fillRect(L.r.x,L.r.y,L.r.w,L.r.h);let x=L.x;c.textAlign='left';for(const [tx,col] of L.parts){c.fillStyle=col;c.fillText(tx,x,L.y);x+=c.measureText(tx).width}}}
+  /* captions: which way is up, and the range to the target */
   const cap=(tx,x,y,al,col)=>{c.font=`bold ${(big?12:10)*dpr}px monospace`;c.textAlign=al;const w=c.measureText(tx).width,x0=al==='center'?x-w/2:al==='right'?x-w:x;c.fillStyle='#04070cc0';c.fillRect(x0-3*dpr,y-(big?12:10)*dpr,w+6*dpr,(big?16:13)*dpr);c.fillStyle=col;c.fillText(tx,x,y)};
   cap(TAC.ori==='obj'?'N ▲':'BOW ▲',Wc/2,(big?18:12)*dpr,'center','#9fb6ca');
   cap(tp?(big?'Target: '+(t.name||'craft')+' · ':'')+(t.q!=null&&me.q!=null&&typeof hexDist==='function'?hexDist(me,t):Math.round(dT/HS))+' hex':'no target',5*dpr,Hc-6*dpr,'left','#ffd24d');
