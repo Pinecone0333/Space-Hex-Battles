@@ -4209,8 +4209,10 @@ window.SY_viewer=function(THREE,OrbitControls,stage){
     model.pds.forEach(p=>p.visible=true);const b=new THREE.Box3().setFromObject(model.ship);b.getCenter(C);rad=b.getSize(new THREE.Vector3()).length()/2;
     model.pds.forEach(p=>p.visible=pdOn);api.paint(colOn);
     grid.position.set(Math.round(C.x),0,b.min.z-.02);ctl.target.copy(C);ctl.minDistance=rad*.35;ctl.maxDistance=rad*12;
-    const tall=cam.aspect<1?1.75:1,d=rad*2.9*tall;VIEWS={q:[C.x+rad*1.45*tall,C.y-rad*1.55*tall,C.z+rad*1.0*tall],top:[C.x,C.y,C.z+d],side:[C.x,C.y-d,C.z],front:[C.x+d,C.y,C.z],rear:[C.x-d,C.y,C.z]};api.view('q',true);api.setPins([])};
-  api.view=function(k,now){const p=VIEWS[k];if(!p)return;cam.up.set(k==='top'?1:0,0,k==='top'?0:1);if(now){cam.position.set(...p);fly=null;ctl.update()}else fly={to:new THREE.Vector3(...p),t:0,from:cam.position.clone()}};
+    api.frame();api.view('q',true);api.setPins([])};
+  /* the preset camera positions for the ship on show, for the pane's present shape (Dec 18: also called when the Shipyard splits the view in two) */
+  api.frame=function(){const tall=cam.aspect<1?1.75:cam.aspect<1.35?1.3:1,d=rad*2.9*tall;VIEWS={q:[C.x+rad*1.45*tall,C.y-rad*1.55*tall,C.z+rad*1.0*tall],top:[C.x,C.y,C.z+d],side:[C.x,C.y-d,C.z],front:[C.x+d,C.y,C.z],rear:[C.x-d,C.y,C.z]}};
+  api.view=function(k,now,mul=1){const p0=VIEWS[k];if(!p0)return;const p=[C.x+(p0[0]-C.x)*mul,C.y+(p0[1]-C.y)*mul,C.z+(p0[2]-C.z)*mul];   /* mul: stand that many times further off (the Shipyard's same-scale comparison) */cam.up.set(k==='top'?1:0,0,k==='top'?0:1);if(now){cam.position.set(...p);fly=null;ctl.update()}else fly={to:new THREE.Vector3(...p),t:0,from:cam.position.clone()}};
   api.paint=function(on){colOn=on;if(!cur)return;for(const [m,c,e] of cur.HI){m.color.setHex(on?c:cur.base);m.emissive.setHex(on?e:0);m.metalness=on?.5:.25;m.roughness=on?.45:.55}};
   api.setPD=function(on){pdOn=on;if(cur)cur.pds.forEach(p=>p.visible=on)};
   api.setGrid=function(on){grid.visible=on};
