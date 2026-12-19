@@ -3357,7 +3357,8 @@ function fitBar(){const bar=document.getElementById('bar'),help=document.getElem
   {const b3=document.getElementById('b3bar'),rs=document.getElementById('rside');let y=5;if(help&&help.offsetHeight)y+=help.offsetHeight+5;if(b3){const s3=b3.style;s3.top='auto';s3.left='auto';s3.transform='none';s3.right='5px';s3.bottom=y+'px';s3.width='318px';s3.flexWrap='wrap';s3.boxSizing='border-box';if(b3.offsetHeight&&s3.display!=='none')y+=b3.offsetHeight+5}if(rs)rs.style.bottom=y+'px'}
   const need=bar.offsetWidth;if(!need)return;const k=Math.min(1,avail/need),t=`translateX(-50%) scale(${k.toFixed(3)})`;if(st.transform!==t)st.transform=t}
 if(typeof document!=='undefined'){addEventListener('resize',()=>fitBar());const go=()=>{const bar=document.getElementById('bar');if(!bar){setTimeout(go,300);return}new MutationObserver(()=>requestAnimationFrame(fitBar)).observe(bar,{childList:true,attributes:true,attributeFilter:['class']});setInterval(fitBar,700);fitBar()};setTimeout(go,0)}
-const vcx=()=>G3?G3.cx:SIDE()+(W-SIDE()-RSIDE())/2,vcy=()=>G3?G3.cy:(Hh-BAR())/2;   /* Dec 11: G3 = the 3D view drawing this map onto its hex plane */
+let TACV=null;   /* Dec 19: set while the tactical display (radar.js) is drawing this map onto its own canvas — its centre, and a sign to draw the ships here although a 3D view is on */
+const vcx=()=>TACV?TACV.cx:G3?G3.cx:SIDE()+(W-SIDE()-RSIDE())/2,vcy=()=>TACV?TACV.cy:G3?G3.cy:(Hh-BAR())/2;   /* Dec 11: G3 = the 3D view drawing this map onto its hex plane */
 const sx=x=>(x-cam.x)*cam.s+vcx(),sy=y=>(y-cam.y)*cam.s+vcy();
 function inCam(x,y,m=120){const X=sx(x),Y=sy(y);return X>-m&&Y>-m&&X<innerWidth+m&&Y<innerHeight+m}
 const animK=()=>phase==='moving'?clamp(animT/ANIM,0,1):1;
@@ -3439,7 +3440,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
     ctx.beginPath();ctx.moveTo(sx(p.x),sy(p.y));ctx.arc(sx(p.x),sy(p.y),R0*cam.s,a0-Math.PI/3,a0+Math.PI/3);ctx.closePath();ctx.fill();ctx.stroke();ctx.setLineDash([]);
     for(const e of ships){if(e.dead||e.team===s.team)continue;const q=posOf(e),inn=Math.abs(norm(Math.atan2(q.y-p.y,q.x-p.x)-a0))<=Math.PI/3+1e-6;ctx.strokeStyle=inn?'rgba(90,230,140,.9)':'rgba(255,90,90,.9)';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.arc(sx(q.x),sy(q.y),16*devicePixelRatio,0,Math.PI*2);ctx.stroke()}
     ctx.restore()}
-  if(!G3)easeHeadings();
+  if(!G3&&!TACV)easeHeadings();   /* the tactical display is a second drawing of the same frame: headings ease once */
   for(const s of ships)if(!s.dead||hulkShown(s)){
     if(!B3ON&&evading(s)&&jinkP(s)<1)drawJink(s,posOf(s),s.drawAng);else drawShip(s,posOf(s),s.drawAng,1)}
   if(typeof drawWings==='function')drawWings();
@@ -6234,7 +6235,7 @@ const B3Z=22,B3NAMES={off:'2D',top:'3D Overhead',chase:'3D Chase',free:'3D Free'
 let G3=null;                                            // set while the 2D map is being drawn onto the hex plane's texture
 /* the warning shown beside a ship in the fleet builder while the 3D view is switched on */
 const b3Warn=k=>B3PREF!=='off'&&!SY_modelFor(k)?' <span style="color:#ffcf7a;font-weight:normal;font-size:11px" title="No 3D model exists for this ship yet. A battle that includes it is shown in 2D.">⚠ no 3D model — battle will be 2D</span>':'';
-const b3on=()=>B3MODE!=='off'&&!!B3&&B3.ready;          // the 2D renderer skips ships, missiles and shots while this is true
+const b3on=()=>B3MODE!=='off'&&!!B3&&B3.ready&&!TACV;   /* (not while the tactical display draws the 2D map for itself) */          // the 2D renderer skips ships, missiles and shots while this is true
 function setB3(mode,quiet,auto){if(!auto){B3PREF=mode;try{localStorage.setItem('shtB3v2',mode)}catch(e){}if(B3FLOP&&mode!=='off'){b3Buttons();if(typeof toast==='function')toast('This battle has a ship with no 3D model yet, so it stays in 2D. Your choice ('+B3NAMES[mode]+') applies from the next battle.');return}}B3MODE=mode;b3Buttons();
   if(mode!=='off'&&!B3){B3={ready:false};load3D().then(b3Init).catch(e=>{B3=null;B3MODE='off';b3Buttons();if(typeof toast==='function')toast('The 3D view could not be loaded (it needs an internet connection the first time).')})}
   if(B3&&B3.ready){B3.needCam=true;B3.el.style.pointerEvents=mode==='top'||mode==='off'?'none':'auto';B3.ctl.enabled=mode==='chase'||mode==='free';B3.ctl.enablePan=mode==='free'}
@@ -6545,101 +6546,95 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
     else if(ty==='ghost'){const g=typeof ghostPos==='function'?ghostPos(f):f;b3MslSet(b.msl.get(),g.x,-g.y,Z,f.h||0,f.col,f.ic,'',1)}}
   b.txts.end();b.rods.end();b.balls.end();b.rings.end();b.msl.end();b.bits.end();b.puffs.end()}
 
-/* Space Hex Tactics — the tactical radar (Dec 19, David):
+/* Space Hex Tactics — the tactical display (Dec 19, David):
    "Chase mode is epic and cool. However … I need to check my vector when moving, and overhead is far better for that than chase. We are going to fix that problem by building a tactical radar display
     in the upper right that displays vectors and velocities from an overhead perspective. Clicking on it will expand the view."
-   • Shown whenever the battle is in a 3D view. Every ship is drawn as its miniature 2D sprite with its velocity vector and speed; missiles and craft are small dots.
-   • Two ranges: "360" — your ship dead centre, wide enough to see your target; "Track" — your ship at one edge of the display and the target at the other.
-   • Two orientations: "Objective" — north up, as on the 2D map; "Subjective" — your bow up.
-   • Your own ship also shows what this turn's movement orders will do: the velocity she will have (dashed yellow arrow) and where her bow will point (dashed yellow line with a chevron).
-   • Click the display to expand it; expanded, drag to move the view (wheel or the +/− buttons to zoom), and the × shrinks it again.
-   The radar only reads the game (ships, missiles, craft, orders); it changes nothing. */
-let TAC={mode:'360',ori:'obj',big:false,pan:{x:0,y:0},zoom:1,el:null,cv:null,drag:null,tick:0};
+   Later the same day: "Tactical display should have all the same information as overhead, including a hex grid. Also, I should be able to scroll in and out on it without fullscreening it. Also, I should
+    have the option to select my weapon arcs and see them displayed even when it IS in fullscreen, and the enemy's weapon arcs too. In other words, fullscreen should still present the displays of me and my
+    target. Also, put it all the way in the upper right corner and move the rest of the right display down to make room. Also, it should still display if I give my ship to AI control".
+   So the display IS the 2D overhead map: it calls the game's own 2D map renderer (render() in impulse.js) onto its own canvas with its own camera, which gives the hex grid, sprites, names, speeds, spin and
+   roll notes, drift arrows, projected bow, weapon arcs (yours and the enemy's), missile stacks, craft, fire orders and shots, exactly as the 2D view draws them.
+   • Shown whenever the battle is in a 3D view, in the top right corner; the right-hand panel starts below it (on a phone it sits at the top of the right-hand column, above the buttons and the target card).
+   • Range: "360" — your ship dead centre, wide enough to see your target; "Track" — your ship at one edge and the target at the other.
+   • View: "Objective" — north up; "Subjective" — your bow up (the map turns, the lettering stays upright).
+   • Wheel (or −/+) zooms it at either size. Click it to expand it over the battle view only — both side panels, the orders bar and so the arc buttons stay in reach; expanded, drag to move the map;
+     × (or Esc) shrinks it.
+   • It follows your selected ship, or, with every ship handed to the AI, the first of your ships still alive.
+   It only reads the game; it changes nothing. TACV (declared in impulse.js) is set while it draws: it gives the 2D renderer this canvas's centre and tells it to draw ships although a 3D view is on. */
+let TAC={mode:'360',ori:'obj',big:false,pan:{x:0,y:0},zoom:1,el:null,cv:null,drag:null,tick:0,me:null};
 try{const j=JSON.parse(localStorage.getItem('shtTac')||'null');if(j){if(j.mode==='360'||j.mode==='trk')TAC.mode=j.mode;if(j.ori==='obj'||j.ori==='sub')TAC.ori=j.ori}}catch(e){}
 function tacSave(){try{localStorage.setItem('shtTac',JSON.stringify({mode:TAC.mode,ori:TAC.ori}))}catch(e){}}
 function tacInit(){if(TAC.el)return;
-  const st=document.createElement('style');st.textContent='#tac{position:fixed;z-index:29;display:none;background:#060b11e6;border:1px solid #3a4a5c;border-radius:8px;box-shadow:0 2px 10px #000a;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}'
-    +'#tac canvas{display:block;cursor:pointer}#tac.big{z-index:60;border-color:#ffd24d}#tac.big canvas{cursor:grab}#tac.big canvas.drag{cursor:grabbing}'
-    +'#tacbar{display:flex;flex-wrap:wrap;gap:3px;padding:3px;justify-content:center;background:#0b121b}#tacbar button{font:11px monospace;color:#cfe3f5;background:#16222f;border:1px solid #2f4254;border-radius:5px;padding:3px 6px;cursor:pointer;flex:1;white-space:nowrap}'
-    +'#tac.big #tacbar button{font-size:13px;padding:6px 10px;flex:0 1 auto}#tacx{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:1px solid #ffd24d;background:#0b121be6;color:#ffd24d;font:bold 18px monospace;cursor:pointer;display:none}#tac.big #tacx{display:block}#tacbar .tz{display:none}#tac.big #tacbar .tz{display:block;min-width:38px;font-weight:bold}';
+  const st=document.createElement('style');st.textContent='#tac{position:fixed;z-index:29;display:none;background:#04070c;border:1px solid #3a4a5c;border-radius:0 0 0 8px;box-shadow:0 2px 10px #000a;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:auto;box-sizing:border-box}'
+    +'#tac canvas{display:block;cursor:pointer}#tac.big{z-index:3;border-color:#ffd24d;border-radius:0;box-shadow:none}body.mob #tac.big{z-index:30}#tac.big canvas{cursor:grab}#tac.big canvas.drag{cursor:grabbing}#tac.inl{position:static;border-radius:8px;margin-bottom:4px;visibility:visible}'
+    +'#tacbar{display:flex;gap:3px;padding:3px;justify-content:center;background:#0b121b}#tacbar button{font:11px monospace;color:#cfe3f5;background:#16222f;border:1px solid #2f4254;border-radius:5px;padding:3px 6px;cursor:pointer;flex:1;white-space:nowrap}#tacbar .tz{flex:0 0 26px;font-weight:bold;padding:3px 0}'
+    +'#tac.big #tacbar{position:absolute;left:6px;top:6px;background:#0b121bd9;border:1px solid #2f4254;border-radius:7px}#tac.big #tacbar button{font-size:13px;padding:6px 10px;flex:0 1 auto}#tac.big #tacbar .tz{flex:0 0 36px;padding:6px 0}'
+    +'#tacx{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:1px solid #ffd24d;background:#0b121be6;color:#ffd24d;font:bold 18px monospace;cursor:pointer;display:none}#tac.big #tacx{display:block}';
   document.head.appendChild(st);
   const el=document.createElement('div');el.id='tac';el.innerHTML='<canvas></canvas><button id="tacx" title="Shrink the tactical display">×</button><div id="tacbar"><button data-tac="mode"></button><button data-tac="ori"></button><button data-tac="out" class="tz" title="Zoom out">−</button><button data-tac="in" class="tz" title="Zoom in">+</button></div>';
   document.body.appendChild(el);TAC.el=el;TAC.cv=el.querySelector('canvas');
   el.querySelector('#tacx').addEventListener('click',e=>{e.stopPropagation();tacBig(false)});
-  el.querySelectorAll('[data-tac]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const k=b.dataset.tac;if(k==='in'||k==='out'){TAC.zoom=Math.max(.3,Math.min(8,TAC.zoom*(k==='in'?1.3:1/1.3)));return}if(k==='mode')TAC.mode=TAC.mode==='360'?'trk':'360';else TAC.ori=TAC.ori==='obj'?'sub':'obj';TAC.pan={x:0,y:0};TAC.zoom=1;tacSave();tacLabels()}));
+  el.querySelectorAll('[data-tac]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const k=b.dataset.tac;if(k==='in'||k==='out'){TAC.zoom=Math.max(.2,Math.min(12,TAC.zoom*(k==='in'?1.3:1/1.3)));return}
+    if(k==='mode')TAC.mode=TAC.mode==='360'?'trk':'360';else TAC.ori=TAC.ori==='obj'?'sub':'obj';TAC.pan={x:0,y:0};TAC.zoom=1;tacSave();tacLabels()}));
   const cv=TAC.cv;
-  cv.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TAC.big)return;TAC.drag={x:e.clientX,y:e.clientY,px:TAC.pan.x,py:TAC.pan.y};cv.classList.add('drag');try{cv.setPointerCapture(e.pointerId)}catch(_){}} );
+  cv.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TAC.big)return;TAC.drag={x:e.clientX,y:e.clientY,px:TAC.pan.x,py:TAC.pan.y};cv.classList.add('drag');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener('pointermove',e=>{if(!TAC.drag)return;TAC.pan={x:TAC.drag.px+(e.clientX-TAC.drag.x),y:TAC.drag.py+(e.clientY-TAC.drag.y)}});
-  const up=e=>{if(TAC.drag){TAC.drag=null;cv.classList.remove('drag')}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  const up=()=>{if(TAC.drag){TAC.drag=null;cv.classList.remove('drag')}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('click',e=>{e.stopPropagation();if(!TAC.big)tacBig(true)});
-  cv.addEventListener('wheel',e=>{if(!TAC.big)return;e.preventDefault();e.stopPropagation();TAC.zoom=Math.max(.3,Math.min(8,TAC.zoom*(e.deltaY<0?1.15:1/1.15)))},{passive:false});
+  cv.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();TAC.zoom=Math.max(.2,Math.min(12,TAC.zoom*(e.deltaY<0?1.15:1/1.15)))},{passive:false});   /* zooms at either size */
   for(const ev of['mousedown','mouseup','touchstart','touchend','dblclick','contextmenu'])el.addEventListener(ev,e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(TAC.big&&e.key==='Escape')tacBig(false)});
   tacLabels()}
-function tacLabels(){if(!TAC.el)return;const m=TAC.el.querySelector('[data-tac="mode"]'),o=TAC.el.querySelector('[data-tac="ori"]'),b=TAC.big&&innerWidth>=640,b2=TAC.big&&!b;
-  m.textContent=TAC.mode==='360'?(b?'Range: 360':'360'):(b?'Range: Target tracking':b2?'Target tracking':'Track');m.title='360: your ship at the centre, wide enough to see your target. Target tracking: your ship at one edge, the target at the other.';
-  o.textContent=TAC.ori==='obj'?(b?'View: Objective (north up)':b2?'Objective':'Objective'):(b?'View: Subjective (bow up)':b2?'Subjective':'Subjective');o.title='Objective: north up, as on the 2D map. Subjective: your bow up.'}
+function tacLabels(){if(!TAC.el)return;const m=TAC.el.querySelector('[data-tac="mode"]'),o=TAC.el.querySelector('[data-tac="ori"]'),b=TAC.big&&innerWidth>=640;
+  m.textContent=TAC.mode==='360'?(b?'Range: 360':'360'):(b?'Range: Target tracking':TAC.big?'Target tracking':'Track');m.title='360: your ship at the centre, wide enough to see your target. Target tracking: your ship at one edge, the target at the other.';
+  o.textContent=TAC.ori==='obj'?(b?'View: Objective (north up)':'Objective'):(b?'View: Subjective (bow up)':'Subjective');o.title='Objective: north up, as on the 2D map. Subjective: your bow up.'}
 function tacBig(on){TAC.big=on;TAC.pan={x:0,y:0};TAC.zoom=1;TAC.drag=null;TAC.el.classList.toggle('big',on);tacLabels();TAC.tick=0}
-function tacMe(){if(typeof P!=='undefined'&&P&&!P.dead)return P;const m=typeof mine==='function'?mine():[];return m[0]||null}
+/* whose display it is: the ship you have selected; with none (every ship on AI, or yours lost), the ship it last followed, then the first of your ships alive, then of your side */
+function tacMe(){if(typeof P!=='undefined'&&P&&!P.dead)return TAC.me=P;if(TAC.me&&!TAC.me.dead&&ships.includes(TAC.me))return TAC.me;
+  return TAC.me=ships.find(s=>!s.dead&&own(s))||ships.find(s=>!s.dead&&s.team===MYTEAM)||ships.find(s=>!s.dead)||null}
+function tacPush(h){   /* the right-hand panel starts below the small display (desktop) */
+  const rs=document.getElementById('rside'),mob=typeof MOB!=='undefined'&&MOB,v=h&&!mob?h+'px':'';if(rs&&rs.style.top!==v)rs.style.top=v}
 function tacFrame(){requestAnimationFrame(tacFrame);
   const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select'&&!(typeof CINE!=='undefined'&&CINE);
-  if(!on){if(TAC.el&&TAC.el.style.display!=='none'){TAC.el.style.display='none';if(TAC.big)tacBig(false)}return}
-  tacInit();const el=TAC.el,cv=TAC.cv,dpr=Math.min(2,devicePixelRatio||1),mob=typeof MOB!=='undefined'&&MOB;
-  /* where it sits: small — the upper right corner of the battle view (left of the right-hand panel on a desktop, under the status cards on a phone); expanded — most of the screen */
-  if(TAC.tick++%15===0||el.style.display==='none'){let W,H;const s=el.style;
-    if(TAC.big){const m=mob?6:24;s.left=m+'px';s.top=m+'px';s.right='auto';W=innerWidth-2*m-2;s.width=W+'px';H=innerHeight-2*m-2-(el.querySelector('#tacbar').offsetHeight||30)}
-    else{W=H=mob?Math.round(Math.min(150,innerWidth*.36)):196;let top=6,right=5;if(mob){for(const id of['mcardL','mcardR','mobtabs']){const c=document.getElementById(id);if(c){const r=c.getBoundingClientRect();if(r.height)top=Math.max(top,r.bottom+5)}}}
-      else{const rs=document.getElementById('rside');if(rs){const r=rs.getBoundingClientRect();if(r.width&&r.left>innerWidth/2)right=innerWidth-r.left+5}}
-      s.left='auto';s.right=right+'px';s.top=top+'px';s.width=W+'px'}
+  if(!on){if(TAC.el&&TAC.el.style.display!=='none'){TAC.el.style.display='none';if(TAC.big)tacBig(false);tacPush(0)}return}
+  tacInit();const el=TAC.el,cv=TAC.cv,dpr=devicePixelRatio||1,mob=typeof MOB!=='undefined'&&MOB;
+  if(TAC.tick++%15===0||el.style.display==='none'){let W,H;const s=el.style,bar=el.querySelector('#tacbar'),col=mob?document.querySelector('#mobtabs .mcol.mr'):null;
+    if(TAC.big){   /* over the battle view only: between the side panels and above the orders bar (a phone: the whole screen above the orders bar, under the cards and drawers) */
+      if(el.parentNode!==document.body)document.body.appendChild(el);el.classList.remove('inl');
+      const L=mob?0:(typeof SIDE==='function'?SIDE()/dpr:350),R=mob?0:(typeof RSIDE==='function'?RSIDE()/dpr:335),B=typeof BAR==='function'?BAR()/dpr:60;
+      s.left=L+'px';s.top='0px';s.right='auto';W=Math.max(120,innerWidth-L-R-2);H=Math.max(120,innerHeight-B-2);s.width=(W+2)+'px';tacPush(0)}
+    else if(col){   /* a phone: at the top of the right-hand column, so the buttons and the target card move down */
+      if(el.parentNode!==col)col.insertBefore(el,col.firstChild);el.classList.add('inl');W=Math.round(Math.min(170,innerWidth*.42));H=Math.round(W*.86);s.left=s.top=s.right='';s.width=(W+2)+'px'}
+    else{if(el.parentNode!==document.body)document.body.appendChild(el);el.classList.remove('inl');W=326;H=236;s.left='auto';s.right='0px';s.top='0px';s.width=(W+2)+'px';tacPush(H+(bar.offsetHeight||28)+6)}
     if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px'}
     s.display='block'}
   if(!TAC.big&&TAC.tick%2)return;   /* the small display redraws every other frame */
   tacDraw(cv,dpr)}
-function tacDraw(cv,dpr){const c=cv.getContext('2d'),W=cv.width,H=cv.height,big=TAC.big,me=tacMe(),t=me?tgt(me):null,tp=t&&!t.dead&&(t.n==null||t.n>0)?(t.px&&t.ppx!==undefined&&typeof posOf==='function'&&t.n==null?posOf(t):t.px):null;
-  c.setTransform(1,0,0,1,0,0);c.fillStyle='#060b11';c.fillRect(0,0,W,H);
-  if(!me){c.fillStyle='#7f93a6';c.font=`${11*dpr}px monospace`;c.textAlign='center';c.fillText('no ship',W/2,H/2);return}
-  const mp=posOf(me),ma=me.drawAng??fAng(me.f),rot=TAC.ori==='sub'?-Math.PI/2-ma:0,cr=Math.cos(rot),sr=Math.sin(rot),pad=(big?62:18)*dpr,half=Math.min(W,H)/2;
-  /* the window: 360 — centred on your ship, radius = range to the target (never under 6 hexes); track — centred between the two, your ship and the target at opposite edges */
+function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,big=TAC.big,me=tacMe();
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.fillStyle='#04070c';c.fillRect(0,0,Wc,Hc);
+  if(!me){c.fillStyle='#7f93a6';c.font=`${11*dpr}px monospace`;c.textAlign='center';c.fillText('no ship',Wc/2,Hc/2);return}
+  const t=tgt(me),tp=t&&!t.dead&&(t.n==null||t.n>0)?(t.n==null?posOf(t):t.px):null,mp=posOf(me),ma=me.drawAng??fAng(me.f),rot=TAC.ori==='sub'?-Math.PI/2-ma:0,pad=(big?70:26)*dpr,half=Math.min(Wc,Hc)/2;
+  /* the window: 360 — centred on your ship, out to the target (never under 6 hexes; 18 with no target); track — centred between the two, which sit at opposite edges along the display's full length */
   const dT=tp?Math.hypot(tp.x-mp.x,tp.y-mp.y):0;let cx=mp.x,cy=mp.y,k;
-  if(TAC.mode==='trk'&&tp&&dT>HS*.5){cx=(mp.x+tp.x)/2;cy=(mp.y+tp.y)/2;   /* the line between the two runs the full length of the display in whatever direction it lies: edge to edge across a square, top to bottom of a tall one */
-    const th=Math.atan2(tp.y-mp.y,tp.x-mp.x)+rot,ext=Math.min((W-2*pad)/Math.max(1e-6,Math.abs(Math.cos(th))),(H-2*pad)/Math.max(1e-6,Math.abs(Math.sin(th))));k=ext/Math.max(dT,HS*3)}
+  if(TAC.mode==='trk'&&tp&&dT>HS*.5){cx=(mp.x+tp.x)/2;cy=(mp.y+tp.y)/2;const th=Math.atan2(tp.y-mp.y,tp.x-mp.x)+rot,ext=Math.min((Wc-2*pad)/Math.max(1e-6,Math.abs(Math.cos(th))),(Hc-2*pad)/Math.max(1e-6,Math.abs(Math.sin(th))));k=ext/Math.max(dT,HS*3)}
   else k=(half-pad)/Math.max(dT>0?dT:HS*18,HS*6);
-  k*=TAC.zoom;const ox=W/2+TAC.pan.x*dpr,oy=H/2+TAC.pan.y*dpr,
-    S=p=>{const dx=(p.x-cx)*k,dy=(p.y-cy)*k;return{x:ox+dx*cr-dy*sr,y:oy+dx*sr+dy*cr}},V=v=>({x:(v.x*cr-v.y*sr)*k,y:(v.x*sr+v.y*cr)*k});
-  /* range rings round your ship (hexes) */
-  {const m=S(mp),hexPx=HS*k,want=(big?54:20)*dpr,steps=[1,2,5,10,20,50,100,200,500];let st=steps[steps.length-1];for(const v of steps)if(v*hexPx>=want){st=v;break}
-    c.strokeStyle='#1d3346';c.fillStyle='#4f6f8a';c.lineWidth=dpr;c.font=`${(big?11:9)*dpr}px monospace`;c.textAlign='left';const far=Math.hypot(W,H);
-    for(let i=1;i*st*hexPx<far;i++){c.beginPath();c.arc(m.x,m.y,i*st*hexPx,0,7);c.stroke();if(i<=4||big)c.fillText(i*st+'',m.x+3*dpr,m.y-i*st*hexPx-2*dpr)}
-    c.strokeStyle='#16283a';c.beginPath();c.moveTo(m.x-far,m.y);c.lineTo(m.x+far,m.y);c.moveTo(m.x,m.y-far);c.lineTo(m.x,m.y+far);c.stroke()}
-  const arrow=(a,b,col,dash,w)=>{const L=Math.hypot(b.x-a.x,b.y-a.y);if(L<1.5*dpr)return;c.strokeStyle=col;c.fillStyle=col;c.lineWidth=(w||1.5)*dpr;c.setLineDash(dash||[]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);
-    const an=Math.atan2(b.y-a.y,b.x-a.x),h=Math.min((big?9:6)*dpr,L*.6);c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-Math.cos(an-.42)*h,b.y-Math.sin(an-.42)*h);c.lineTo(b.x-Math.cos(an+.42)*h,b.y-Math.sin(an+.42)*h);c.closePath();c.fill()};
-  /* the line to the target and its range */
-  if(tp){const a=S(mp),b=S(tp);c.strokeStyle='#ffd24d55';c.lineWidth=dpr;c.setLineDash([3*dpr,5*dpr]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([])}
-  /* craft and missiles: dots */
-  if(typeof wings!=='undefined')for(const w of wings){if(!wingAlive(w)||!w.px||w.state==='docked'||w.docked)continue;const p=S(w.px);c.fillStyle=w.team===MYTEAM?'#4fa8ff':'#ff8a3d';c.beginPath();c.rect(p.x-2*dpr,p.y-2*dpr,4*dpr,4*dpr);c.fill()}
-  for(const m of missiles){if(m.dead||!m.px)continue;const p=S(m.px);c.fillStyle=m.intercept?'#ffd27a':m.owner&&m.owner.team===MYTEAM?'#7fd0ff':'#ff5a4d';c.beginPath();c.arc(p.x,p.y,(big?2:1.4)*dpr,0,7);c.fill()}
-  /* ships: miniature sprites, never smaller than a readable size; then each one's velocity (one turn's drift, to scale) and speed */
-  const minLen=(big?30:17)*dpr,dec=phase==='decide',LB=[];   /* LB: the labels already written, so the next one can step down out of the way */
-  for(const s of ships){if(s.dead)continue;const wp=posOf(s),p=S(wp),d=s.d,col=REL[rel(s)],own1=own(s)&&!isAI(s);
-    let x0=1e9,x1=-1e9;for(const q of d.shape||[])if(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0])}const len=Math.max(1,x1-x0),sc=Math.max(k*.75*(d.spr||1),minLen/len);
-    if(p.x<-60*dpr||p.y<-60*dpr||p.x>W+60*dpr||p.y>H+60*dpr){   /* off the display: a tick on the rim pointing at her */
-      const an=Math.atan2(p.y-H/2,p.x-W/2),ex=W/2+Math.cos(an)*(W/2-7*dpr),ey=H/2+Math.sin(an)*(H/2-7*dpr),qx=Math.max(7*dpr,Math.min(W-7*dpr,ex)),qy=Math.max(7*dpr,Math.min(H-7*dpr,ey));
-      c.fillStyle=col;c.beginPath();c.moveTo(qx+Math.cos(an)*6*dpr,qy+Math.sin(an)*6*dpr);c.lineTo(qx+Math.cos(an+2.5)*5*dpr,qy+Math.sin(an+2.5)*5*dpr);c.lineTo(qx+Math.cos(an-2.5)*5*dpr,qy+Math.sin(an-2.5)*5*dpr);c.closePath();c.fill();continue}
-    c.save();c.translate(p.x,p.y);c.rotate((s.drawAng??fAng(s.f))+rot);c.scale(sc,sc);drawSprite(c,d,s===me?'#ffffff':col,0,sc,dpr);c.restore();c.shadowBlur=0;
-    if(s===t){c.strokeStyle='#ffd24d';c.lineWidth=1.3*dpr;c.setLineDash([3*dpr,3*dpr]);c.beginPath();c.arc(p.x,p.y,len*sc*.62+3*dpr,0,7);c.stroke();c.setLineDash([])}
-    const v=V(hp(s.vq,s.vr));arrow(p,{x:p.x+v.x,y:p.y+v.y},col,[],s===me?2:1.5);
-    /* what this turn's orders will do to a ship you fly: the new velocity, and where the bow will point */
-    let pv=null;if(own1&&dec){const dv=driftV(s);if(dv.vq!==s.vq||dv.vr!==s.vr){pv=dv;const u=V(hp(dv.vq,dv.vr));arrow(p,{x:p.x+u.x,y:p.y+u.y},'#ffd24d',[4*dpr,3*dpr],s===me?2:1.5)}
-      const f=typeof spinOn==='function'&&spinOn()?projF(s):s.f;if(f!==s.f){const h=fAng(f)+rot,Lh=len*sc*.5+(big?26:13)*dpr,tx=p.x+Math.cos(h)*Lh,ty=p.y+Math.sin(h)*Lh,w=(big?8:5)*dpr;c.strokeStyle='#ffd24d';c.lineWidth=1.5*dpr;c.setLineDash([3*dpr,3*dpr]);
-        c.beginPath();c.moveTo(p.x,p.y);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(tx-Math.cos(h-.5)*w,ty-Math.sin(h-.5)*w);c.lineTo(tx,ty);c.lineTo(tx-Math.cos(h+.5)*w,ty-Math.sin(h+.5)*w);c.stroke()}}
-    c.font=`${(big?12:9)*dpr}px monospace`;c.textAlign='center';const ly=p.y+len*sc*.5+(big?15:10)*dpr,sp=vlen(s.vq,s.vr);
-    const tx=(big?s.name+'  ':'')+'v'+sp+(pv?'→'+vlen(pv.vq,pv.vr):''),tw=c.measureText(tx).width/2+3*dpr,lh=(big?13:10)*dpr;let yy=ly;for(let n=0;n<6&&LB.some(q=>Math.abs(q.x-p.x)<q.w+tw&&Math.abs(q.y-yy)<lh);n++)yy+=lh;LB.push({x:p.x,y:yy,w:tw});
-    c.fillStyle=REL2[rel(s)];c.fillText(tx,p.x,yy)}
-  /* captions: which way is up, the mode, the target and its range */
-  c.textAlign='center';c.font=`bold ${(big?12:9)*dpr}px monospace`;c.fillStyle='#9fb6ca';c.fillText(TAC.ori==='obj'?'N ▲':'BOW ▲',W/2,(big?16:10)*dpr);
-  c.textAlign='left';c.font=`${(big?12:9)*dpr}px monospace`;c.fillStyle='#ffd24d';
-  c.fillText(tp?(big?'Target: '+(t.name||'craft')+' · ':'')+(t.q!=null&&me.q!=null&&typeof hexDist==='function'?hexDist(me,t):Math.round(dT/HS))+' hex':'no target',4*dpr,big?(W>760*dpr?16:32)*dpr:H-5*dpr);
-  if(big&&W>760*dpr){c.textAlign='right';c.fillStyle='#7f93a6';c.fillText('drag to move · wheel or +/− to zoom · × to shrink',W-6*dpr,H-5*dpr)}}
+  k*=TAC.zoom;const px=TAC.pan.x*dpr,py=TAC.pan.y*dpr;
+  /* hand the game's 2D map renderer this canvas and camera, then put everything back */
+  const o={ctx,W,Hh,stars,G3,cx:cam.x,cy:cam.y,cs:cam.s};
+  try{ctx=c;stars=[];G3=null;cam.x=cx;cam.y=cy;cam.s=k;
+    if(rot){   /* bow up: the map is drawn turned, on a square big enough to cover the display at any angle; the lettering is turned back upright */
+      const D=Math.ceil(Math.hypot(Wc,Hc)+2*Math.max(Math.abs(px),Math.abs(py)));W=Hh=D;TACV={cx:D/2,cy:D/2};c.translate(Wc/2+px,Hc/2+py);c.rotate(rot);c.translate(-D/2,-D/2);
+      for(const fn of['fillText','strokeText']){const f0=CanvasRenderingContext2D.prototype[fn];c[fn]=function(tx,x,y,...r){this.save();this.translate(x,y);this.rotate(-rot);f0.call(this,tx,0,0,...r);this.restore()}}}
+    else{W=Wc;Hh=Hc;TACV={cx:Wc/2+px,cy:Hc/2+py}}
+    c.save();render();c.restore()}
+  catch(e){if(!TAC.err){TAC.err=1;console.error('tactical display',e)}}
+  finally{delete c.fillText;delete c.strokeText;ctx=o.ctx;W=o.W;Hh=o.Hh;stars=o.stars;G3=o.G3;cam.x=o.cx;cam.y=o.cy;cam.s=o.cs;TACV=null}
+  /* captions: which way is up, and the range to the target */
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.setLineDash([]);c.textBaseline='alphabetic';
+  const cap=(tx,x,y,al,col)=>{c.font=`bold ${(big?12:10)*dpr}px monospace`;c.textAlign=al;const w=c.measureText(tx).width,x0=al==='center'?x-w/2:al==='right'?x-w:x;c.fillStyle='#04070cc0';c.fillRect(x0-3*dpr,y-(big?12:10)*dpr,w+6*dpr,(big?16:13)*dpr);c.fillStyle=col;c.fillText(tx,x,y)};
+  cap(TAC.ori==='obj'?'N ▲':'BOW ▲',Wc/2,(big?18:12)*dpr,'center','#9fb6ca');
+  cap(tp?(big?'Target: '+(t.name||'craft')+' · ':'')+(t.q!=null&&me.q!=null&&typeof hexDist==='function'?hexDist(me,t):Math.round(dT/HS))+' hex':'no target',5*dpr,Hc-6*dpr,'left','#ffd24d');
+  if(big&&Wc>760*dpr)cap('drag to move · wheel or −/+ to zoom · × to shrink',Wc-6*dpr,Hc-6*dpr,'right','#7f93a6')}
 requestAnimationFrame(tacFrame);
 
 // =====================================================================
