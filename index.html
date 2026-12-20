@@ -1519,8 +1519,21 @@ function keyTgt(s,k){const F=s.fireTgt,x=F&&F[k];if(x)return x.dead?null:x;retur
    Both hold until you clear them or the named ship is destroyed. With only a gun focus, missiles follow the guns; with only a missile focus, the guns use the ship's own judgment.
    Under a missile focus every ready launcher not held back for defence launches at that ship the moment it can ("missiles fire immediately"). A one-impulse fleet fire order still wins for that impulse. */
 function focT(s,k){const n=s[k];if(!n)return null;const t=shipByName(n);if(t&&t.team!==s.team)return t;s[k]=null;if(own(s))log(`${s.name}: ${n} destroyed — ${k==='focM'?'missile':'gun'} focus ended`,'dim');return null}
-function fireGroups(s){if(isAI(s)){const t=tgt(s),m=s._foT===T?null:focT(s,'focM'),sel=s.fireChoice||[];if(m&&m!==t){const isM=k=>k[0]==='w'&&!k.startsWith('wx')&&s.weapons[+k.slice(1)]&&s.weapons[+k.slice(1)].T.kind==='missile',def=new Set(defLaunchers(s)),ms=[];
-      s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='missile'&&!def.has(w)&&canFireMount(s,'w'+i,m))ms.push('w'+i)});const G=[];if(ms.length)G.push([m,ms]);const rest=sel.filter(k=>!isM(k));if(t&&rest.length)G.push([t,rest]);return G}
+/* Dec 20 (David): "In fleet battles, the AI should not waste missiles on targets it is shooting at directly" — a ship under the guns is the one about to die, and missiles take impulses to arrive
+   (in his Dec 19 12-v-11, 37 of 176 Dogahr missiles were still in flight when gunfire killed their target). So with two or more enemy ships alive, an AI side keeps ONE missile target that none of its
+   ships is shooting directly (a ship's gun target counts once it is inside 18 hexes), and every AI ship on the side sends its missiles there — which also masses them on one ship.
+   The pick: of the enemies not under the guns, the one the most ships of the side can reach with a launch (16 hexes), then the nearest to the picking ship; it is kept until it dies or comes under the guns.
+   When every enemy is under the guns there is nothing better, and missiles follow the guns as before. Explicit orders win: a missile focus, a gun focus (missiles follow the guns), a fleet fire order. */
+const MSLT={};
+function teamMslTgt(s){const E=enemiesOf(s).filter(e=>!e.dead&&e.n==null);if(E.length<2)return null;const M=ships.filter(x=>!x.dead&&x.team===s.team),gun=new Set();
+  for(const x of M){const g=x.target;if(g&&!g.dead&&g.n==null&&g.team!==s.team&&hexDist(x,g)<=18)gun.add(g)}
+  const C=E.filter(e=>!gun.has(e));if(!C.length)return null;const c=MSLT[s.team];if(c&&C.includes(c))return c;
+  let b=null,bv=-1e9;for(const e of C){const v=M.filter(x=>hexDist(x,e)<=16).length*100-hexDist(s,e);if(v>bv){bv=v;b=e}}return MSLT[s.team]=b}
+function fireGroups(s){if(isAI(s)){const t=tgt(s),sel=s.fireChoice||[];let m=s._foT===T?null:focT(s,'focM'),auto=false;
+    if(!m&&s._foT!==T&&!s.focG&&!s.d.drone&&!(typeof TUT!=='undefined'&&TUT)&&!(typeof SCEN!=='undefined'&&SCEN)){m=teamMslTgt(s);auto=!!m}
+    if(m&&m!==t){const isM=k=>k[0]==='w'&&!k.startsWith('wx')&&s.weapons[+k.slice(1)]&&s.weapons[+k.slice(1)].T.kind==='missile',def=new Set(defLaunchers(s)),ms=[];
+      s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='missile'&&!def.has(w)&&canFireMount(s,'w'+i,m))ms.push('w'+i)});if(auto&&!ms.length&&t&&hexDist(s,t)>18)return [[t,sel]];   /* the side's missile target is out of this ship's reach and her own target is not under her guns yet: her long-range launch stands */
+      const G=[];if(ms.length)G.push([m,ms]);const rest=sel.filter(k=>!isM(k));if(t&&rest.length)G.push([t,rest]);return G}
     return t?[[t,sel]]:[]}syncFT(s);const G=new Map();for(const k of s.fireSel){const t=keyTgt(s,k);if(!t||t.n!=null)continue;if(!G.has(t))G.set(t,[]);G.get(t).push(k)}return [...G]}
 function applyFireOrders(){for(const s of ships){const OL=fOrds(s);s.fOrd=null;for(const o of OL){if(s.dead||!isAI(s))continue;const t=ships[o.t];if(!t||t.dead)continue;
     if(o.k==='icpt'){s.icptFor=t;continue}   // launched in the missile-defense step this impulse
