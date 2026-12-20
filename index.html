@@ -3408,7 +3408,11 @@ function easeHeadings(){const v3=typeof b3on==='function'&&b3on()&&B3MODE!=='top
     if(own(s)&&phase==='decide'&&!spinOn()){for(const x of s.queue){if(x.type==='pivot')f=(f+x.dir+NF)%NF;if(x.type==='burn')f=burnResult(s,x.a,f).f}}   /* spin rule: the ship is drawn at the facing it has now; the heading line shows where the spin takes it */
     /* Dec 13 (David): a spin is animated in full, the way it turned — every revolution of it — not eased the short way round to the final heading */
     if(s.spinAnim&&phase!=='resolving'){s.animRem=(s.animRem||0)+s.spinAnim;s.spinAnim=0}
-    if(s.animRem&&s.drawAng!=null&&phase!=='decide'||s.animRem&&s.drawAng!=null&&!(own(s)&&s.queue&&s.queue.length)){const k=v3?.07:.16,st=Math.abs(s.animRem)<.02?s.animRem:s.animRem*k;s.drawAng+=st;s.animRem-=st;if(!s.animRem)s.drawAng=fAng(s.f);continue}
+    if(s.animRem&&s.drawAng!=null&&phase!=='decide'||s.animRem&&s.drawAng!=null&&!(own(s)&&s.queue&&s.queue.length)){const k=v3?.07:.16,st=Math.abs(s.animRem)<.004?s.animRem:s.animRem*k;s.drawAng+=st;s.animRem-=st;
+      /* Dec 20 (David, from a screen recording): "There is a weird stuttering animation on some of the ships sometimes. It's not the jink." — when a turn's animation finished it snapped the ship to her facing in the
+         rules. In a fast-running battle the NEXT impulse's pivot has often already been applied by then (its animation is held until the shots have landed), so she jumped ahead by that pivot, then played
+         it again on top, overshot, and snapped back. She now settles on the facing this animation was for: her facing less any turn still waiting to be shown. (The last step is also 0.2°, not 1.1°.) */
+      if(!s.animRem)s.drawAng=fAng(s.f)-(s.spinAnim||0);continue}
     s.animRem=0;
     s.drawAng=s.drawAng==null?fAng(f):s.drawAng+norm(fAng(f)-s.drawAng)*(v3?.09:.25)}}   /* Dec 13 (David): turns play a little slower in the 3D views */
 function updateCam(dt){if(phase==='over')return;const C=camShip();if(!C)return;const dpr=devicePixelRatio,m=70*dpr;
