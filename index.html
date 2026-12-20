@@ -6585,9 +6585,9 @@ function b3Fx(px){const b=B3,T=b.T,A=b.v1,B=b.v2,Z=B3Z;
      × (or Esc) shrinks it.
    • It follows your selected ship, or, with every ship handed to the AI, the first of your ships still alive.
    It only reads the game; it changes nothing. TACV (declared in impulse.js) is set while it draws: it gives the 2D renderer this canvas's centre and tells it to draw ships although a 3D view is on. */
-let TAC={mode:'360',ori:'obj',big:false,pan:{x:0,y:0},zoom:1,el:null,cv:null,drag:null,tick:0,me:null};
-try{const j=JSON.parse(localStorage.getItem('shtTac')||'null');if(j){if(j.mode==='360'||j.mode==='trk')TAC.mode=j.mode;if(j.ori==='obj'||j.ori==='sub')TAC.ori=j.ori}}catch(e){}
-function tacSave(){try{localStorage.setItem('shtTac',JSON.stringify({mode:TAC.mode,ori:TAC.ori}))}catch(e){}}
+let TAC={cine:true,mode:'360',ori:'obj',big:false,pan:{x:0,y:0},zoom:1,el:null,cv:null,drag:null,tick:0,me:null};
+try{const j=JSON.parse(localStorage.getItem('shtTac')||'null');if(j){if(j.mode==='360'||j.mode==='trk')TAC.mode=j.mode;if(j.ori==='obj'||j.ori==='sub')TAC.ori=j.ori;if(j.cine===false)TAC.cine=false}}catch(e){}
+function tacSave(){try{localStorage.setItem('shtTac',JSON.stringify({mode:TAC.mode,ori:TAC.ori,cine:TAC.cine}))}catch(e){}}
 function tacInit(){if(TAC.el)return;
   const st=document.createElement('style');st.textContent='#tac{position:fixed;z-index:29;display:none;background:#04070c;border:1px solid #3a4a5c;border-radius:0 0 0 8px;box-shadow:0 2px 10px #000a;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:auto;box-sizing:border-box}'
     +'#tac canvas{display:block;cursor:pointer}#tac.big{z-index:3;border-color:#ffd24d;border-radius:0;box-shadow:none}body.mob #tac.big{z-index:30}#tac.big canvas{cursor:grab}#tac.big canvas.drag{cursor:grabbing}#rside.tacp{overflow-y:auto;overflow-x:hidden}#rside.tacp>*:not(#log){flex-shrink:0}#rside.tacp #log{flex:1 0 90px}#tac.inl{position:static;border-radius:8px;margin-bottom:4px;visibility:visible}'
@@ -6595,10 +6595,10 @@ function tacInit(){if(TAC.el)return;
     +'#tac.big #tacbar{position:absolute;left:6px;top:6px;background:#0b121bd9;border:1px solid #2f4254;border-radius:7px}#tac.big #tacbar button{font-size:13px;padding:6px 10px;flex:0 1 auto}#tac.big #tacbar .tz{flex:0 0 36px;padding:6px 0}'
     +'#tacx{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:1px solid #ffd24d;background:#0b121be6;color:#ffd24d;font:bold 18px monospace;cursor:pointer;display:none}#tac.big #tacx{display:block}';
   document.head.appendChild(st);
-  const el=document.createElement('div');el.id='tac';el.innerHTML='<canvas></canvas><button id="tacx" title="Shrink the tactical display">×</button><div id="tacbar"><button data-tac="mode"></button><button data-tac="ori"></button><button data-tac="out" class="tz" title="Zoom out">−</button><button data-tac="in" class="tz" title="Zoom in">+</button></div>';
+  const el=document.createElement('div');el.id='tac';el.innerHTML='<canvas></canvas><button id="tacx" title="Shrink the tactical display">×</button><div id="tacbar"><button data-tac="mode"></button><button data-tac="ori"></button><button data-tac="cine" class="tz" title=""></button><button data-tac="out" class="tz" title="Zoom out">−</button><button data-tac="in" class="tz" title="Zoom in">+</button></div>';
   document.body.appendChild(el);TAC.el=el;TAC.cv=el.querySelector('canvas');
   el.querySelector('#tacx').addEventListener('click',e=>{e.stopPropagation();tacBig(false)});
-  el.querySelectorAll('[data-tac]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const k=b.dataset.tac;if(k==='in'||k==='out'){TAC.zoom=Math.max(.2,Math.min(12,TAC.zoom*(k==='in'?1.3:1/1.3)));return}
+  el.querySelectorAll('[data-tac]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const k=b.dataset.tac;if(k==='cine'){tacCine();return}if(k==='in'||k==='out'){TAC.zoom=Math.max(.2,Math.min(12,TAC.zoom*(k==='in'?1.3:1/1.3)));return}
     if(k==='mode')TAC.mode=TAC.mode==='360'?'trk':'360';else TAC.ori=TAC.ori==='obj'?'sub':'obj';TAC.pan={x:0,y:0};TAC.zoom=1;tacSave();tacLabels()}));
   const cv=TAC.cv;
   cv.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TAC.big)return;TAC.drag={x:e.clientX,y:e.clientY,px:TAC.pan.x,py:TAC.pan.y};cv.classList.add('drag');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -6609,7 +6609,13 @@ function tacInit(){if(TAC.el)return;
   for(const ev of['mousedown','mouseup','touchstart','touchend','dblclick','contextmenu'])el.addEventListener(ev,e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(TAC.big&&e.key==='Escape')tacBig(false)});
   tacLabels()}
-function tacLabels(){if(!TAC.el)return;const m=TAC.el.querySelector('[data-tac="mode"]'),o=TAC.el.querySelector('[data-tac="ori"]'),b=TAC.big&&innerWidth>=640;
+/* the switch for "keep the tactical display up in Cinematic": a 🎬 button on the display's own bar, and one beside the Cinematic button (the only one in reach while the display is hidden) */
+function tacCine(){TAC.cine=!TAC.cine;tacSave();tacLabels()}
+function tacCineBtn(){const cb=document.getElementById('cinebtn');if(!cb||document.getElementById('taccine'))return;const b=document.createElement('button');b.id='taccine';b.className='btn sm';b.style.marginLeft='4px';cb.insertAdjacentElement('afterend',b);
+  b.onclick=e=>{e.stopPropagation();tacCine();b.blur()};tacLabels()}
+function tacLabels(){{const h=document.getElementById('taccine'),tt=TAC.cine?'The tactical display stays up in Cinematic. Click to hide it while Cinematic is on.':'The tactical display is hidden while Cinematic is on. Click to keep it up.';if(h){h.textContent=TAC.cine?'📡 Radar in Cinematic: on':'📡 Radar in Cinematic: off';h.classList.toggle('aion',TAC.cine);h.title=tt}
+    const q=TAC.el&&TAC.el.querySelector('[data-tac="cine"]');if(q){q.textContent='🎬';q.title=tt;q.style.borderColor=TAC.cine?'#5aff8a':'#2f4254';q.style.opacity=TAC.cine?1:.45}}
+  if(!TAC.el)return;const m=TAC.el.querySelector('[data-tac="mode"]'),o=TAC.el.querySelector('[data-tac="ori"]'),b=TAC.big&&innerWidth>=640;
   m.textContent=TAC.mode==='360'?(b?'Range: 360':'360'):(b?'Range: Target tracking':TAC.big?'Target tracking':'Track');m.title='360: your ship at the centre, wide enough to see your target. Target tracking: your ship at one edge, the target at the other.';
   o.textContent=TAC.ori==='obj'?(b?'View: Objective (north up)':'Objective'):(b?'View: Subjective (bow up)':'Subjective');o.title='Objective: north up, as on the 2D map. Subjective: your bow up.'}
 function tacBig(on){TAC.big=on;TAC.pan={x:0,y:0};TAC.zoom=1;TAC.drag=null;TAC.el.classList.toggle('big',on);tacLabels();TAC.tick=0}
@@ -6619,7 +6625,7 @@ function tacMe(){if(typeof P!=='undefined'&&P&&!P.dead)return TAC.me=P;if(TAC.me
 function tacPush(h){   /* the right-hand panel starts below the small display (desktop); being shorter, it scrolls, so everything in it can still be reached */
   const rs=document.getElementById('rside'),mob=typeof MOB!=='undefined'&&MOB,v=h&&!mob?h+'px':'';if(rs&&rs.style.top!==v){rs.style.top=v;rs.classList.toggle('tacp',!!v)}}
 function tacFrame(){requestAnimationFrame(tacFrame);
-  const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select';   /* Dec 19 (David: "heck does cinematic kill my radar?") — it stays up in Cinematic too */
+  const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select'&&(TAC.cine||!(typeof CINE!=='undefined'&&CINE));   /* Dec 19 (David: "heck does cinematic kill my radar?" then "Give the option to disable the radar in cinematic, but the option to leave it on.") — it stays up in Cinematic unless the switch says otherwise */
   if(!on){if(TAC.el&&TAC.el.style.display!=='none'){TAC.el.style.display='none';if(TAC.big)tacBig(false);tacPush(0)}return}
   tacInit();const el=TAC.el,cv=TAC.cv,dpr=devicePixelRatio||1,mob=typeof MOB!=='undefined'&&MOB;
   if(TAC.tick++%15===0||el.style.display==='none'){let W,H;const s=el.style,bar=el.querySelector('#tacbar'),col=mob?document.querySelector('#mobtabs .mcol.mr'):null;
@@ -6675,7 +6681,7 @@ function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,bi
   cap(TAC.ori==='obj'?'N ▲':'BOW ▲',Wc/2,(big?18:12)*dpr,'center','#9fb6ca');
   cap(tp?(big?'Target: '+(t.name||'craft')+' · ':'')+(t.q!=null&&me.q!=null&&typeof hexDist==='function'?hexDist(me,t):Math.round(dT/HS))+' hex':'no target',5*dpr,Hc-6*dpr,'left','#ffd24d');
   if(big&&Wc>760*dpr)cap('drag to move · wheel or −/+ to zoom · × to shrink',Wc-6*dpr,Hc-6*dpr,'right','#7f93a6')}
-requestAnimationFrame(tacFrame);
+tacCineBtn();requestAnimationFrame(tacFrame);
 
 // =====================================================================
 //  ONLINE PLAY, up to 8 players (PeerJS, browser-to-browser; Nov 21, David)
