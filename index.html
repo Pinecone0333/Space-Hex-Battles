@@ -1010,6 +1010,11 @@ const ORD_LBL={free:'AI (own judgment)',follow:'Follow me',cover:'Cover me'};con
 const FORD={msl:['🚀','#ffb347','launch missiles'],guns:['✦','#f7e27a','fire weapons'],icpt:['🛡','#7fd8ff','launch interceptors']};
 const fOrds=x=>(x.fOrd||[]).filter(o=>o.T===T),fOrdN=k=>ships.filter(x=>own(x)&&!x.dead&&fOrds(x).some(o=>o.k===k)).length;   // a ship can hold one order of each kind at once
 const ORDM={follow:o=>!!o&&o.k==='follow',cover:(o,f)=>!!o&&o.k==='cover'&&o.a===f.name,covert:(o,f,t)=>!!o&&o.k==='cover'&&!!t&&o.a===t.name,attackt:(o,f,t)=>!!o&&o.k==='attack'&&!!t&&o.t===t.name,adv:o=>!!o&&o.k==='follow'&&(o.adv||0)>0,back:o=>!!o&&o.k==='follow'&&(o.adv||0)<0,free:o=>!o||o.k==='free'};
+/* Dec 19 (David): "We need a 'take command' button for AI ships. If you're controlling only one, it shifts you to command of that ship." — flying exactly one ship, you move to the new one and the AI takes
+   the ship you left; flying none or several, the ship simply joins the ones you fly. Either way she becomes your selected ship (so Chase and the tactical display follow her). */
+function takeCommand(x){if(!x||x.dead||!own(x)||!x.ai)return;const cur=ships.filter(q=>own(q)&&!q.ai&&!q.dead);x.ai=false;x.queue=[];x.focM=x.focG=null;
+  if(cur.length===1){const o=cur[0];o.ai=true;o.queue=[];log(`You take command of ${x.name}; the AI takes ${o.name}`,'dim')}else log(`${x.name}: under your command`,'dim');
+  P=x;if(typeof cam!=='undefined'){cam.base=null}buildHUD()}
 function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,b=(v,l,tt)=>{const fk=v[0]==='f'&&FORD[v.slice(1)]?v.slice(1):null,n=fk?fOrdN(fk):0;   /* Nov 29 (David): an ordered fire button lights up with how many ships acknowledged */
     const om=ORDM[v],on=om?L.filter(x=>om(x.order,f,t)).length:0,oc=!on?'':on===L.length?'ordon':'ordmix';   /* Dec 6 (David): the order the wingmen hold is lit green; striped green when they hold different orders */
     return `<button class="btn ${n?'aion':''} ${oc}" data-act="ordall:${v}" title="${tt}${oc==='ordmix'?' — '+on+' of '+L.length+' wingmen hold this order':oc?' — current order':''}" ${n?`style="border-color:${FORD[fk][1]};color:${FORD[fk][1]}"`:''}>${l}${n?` ✓ ${n}`:''}</button>`};
@@ -1020,7 +1025,11 @@ function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n
     ${b('adv','▲ Advance','Ships in formation move their slot '+FORM_STEP+' hexes ahead of my ship (stacks)')}${b('back','▼ Fall back','Ships in formation move their slot '+FORM_STEP+' hexes behind my ship (stacks)')}${b('rejoin','⟲ Rejoin formation','Return to the starting formation slot on my ship')}${b('free','◇ Free','Cancel orders: the AI uses its own judgment')}</div>
   <div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Fire orders for this impulse (every AI ship you own)${t&&t.team!==f.team?' at '+t.name:''}:</span>
     ${t&&t.team!==f.team?b('fmsl','🚀 Launch missiles','Every AI ship launches every ready missile at '+t.name+' this impulse (launchers come off Defend) — mass one wave on a single target')+b('fguns','✦ Fire weapons','Every AI ship fires every loaded weapon that bears on '+t.name+' this impulse'):'<span class="dim sm">(target an enemy ship to order missiles or gunfire)</span>'}
-    ${b('ficpt','🛡 Launch interceptors','Every AI ship launches interceptors from its ready launchers at enemy missiles aimed at '+(t&&t.team===f.team&&t!==f?t.name:f.name)+' (within 16 hexes of the launching ship)')}</div>`}
+    ${b('ficpt','🛡 Launch interceptors','Every AI ship launches interceptors from its ready launchers at enemy missiles aimed at '+(t&&t.team===f.team&&t!==f?t.name:f.name)+' (within 16 hexes of the launching ship)')}</div>
+  ${(()=>{const cur=k=>{const S=new Set(L.map(x=>x[k]&&shipByName(x[k])?x[k]:''));return S.size===1?[...S][0]:'(mixed)'},cm=cur('focM'),cg=cur('focG'),e=t&&t.team!==f.team,sb=(v,l,tt,on)=>`<button class="btn ${on?'ordon':''}" data-act="ordall:${v}" title="${tt}">${l}</button>`;
+    return `<div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Standing fire orders (hold until cleared) · missiles: <b style="color:#ffb347">${cm||'AI choice'}</b> · guns: <b style="color:#f7e27a">${cg||'AI choice'}</b></span>
+    ${e?sb('smsl','🚀 Missiles → '+t.name,'From now on every AI ship you own sends every missile at '+t.name+', launching as soon as a launcher is ready and in range, whatever its guns are doing',cm===t.name)+sb('sgun','✦ Guns → '+t.name,'From now on every AI ship you own keeps its guns on '+t.name+' and manoeuvres to fight it',cg===t.name):'<span class="dim sm">(target an enemy ship to set a focus)</span>'}
+    ${cm||cg?sb('sclr','✕ Clear focus','Cancel both standing fire orders: the AI picks its own targets again'):''}</div>`})()}`}
 function ordSelect(x){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,o=x.order;const cur=!o?'free':o.k==='follow'?'follow':o.k==='cover'?(o.a===f.name?'cover':t&&o.a===t.name?'covert':'keep'):o.k==='attack'?(t&&o.t===t.name?'attackt':'keep'):'free';
   const fm=inForm(x,f),op=(v,l,dis)=>`<option value="${v}" ${cur===v?'selected':''} ${dis?'disabled':''}>${l}</option>`;
   return `<select class="ordsel" data-ord="${ships.indexOf(x)}" title="Orders for this AI ship">${op('free',ORD_LBL.free)}${op('follow','Follow me')}${op('cover','Cover me')}${t&&t.team===x.team&&t!==x?op('covert','Cover '+t.name):''}${t&&t.team!==x.team?op('attackt','Attack '+t.name):''}${op('adv','▲ Advance '+FORM_STEP,!fm)}${op('back','▼ Fall back '+FORM_STEP,!fm)}${op('rejoin','⟲ Rejoin formation')}${cur==='keep'?`<option value="keep" selected>${ordText(x)}</option>`:''}</select>`}
@@ -1505,10 +1514,17 @@ const alertBox=t=>recShow(t,'',false);
 /* Nov 26 (David): each armed weapon keeps the target it was armed against — arm some guns, switch target, arm others, and each group fires at its own target */
 function syncFT(s){if(!s||!s.fireSel)return;const F=s.fireTgt||(s.fireTgt={});for(const k of Object.keys(F))if(!s.fireSel.has(k))delete F[k];const t=s.target;for(const k of s.fireSel)if(!F[k]&&t)F[k]=t}
 function keyTgt(s,k){const F=s.fireTgt,x=F&&F[k];if(x)return x.dead?null:x;return tgt(s)}
-function fireGroups(s){if(isAI(s)){const t=tgt(s);return t?[[t,s.fireChoice||[]]]:[]}syncFT(s);const G=new Map();for(const k of s.fireSel){const t=keyTgt(s,k);if(!t||t.n!=null)continue;if(!G.has(t))G.set(t,[]);G.get(t).push(k)}return [...G]}
+/* Dec 19 (David): "AI did a poor job shooting missiles at my assigned target and shooting at my assigned target. I should be able to tell them to focus missiles on one ship and use their guns on another."
+   Standing fire orders for the AI ships you own: s.focG = the enemy their guns stay on (it becomes the ship's target, so it also manoeuvres for it), s.focM = the enemy every missile goes at.
+   Both hold until you clear them or the named ship is destroyed. With only a gun focus, missiles follow the guns; with only a missile focus, the guns use the ship's own judgment.
+   Under a missile focus every ready launcher not held back for defence launches at that ship the moment it can ("missiles fire immediately"). A one-impulse fleet fire order still wins for that impulse. */
+function focT(s,k){const n=s[k];if(!n)return null;const t=shipByName(n);if(t&&t.team!==s.team)return t;s[k]=null;if(own(s))log(`${s.name}: ${n} destroyed — ${k==='focM'?'missile':'gun'} focus ended`,'dim');return null}
+function fireGroups(s){if(isAI(s)){const t=tgt(s),m=s._foT===T?null:focT(s,'focM'),sel=s.fireChoice||[];if(m&&m!==t){const isM=k=>k[0]==='w'&&!k.startsWith('wx')&&s.weapons[+k.slice(1)]&&s.weapons[+k.slice(1)].T.kind==='missile',def=new Set(defLaunchers(s)),ms=[];
+      s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='missile'&&!def.has(w)&&canFireMount(s,'w'+i,m))ms.push('w'+i)});const G=[];if(ms.length)G.push([m,ms]);const rest=sel.filter(k=>!isM(k));if(t&&rest.length)G.push([t,rest]);return G}
+    return t?[[t,sel]]:[]}syncFT(s);const G=new Map();for(const k of s.fireSel){const t=keyTgt(s,k);if(!t||t.n!=null)continue;if(!G.has(t))G.set(t,[]);G.get(t).push(k)}return [...G]}
 function applyFireOrders(){for(const s of ships){const OL=fOrds(s);s.fOrd=null;for(const o of OL){if(s.dead||!isAI(s))continue;const t=ships[o.t];if(!t||t.dead)continue;
     if(o.k==='icpt'){s.icptFor=t;continue}   // launched in the missile-defense step this impulse
-    s.target=t;if(o.k==='msl'){s.msMode='off';s.msDef=0}
+    s.target=t;s._foT=T;if(o.k==='msl'){s.msMode='off';s.msDef=0}
     const keep=(s.fireChoice||[]).filter(k=>canFireMount(s,k,t)),add=[];
     s.weapons.forEach((w,i)=>{const key='w'+i;if(!canFireMount(s,key,t))return;const K=w.T.kind;
       if(o.k==='msl'?K==='missile':K!=='missile'&&(K!=='torp'||w.stages>=1)&&hitP(s,key,t)>0)add.push(key)});
@@ -2605,7 +2621,7 @@ function bestBattery(s,t){const cur=norm(relBearing(s,t))/D2R;let best=0,bv=-1e9
     v-=Math.abs(norm((c-cur)*D2R))/D2R*.05;if(v>bv){bv=v;best=c}}
   return best}
 function aiDecide0(s){if(!AINEW[s.team])return aiDecideOld(s);if(T>0&&impOf(T)===1&&!s.isPlayer||s.ai&&impOf(T)===1)s.target=AIV.focus?pickTarget(s):nearestEnemy(s);
-  if(isAI(s)){const sc=SCEN&&SCENARIOS[SCEN.id].aiTarget&&SCENARIOS[SCEN.id].aiTarget(s),ot=orderTarget(s);if(ot)s.target=ot;else if(sc)s.target=sc}
+  if(isAI(s)){const sc=SCEN&&SCENARIOS[SCEN.id].aiTarget&&SCENARIOS[SCEN.id].aiTarget(s),ot=orderTarget(s),fg=focT(s,'focG');if(fg)s.target=fg;else if(ot)s.target=ot;else if(sc)s.target=sc}
   const t=foeTgt(s);
   if(s.dead||!t)return{queue:[],fire:[]};
   s.queue=[];const d=hexDist(s,t);
@@ -3081,7 +3097,7 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
    ${ownS.some(x=>x.ai&&!x.dead)&&flagship()?fleetOrdBar():''}
    ${ownS.length>1||(ownS[0]&&ownS[0].ai)?`<div class="tabs scroll" style="max-height:150px">${ownS.map(x=>`<div class="tab ${x===P?'sel':''} ${x.dead?'dead':''}" data-sel="${ships.indexOf(x)}"><b style="color:${x.color}">${x.name}</b>${x.dead?' ✕':''}
      <div class="mini">${bar(x.hull,x.d.hull)}${bar(x.shield,x.d.shield,'sh')}</div><span class="dim">E ${(x.E-qCost(x)).toFixed(0)}${x.queue.length&&!x.ai?' · '+x.queue.length+'q':''}</span>
-     <label class="dim" title="Let the AI command this ship"><input type="checkbox" data-ai="${ships.indexOf(x)}" ${x.ai?'checked':''} ${x.dead?'disabled':''}> AI</label>${x.ai&&!x.dead&&flagship()&&x!==flagship()?ordSelect(x):''}${x.ai&&ordText(x)?`<div class="dim sm">${ordText(x)}</div>`:''}${formTag(x)}</div>`).join('')}</div>`:''}</div>`;
+     <label class="dim" title="Let the AI command this ship"><input type="checkbox" data-ai="${ships.indexOf(x)}" ${x.ai?'checked':''} ${x.dead?'disabled':''}> AI</label>${x.ai&&!x.dead?`<button class="btn" data-act="takecmd:${ships.indexOf(x)}" style="padding:1px 6px;font-size:11px;margin-left:4px" title="Fly this ship yourself. If you are flying exactly one ship now, the AI takes that one over.">⚑ Take command</button>`:''}${x.ai&&!x.dead&&flagship()&&x!==flagship()?ordSelect(x):''}${x.ai&&ordText(x)?`<div class="dim sm">${ordText(x)}</div>`:''}${formTag(x)}</div>`).join('')}</div>`:''}</div>`;
   if(s&&!s.dead){const t=ct,d=t?hexDist(s,t):0,avail=s.E-qCost(s),g=genLvl(s),gc=genCost(s);const sd=dec&&!s.ai;
     const aiRowHTML=(()=>{let h='';h+=`<div style="margin:2px 0 6px">${own(s)&&!s.ai?`<div class="row aiw" style="gap:4px"><button class="btn ${s.aiE?'aion':''}" data-act="aie" title="Simplified command: the AI runs this ship's generator, weapon loading, torpedo charging/holding, PD reloads and shield reinforcement. You still maneuver, pick targets and fire.">⚡ Energy: ${s.aiE?'<b>AI</b>':'Manual'}</button><button class="btn ${s.aiDC?'aion':''}" data-act="aidc" title="Simplified command: the AI assigns this ship's damage-control teams.">🔧 Repairs: ${s.aiDC?'<b>AI</b>':'Manual'}</button>${s.pd.length?`<button class="btn ${s.aiPD||s.aiE?'aion':''}" data-act="aipd" ${s.aiE?'disabled':''} title="Reload every PD mount automatically whenever there's energy for it (the generator's upkeep is protected). Included when Energy is on AI.">🛡 PD: ${s.aiPD||s.aiE?'<b>Auto</b>':'Manual'}</button>`:''}</div>`:''}</div>`;return h})();   // Dec 1 (David): Energy / Repairs / PD hand-offs sit at the very top, right under AI all / Forfeit / Rematch — no scrolling to reach them
     h+=`<div id="topstat" class="panel"><h2 style="display:flex;align-items:center;gap:4px"><span style="color:${s.color};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.name}</span> <span class="dim" style="text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">${s.d.name}</span>${ffBtns}</h2>${aiRowHTML}
@@ -3253,6 +3269,11 @@ function critPrompt(s,v){let el=$('critbox');if(!el){el=document.createElement('
   addEventListener('keydown',kh,true);$('critno').onclick=close;$('crityes').onclick=go}
 function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.split('_'),x=ships[+si];eArc=x&&!(eArc&&eArc.s===x&&eArc.k===key)?{s:x,k:key}:null;buildHUD();return}if(k==='unsubmit'){mpUnsubmit();return}
   /* Nov 29 (David): fleet fire orders — one impulse, every AI ship you own: missiles or every weapon at your target, or interceptors at missiles aimed at your target (friendly) or you */
+  if(k==='ordall'&&(v==='smsl'||v==='sgun'||v==='sclr')){const f=flagship();if(!f)return;const t=f.target&&!f.target.dead&&f.target.n==null&&f.target.team!==f.team?f.target:null,L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==f);
+    if(v==='sclr'){for(const x of L)x.focM=x.focG=null;log('Standing fire orders cleared — AI ships pick their own targets','dim')}
+    else{if(!t){log('Target an enemy ship first','dim');return}for(const x of L){if(v==='smsl'){x.focM=t.name;x.msMode='off'}else{x.focG=t.name;x.target=t}}log(L.length?`${L.length} AI ship${L.length>1?'s':''}: ${v==='smsl'?'all missiles at ':'guns on '}${t.name} until further orders`:'No AI ships to order','dim')}
+    if(typeof mpPush==='function')try{mpPush()}catch(e){}buildHUD();return}
+  if(k==='takecmd'){takeCommand(ships[+v]);return}
   if(k==='ordall'&&(v==='fmsl'||v==='fguns'||v==='ficpt')){const f=flagship();if(!f)return;const t=f.target&&!f.target.dead&&f.target.n==null?f.target:null;
     const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==f);const prot=v==='ficpt'?(t&&t.team===f.team&&t!==f?t:f):t;if(!prot||v!=='ficpt'&&prot.team===f.team){log('Target an enemy ship first','dim');return}
     for(const x of L){const o={k:v.slice(1),t:ships.indexOf(prot),T};x.fOrd=[...fOrds(x).filter(q=>q.k!==o.k),o];log(`${x.name}: ${FORD[o.k][0]} ${fOrdCan(x,o).txt}`,'dim')}
