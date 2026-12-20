@@ -6598,7 +6598,7 @@ function tacMe(){if(typeof P!=='undefined'&&P&&!P.dead)return TAC.me=P;if(TAC.me
 function tacPush(h){   /* the right-hand panel starts below the small display (desktop); being shorter, it scrolls, so everything in it can still be reached */
   const rs=document.getElementById('rside'),mob=typeof MOB!=='undefined'&&MOB,v=h&&!mob?h+'px':'';if(rs&&rs.style.top!==v){rs.style.top=v;rs.classList.toggle('tacp',!!v)}}
 function tacFrame(){requestAnimationFrame(tacFrame);
-  const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select'&&!(typeof CINE!=='undefined'&&CINE);
+  const on=typeof b3on==='function'&&b3on()&&typeof ships!=='undefined'&&ships.length&&phase!=='select';   /* Dec 19 (David: "heck does cinematic kill my radar?") — it stays up in Cinematic too */
   if(!on){if(TAC.el&&TAC.el.style.display!=='none'){TAC.el.style.display='none';if(TAC.big)tacBig(false);tacPush(0)}return}
   tacInit();const el=TAC.el,cv=TAC.cv,dpr=devicePixelRatio||1,mob=typeof MOB!=='undefined'&&MOB;
   if(TAC.tick++%15===0||el.style.display==='none'){let W,H;const s=el.style,bar=el.querySelector('#tacbar'),col=mob?document.querySelector('#mobtabs .mcol.mr'):null;
@@ -6623,15 +6623,15 @@ function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,bi
   else k=(half-pad)/Math.max(dT>0?dT:HS*18,HS*6);
   k*=TAC.zoom;const px=TAC.pan.x*dpr,py=TAC.pan.y*dpr;
   /* hand the game's 2D map renderer this canvas and camera, then put everything back */
-  const o={ctx,W,Hh,stars,G3,cx:cam.x,cy:cam.y,cs:cam.s};
-  try{ctx=c;stars=[];G3=null;cam.x=cx;cam.y=cy;cam.s=k;
+  const o={ctx,W,Hh,stars,G3,cx:cam.x,cy:cam.y,cs:cam.s,cine:CINE};
+  try{ctx=c;stars=[];G3=null;CINE=false;   /* (Cinematic strips the 2D map of its ships and notes; the display keeps them) */cam.x=cx;cam.y=cy;cam.s=k;
     if(rot){   /* bow up: the map is drawn turned, on a square big enough to cover the display at any angle; the lettering is turned back upright */
       const D=Math.ceil(Math.hypot(Wc,Hc)+2*Math.max(Math.abs(px),Math.abs(py)));W=Hh=D;TACV={cx:D/2,cy:D/2};c.translate(Wc/2+px,Hc/2+py);c.rotate(rot);c.translate(-D/2,-D/2);
       for(const fn of['fillText','strokeText']){const f0=CanvasRenderingContext2D.prototype[fn];c[fn]=function(tx,x,y,...r){this.save();this.translate(x,y);this.rotate(-rot);f0.call(this,tx,0,0,...r);this.restore()}}}
     else{W=Wc;Hh=Hc;TACV={cx:Wc/2+px,cy:Hc/2+py}}
     c.save();render();c.restore()}
   catch(e){if(!TAC.err){TAC.err=1;console.error('tactical display',e)}}
-  finally{delete c.fillText;delete c.strokeText;ctx=o.ctx;W=o.W;Hh=o.Hh;stars=o.stars;G3=o.G3;cam.x=o.cx;cam.y=o.cy;cam.s=o.cs;TACV=null}
+  finally{delete c.fillText;delete c.strokeText;ctx=o.ctx;W=o.W;Hh=o.Hh;stars=o.stars;G3=o.G3;CINE=o.cine;cam.x=o.cx;cam.y=o.cy;cam.s=o.cs;TACV=null}
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.setLineDash([]);c.textBaseline='alphabetic';
   /* Dec 19 (David): "Current distance on tac display should override any other stuff. so too ship velocities. Number of missiles should display below that other information if they overlap."
      The range, and every ship's name and speed, are written here, after the map, on a dark backing, so nothing covers them; a missile-stack count that would sit on one of them is moved down under it. */
