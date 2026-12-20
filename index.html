@@ -4184,7 +4184,7 @@ function init(){window.sfxRaw=sfx;if(typeof mpInit==='function')mpInit();canvas=
     if(k==='tab'){e.preventDefault();cycleSel();return}
     if(k==='t'){cycleTarget();return}
     if(phase==='decide'){const km={w:'F',s:'R'};if(k==='q')doAct(spinOn()?'pvt:-1':'pivot:-1');if(k==='e')doAct(spinOn()?'pvt:1':'pivot:1');if(km[k])doAct('burn:'+km[k]);if(k==='x')doAct('burn:R');if(k==='z')doAct('pivot:-1');if(k==='c')doAct('pivot:1');if(k==='j')doAct('evade');if(rollOn()&&k==='a')doAct('roll:-1');if(rollOn()&&k==='d')doAct('roll:1');if(k==='backspace'){e.preventDefault();doAct('undo')}}
-    if(k==='f'&&phase==='decide'){dgTab=dgTab==='fire'?'dc':'fire';buildHUD()}if(k==='v'){arcSel=null;showArcs=!showArcs;if(phase==='decide')buildHUD()}if(k==='r'){camFocusToggle()}if(k==='k'){toggleCine()}if(k==='m')toggleMusic();if(k==='n')sfxOn=!sfxOn});
+    if(k==='f'&&phase==='decide'){dgTab=dgTab==='fire'?'dc':'fire';buildHUD()}if(k==='v'){arcSel=null;showArcs=!showArcs;if(phase==='decide')buildHUD()}if(k==='r'){if(typeof B3MODE!=='undefined'&&B3MODE==='chase'&&typeof B3!=='undefined'&&B3&&B3.ready){B3.needCam=true;log('Camera: back behind your ship','dim')}else camFocusToggle()}   /* Dec 20 (David): "Make R snap the camera back into place behind you on Chase mode" */if(k==='k'){toggleCine()}if(k==='m')toggleMusic();if(k==='n')sfxOn=!sfxOn});
   canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(e.button===2)mouse.pan=true;if(e.button===0)clickMap(e)});addEventListener('mouseup',e=>{if(e.button===2)mouse.pan=false});
   canvas.addEventListener('mousemove',e=>{const nx=e.clientX*devicePixelRatio,ny=e.clientY*devicePixelRatio;if(mouse.pan&&mouse.x!=null){pan.x-=(nx-mouse.x)/cam.s;pan.y-=(ny-mouse.y)/cam.s}mouse.x=nx;mouse.y=ny});
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoomMul=clamp(zoomMul*(e.deltaY>0?.9:1.1),.2,4)},{passive:false});
@@ -4762,8 +4762,17 @@ const blocks=[];
 /* Dec 16 (David): "Trapezoidal bodies" — hull blocks are trapezoids in section, the top face narrower than the bottom; wings stay flat plates */
 const trap=(len,w,h,k)=>{const sh=new THREE.Shape();sh.moveTo(-w/2,-h/2);sh.lineTo(w/2,-h/2);sh.lineTo(w*k/2,h/2);sh.lineTo(-w*k/2,h/2);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false});
   g.applyMatrix4(new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1));g.translate(-len/2,0,0);g.computeVertexNormals();return g};
-for(const [x0,x1,y0,y1,h,mat,zc=0] of C.blocks){const flat=mat==='wing',g=flat?new THREE.BoxGeometry((x1-x0)*S,(y1-y0)*S,h):trap((x1-x0)*S,(y1-y0)*S,h,C.topK||.6);
+/* Dec 20 (David): "wings should be flush" — a wing's inner edge is carried in to meet the body's sloped side at the wing's own height (it stopped at the body's base width and floated off the slope) */
+const B0=C.blocks[0],flush=(y0,y1,h,zc)=>{const hb=B0[4],zb=(B0[6]||0)-hb/2,wb=(B0[3]-B0[2])/2,wt=wb*(C.topK||.6),c=(B0[2]+B0[3])/2,z=Math.min(zc+h/2,zb+hb),yi=wb-(wb-wt)*(z-zb)/hb-.01/S;
+  return y1<=B0[2]+1e-6?[y0,c-yi]:y0>=B0[3]-1e-6?[c+yi,y1]:[y0,y1]};
+for(let [x0,x1,y0,y1,h,mat,zc=0] of C.blocks){const flat=mat==='wing';if(flat&&B0[5]!=='wing')[y0,y1]=flush(y0,y1,h,zc);const g=flat?new THREE.BoxGeometry((x1-x0)*S,(y1-y0)*S,h):trap((x1-x0)*S,(y1-y0)*S,h,C.topK||.6);
   const m=add(new THREE.Mesh(g,{hull:hullM,hull2,wing:wingM,glass:glassM}[mat||'hull']));m.position.set((x0+x1)/2*S,(y0+y1)/2*S,zc);blocks.push({x0:x0*S,x1:x1*S,y0:y0*S,y1:y1*S,h,zc})}
+/* Dec 20 (David, of the Martian fighter): "The central body should be trapezoidal, not the gun pods. Those should be flush with the trapezoidal hull and rectangular at the edges" —
+   fpods: [x0,x1,y0,y1,h] pods built against the first hull block: bottoms level with its bottom, the inner face following its sloped side exactly, the top flat, the outer face straight up and down */
+for(const [x0,x1,y0,y1,hp] of C.fpods||[]){const B=C.blocks[0],hb=B[4],zb=(B[6]||0)-hb/2,wb=(B[3]-B[2])*S/2,wt=wb*(C.topK||.6),sg=Math.sign(y0+y1),yo=Math.max(Math.abs(y0),Math.abs(y1))*S,
+  yi=z=>wb-(wb-wt)*(z-zb)/hb,sh=new THREE.Shape(),P=[[yi(zb),zb],[yo,zb],[yo,zb+hp],[yi(zb+hp),zb+hp]];sh.moveTo(sg*P[0][0],P[0][1]);for(const p of P.slice(1))sh.lineTo(sg*p[0],p[1]);sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:(x1-x0)*S,bevelEnabled:false});g.applyMatrix4(new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1));g.translate(x0*S,0,0);g.computeVertexNormals();
+  add(new THREE.Mesh(g,hull2));const ya=Math.min(Math.abs(y0),Math.abs(y1))*S*sg,yb2=yo*sg;blocks.push({x0:x0*S,x1:x1*S,y0:Math.min(ya,yb2),y1:Math.max(ya,yb2),h:hp,zc:zb+hp/2})}
 const topAt=(x,y)=>{let t=0;for(const b of blocks)if(x>=b.x0-1e-6&&x<=b.x1+1e-6&&y>=b.y0-1e-6&&y<=b.y1+1e-6)t=Math.max(t,b.zc+b.h/2);return t};
 /* guns: barrels [x0,x1,y] running forward, at z */
 for(const [x0,x1,y,z=0] of C.guns||[]){const g=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,(x1-x0)*S,8),barM));g.rotation.z=-Math.PI/2;g.position.set((x0+x1)/2*S,y*S,z);
@@ -4786,9 +4795,11 @@ return {ship,pds:[],HI:[[lasM,0x4a5059,0]],base:C.col,MATS,L:C.L*S,note:C.note,k
 const MR=0xb3261e,MR2=0x8c1c16,DG=0x2a9a48,DG2=0x1d7034;
 /* ---------- Martian fighter: a long body between two square pods, a gun forward of each pod ---------- */
 (window.SY_MODELS=window.SY_MODELS||{}).craftMF=THREE=>SY_craftKit(THREE,{col:MR,col2:MR2,L:1.95,
-  blocks:[[-.98,.97,-.4,.4,.34],[-.98,-.2,-.95,-.4,.4,'hull2'],[-.98,-.2,.4,.95,.4,'hull2']],
-  guns:[[-.2,.42,-.68],[-.2,.42,.68]],canopy:[.45,0,.16],engines:[[-.98,0,0,.11],[-.98,-.68,0,.13],[-.98,.68,0,.13]],
-  note:"From the game's sprite of David's sketch: a long body between two square pods, a gun forward of each pod",key:[["#b9c2cc","Guns ×2"]]});
+  /* Dec 20 (David): the body is the trapezoid; the pods sit flush against its sloped sides with square outer edges; two little missiles under the body */
+  blocks:[[-.98,.97,-.4,.4,.44]],fpods:[[-.98,-.2,-.95,-.4,.3],[-.98,-.2,.4,.95,.3]],
+  guns:[[-.2,.42,-.68,-.07],[-.2,.42,.68,-.07]],canopy:[.45,0,.16],engines:[[-.98,0,0,.11],[-.98,-.68,-.07,.12],[-.98,.68,-.07,.12]],
+  missiles:[[-.15,.4,-.17,-.265],[-.15,.4,.17,-.265]],
+  note:"From the game's sprite of David's sketch: a long body between two square pods, a gun forward of each pod",key:[["#b9c2cc","Guns ×2"],["#dfe4ea","Missiles ×2 (under the body)"]]});
 /* ---------- Martian bomber: body with a turret and twin forward guns, long straight wings carrying four missiles underneath ---------- */
 SY_MODELS.craftMB=THREE=>SY_craftKit(THREE,{col:MR,col2:MR2,L:2.1,
   blocks:[[-1.05,.7,-.525,.525,.4],[-1.05,.05,-2.325,-.525,.07,'wing'],[-1.05,.05,.525,2.325,.07,'wing']],
@@ -7186,6 +7197,10 @@ const HL={
   bomb:()=>tq('[data-wall="B:attack!"]'),
   intercept:()=>tq('[data-wall="F:intercept"]'),
   foeCraft:()=>tq('#foecraft'),
+  b3bar:()=>tq('#b3bar'),
+  tac:()=>tq('#tac'),
+  tacbar:()=>tq('#tacbar'),
+  cine:()=>tq('#cinebtn'),
   none:()=>[]};
 
 /* ---- the script ---- */
@@ -7195,13 +7210,13 @@ const tLasers=()=>{const s=tP();return s?s.weapons.filter(w=>w.T.kind==='beam'):
 const tTorp=()=>{const s=tP();return s?s.weapons.find(w=>w.T.kind==='torp'):null};
 const droneDead=n=>{const d=typeof n==='number'?TUT.drones[n]:TUT.drones.find(x=>x.name===n);return !!d&&d.dead};
 
-const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: how a ship moves in space with no friction, then every part of the fire control panel, firing lasers, missiles and an energy torpedo, reloading, and hitting moving targets.',
+const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: how a ship moves in space with no friction (spinning, pivoting, burning and rolling), the camera views and the tactical display, then every part of the fire control panel, firing lasers, missiles and an energy torpedo, reloading, and hitting moving targets.',
  steps:[
  {id:'01',title:'Welcome',obj:'',pops:[
   ['Welcome aboard, Captain.','This is the Martian frigate Peregrine — fast, light, and now yours. This training run teaches you how a starship moves and how to use every weapon you have.\n\nClick Next (or press Enter) to move on. Nothing in the battle moves until you have read each message.','none'],
   ['How the game runs','The battle is split into turns, and every turn into 8 impulses. At the start of every impulse the game stops so you can give orders: burn, turn, load weapons, fire. Then you press Continue and everything happens at once — your orders and the enemy\'s.','clock'],
  ]},
- {id:'02',title:'Moving in space',obj:'Practice: fly for two full turns — spin, stop the spin, burn, and press Continue. Change your speed at least once.',pops:[
+ {id:'02',title:'Moving in space',obj:'Practice: fly for two full turns. Spin and stop the spin, roll and stop the roll, and change your speed at least once.',pops:[
   ['There is no friction in space','On a planet a ship slows down by itself. Out here nothing slows you down. Once you are moving, you keep moving in the same direction at the same speed — forever — until you burn your engine to change it.\n\nRight now the Peregrine is drifting forward at 2 hexes per turn.','map'],
   ['Your speed and course','This line shows your speed in hexes per turn and the way your nose points. On the map, the arrow in front of your ship is your drift: where your ship will be one turn from now if you do nothing.','velLine'],
   ['Turning: spin','Turning works like everything else out here: nothing stops by itself. Spin (Z and C) fires your thrusters and starts the ship turning. Each press is 15° every impulse — and the ship KEEPS turning, impulse after impulse, until you press the other way to stop it.\n\nSo a 15° turn is one press, then one press back on the next impulse. Press several times to spin faster. Spinning only changes where your nose — and your guns — point. It never changes the direction you are travelling.','pivots'],
@@ -7212,9 +7227,19 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
   ['Reversing','To slow down, push against the way you are moving. Either turn until your nose points backwards and burn, or use REVERSE (X or S), which fires the forward thrusters. Reverse costs double and can only be used every other impulse — turning around and burning is usually cheaper.','reverse'],
   ['Rolling','Roll (A and D) turns the ship about its long axis, like a barrel rolling. It works the same way as spin: each press is a 22.5° roll every impulse, and the ship keeps rolling until you burn the other way. The readout shows your roll rate and your attitude: upright, on your side, or upside down.\n\nRolling does not change your heading or your course. It changes which way your guns face: roll onto your side and the guns on your deck point out to one side, while the guns that were on your flank point up and down. You will rarely need it. Spinning the ship to bring guns to bear is usually the better move: it is cheaper, and it turns your nose and every arc at once. Rolling is there for the few situations where a captain wants it — when a roll will bring guns to bear that a spin cannot. Each press costs this frigate 0.38 energy.','rolls'],
   ['Evasive maneuvers','Evade (J) throws the ship down and to one side and back again for one impulse. Shots at you — and your own shots — are 30% less likely to hit that impulse. It fires the side thrusters each way and the axial thrusters each way, so it is not cheap — 2 energy for this frigate — and you cannot burn to spin or roll in the same impulse.','evade'],
-  ['Moving the view','The camera follows your ship and your target. You can move it yourself:\n\n• Right-click and drag the map to pan.\n• Scroll the mouse wheel to zoom in and out.\n• Press R to centre the camera on your own ship; press R again to go back to framing your ship and its target.','map'],
-  ['Continue','When your orders are in, press Continue (or Enter). Orders you gave this impulse show in the queue and can be undone with Backspace (or ⌫ Undo) until then.\n\nTry it now: fly for two full turns (16 impulses). Start a spin and stop it on a new heading, burn, bring your course around, slow down. Watch your drift arrow, your speed and the yellow bow line change.','cont'],
- ],prog:()=>`Impulses flown: ${Math.min(16,T-TUT.T0)}/16`,goal:()=>{const s=tP();if(!s)return false;const v=Math.hypot(s.vq-TUT.v0[0],s.vr-TUT.v0[1]);return v>.5&&T>=TUT.T0+16}},
+  ['Continue','When your orders are in, press Continue (or Enter). Orders you gave this impulse show in the queue and can be undone with Backspace (or ⌫ Undo) until then.\n\nTry it now: fly for two full turns (16 impulses). Start a spin and stop it on a new heading, roll and stop the roll, burn, bring your course around, slow down. Watch your drift arrow, your speed and the yellow bow line change.','cont'],
+ ],prog:()=>{const s=tP(),c=b=>b?'✓':'·';if(s){if(s.spin)TUT.dSpin=1;if(s.rollSpin)TUT.dRoll=1}const v=s?Math.hypot(s.vq-TUT.v0[0],s.vr-TUT.v0[1]):0;return `Impulses flown: ${Math.min(16,T-TUT.T0)}/16 · ${c(TUT.dSpin)} spin · ${c(TUT.dRoll)} roll · ${c(v>.5)} speed changed`},
+  goal:()=>{const s=tP();if(!s)return false;if(s.spin)TUT.dSpin=1;if(s.rollSpin)TUT.dRoll=1;const v=Math.hypot(s.vq-TUT.v0[0],s.vr-TUT.v0[1]);return v>.5&&TUT.dSpin&&TUT.dRoll&&T>=TUT.T0+16}},
+ /* Dec 20 (David): "re-do the first tutorial to include the new movement mechanics, including rolling, to show how to adjust the camera, and to show how to use the tactical display" */
+ {id:'02b',title:'Your view',obj:'Practice: switch to another view and back, then open the tactical display full size and close it again.',setup(){TUT.v3=typeof B3MODE!=='undefined'?B3MODE:'';TUT.dView=0;TUT.dBig=0;TUT.dShut=0},pops:[
+  ['Four views','The View bar at the top of the screen picks how you see the battle. You can change it at any time, even mid-turn.\n\n• 2D — the flat tactical map.\n• Overhead — the same map from above, with the ships in 3D.\n• Chase — the camera rides behind your ship, looking past it toward your target.\n• Free — a camera you can swing anywhere around the battle.\n\nThe rules are exactly the same in every view.','b3bar'],
+  ['Moving the camera','In 2D and Overhead: right-click and drag to pan, scroll to zoom. R centres the camera on your ship; R again goes back to framing your ship and its target.\n\nIn Chase: drag to swing the camera around your ship and scroll to move it closer or further. Press R to snap it back into place behind you.\n\nIn Free: drag to orbit, right-drag to pan, scroll to zoom.','map'],
+  ['Cinematic','🎬 Cinematic (or K) clears the panels away so you can just watch. Press it again to bring them back.','cine'],
+  ['The tactical display','Chase looks great, but it is hard to judge your vector from behind your own ship. The tactical display in the top right corner always shows the battle from overhead: the hex grid, every ship\'s drift arrow and speed, your weapon arcs, and the yellow line where your bow will end up when your orders are done.\n\nScroll over it, or use − and +, to zoom it in and out.','tac'],
+  ['Its controls','360 keeps your ship at the centre. Track puts your ship at one edge and your target at the other, so both always fit.\n\nObjective keeps north up, like the 2D map. Subjective turns the display so your bow always points up.\n\n🎬 chooses whether the display stays up in Cinematic.','tacbar'],
+  ['Full size','Click the display to open it over the battle. Drag to look around, scroll to zoom, and press × (or Esc) to shrink it back to the corner. Your orders, arcs and target all still work while it is open.\n\nTry it now: change to another view and back, then open the tactical display and close it.','tac'],
+ ],prog:()=>{const c=b=>b?'✓':'·';return `${c(TUT.dView)} changed view · ${c(TUT.dBig)} opened the display · ${c(TUT.dShut)} closed it`},
+  goal:()=>{if(typeof B3MODE!=='undefined'&&B3MODE!==TUT.v3)TUT.dView=1;if(typeof TAC!=='undefined'){if(TAC.big)TUT.dBig=1;else if(TUT.dBig)TUT.dShut=1}return TUT.dView&&TUT.dBig&&TUT.dShut}},
  {id:'03',title:'Fire control',obj:'',setup(){tutDrone(0,6,0,'Drone A')},pops:[
   ['A target','A training drone has appeared 6 hexes ahead so the fire control panel has something to aim at. Before you shoot it, here is a tour of everything on your panels.','map'],
   ['Your ship','The strip at the top of the left panel is your ship at a glance, and it stays in view however far you scroll. The bar shows your energy: your reactor refills it every impulse, and everything — engines, weapons, shields — is paid from it. The pool can never hold more than one turn of reactor output, so energy you do not spend is wasted.','energy'],
