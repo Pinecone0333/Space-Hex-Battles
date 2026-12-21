@@ -6732,8 +6732,12 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
         hs=new T.Shape();hs.moveTo(0,0);hs.lineTo(-HS*.5,HS*.2);hs.lineTo(-HS*.38,0);hs.lineTo(-HS*.5,-HS*.2);hs.closePath();const cone=new T.Mesh(new T.ShapeGeometry(hs),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,depthTest:false,side:T.DoubleSide}));
         ln.renderOrder=cone.renderOrder=5;ln.frustumCulled=cone.frustumCulled=false;e.vel={ln,cone};b.scene.add(ln);b.scene.add(cone)}
       if(e.vel){e.vel.ln.visible=e.vel.cone.visible=!!show;if(show){const v=hp(vq,vr),len=Math.hypot(v.x,v.y),ux=v.x/len,uy=-v.y/len,r0=Math.min(len*.5,HS*.9),L=Math.max(.01,len-r0-HS*.38),ang=Math.atan2(uy,ux);
-          e.vel.ln.position.set(p.x+ux*(r0+L/2),-p.y+uy*(r0+L/2),B3Z);e.vel.ln.rotation.z=ang;e.vel.ln.scale.set(L,HS*.07,1);e.vel.ln.material.map.repeat.set(L/(HS*.42),1);
-          e.vel.cone.position.set(p.x+v.x,-p.y-v.y,B3Z);e.vel.cone.rotation.z=ang;
+          e.vel.ln.position.set(p.x+ux*(r0+L/2),-p.y+uy*(r0+L/2),B3Z);e.vel.ln.scale.set(L,HS*.07,1);e.vel.ln.material.map.repeat.set(L/(HS*.42),1);
+          e.vel.cone.position.set(p.x+v.x,-p.y-v.y,B3Z);
+          /* Dec 20 (David: arrows "not showing properly" in Chase): the dashed line and its head were flat on the hex plane, so from a low Chase camera they went edge-on and vanished (the head's
+             points were all that showed). Each now turns about its own length to face the camera. */
+          {const X=b.v1.set(ux,uy,0),c=b.persp.position;for(const o of[e.vel.ln,e.vel.cone]){const Z=b.v2.set(c.x-o.position.x,c.y-o.position.y,c.z-o.position.z);Z.addScaledVector(X,-Z.dot(X));if(Z.lengthSq()<1e-9)Z.set(0,0,1);Z.normalize();
+            const Y=new b.T.Vector3().crossVectors(Z,X);o.setRotationFromMatrix(new b.T.Matrix4().makeBasis(X,Y,Z))}}
           const col=!fr(s)?REL.foe:own(s)?s.color:REL.ally;if(e.vel.col!==col){e.vel.col=col;e.vel.ln.material.color.set(col);e.vel.cone.material.color.set(col)}}}}
     if(top){let f=s.f;if(phase==='resolving'&&s.preF!=null)f=s.preF;if(s.drawAng==null)s.drawAng=fAng(f)}
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
@@ -6775,7 +6779,7 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   {if(!b.ret){const c=document.createElement('canvas');c.width=c.height=128;const g2=c.getContext('2d');g2.strokeStyle='#ffd24d';g2.lineWidth=5;g2.lineCap='square';const m=8,L=30;for(const [x,y,dx,dy] of [[m,m,1,1],[128-m,m,-1,1],[m,128-m,1,-1],[128-m,128-m,-1,-1]]){g2.beginPath();g2.moveTo(x+dx*L,y);g2.lineTo(x,y);g2.lineTo(x,y+dy*L);g2.stroke()}
       b.ret=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true,opacity:.9}));b.ret.renderOrder=19;b.scene.add(b.ret);
       const c2=document.createElement('canvas');c2.width=384;c2.height=48;b.retT=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c2),depthTest:false,transparent:true,sizeAttenuation:false}));b.retT.renderOrder=21;b.retT.userData={c:c2,key:''};b.scene.add(b.retT)}
-    const tg=!top&&!CINE&&b.PT?b.PT:null,te=tg&&b.ents.get(tg),on=!!(te&&te.g.visible);b.ret.visible=b.retT.visible=on;
+    const tg=!top&&!CINE&&b.PT?b.PT:null,te=tg&&b.ents.get(tg),on=!!te;   // Dec 20: shown whenever the target has a 3D entity (it had also needed the entity's group visible that frame)b.ret.visible=b.retT.visible=on;
     if(on){const q=posOf(tg),pos=new T.Vector3(q.x,-q.y,B3Z),R=Math.max(te.lab.userData.rad*1.25,26/Math.max(1,b.R.domElement.clientHeight)*2*Math.tan(b.persp.fov*Math.PI/360)*b.persp.position.distanceTo(pos));   /* never smaller than about 52 px across, so a distant target is still marked */b.ret.position.copy(pos);b.ret.scale.set(2*R,2*R,1);
       const txt=hexDist(P,tg)+' hexes  ·  v '+vlen(tg.vq,tg.vr),o=b.retT;if(o.userData.key!==txt){o.userData.key=txt;const c=o.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 28px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=6;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(txt,c.width/2,c.height/2);g2.fillStyle='#ffd24d';g2.fillText(txt,c.width/2,c.height/2);o.material.map.needsUpdate=true}
       const vh=Math.max(1,b.R.domElement.clientHeight),sh=18/vh*2*Math.tan(b.persp.fov*Math.PI/360),d=Math.max(1,b.persp.position.distanceTo(pos));o.scale.set(sh*8,sh,1);o.position.copy(pos);o.center.set(.5,1+R/(sh*d)+.15)}}
