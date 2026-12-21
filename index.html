@@ -6905,6 +6905,17 @@ return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sp
    return m};
   w.__mslNorm=true;SY_MODELS[k]=w}})();
 
+/* Dec 21 (David): "Standardize using Martian benchmark" (of PD) — every PD gun, laser or chain gun, is brought to the Martian size: a dome 0.15 squares in radius (the Condor's,
+   Albatross's and Peregrine's). Loaded after every model file: each PD gun (its dome, barrel or barrels and bands) is scaled about its seat on the hull. Blokai PD arrays are strips,
+   not guns, and are left alone; so are the craft and drones. */
+(function(){const R=.15,skip=/^(craft|drone|gdrone|mdrone)/;
+ for(const [k,fn] of Object.entries(window.SY_MODELS||{})){if(skip.test(k)||fn.__pdNorm)continue;
+  const w=function(T){const m=fn(T),P=m.MATS&&m.MATS.pdM;if(!P)return m;m.ship.updateMatrixWorld(true);const inv=new T.Matrix4().copy(m.ship.matrixWorld).invert(),done=new Set();
+   m.ship.traverse(o=>{if(!(o.isMesh&&o.material===P&&o.geometry.type==='SphereGeometry'&&o.parent&&o.parent!==m.ship)||done.has(o.parent))return;const s=new T.Vector3();
+     new T.Matrix4().multiplyMatrices(inv,o.matrixWorld).decompose(new T.Vector3(),new T.Quaternion(),s);const f=R/(o.geometry.parameters.radius*s.x);if(Math.abs(f-1)>.03)o.parent.scale.multiplyScalar(f);done.add(o.parent)});
+   return m};
+  w.__pdNorm=true;SY_MODELS[k]=w}})();
+
 /* Dec 21 (David): "Standardize the turret dome sizes. Use Martian ships as the benchmark." — every turret dome is brought to the Martian size for its weapon: small 0.28 squares
    (Peregrine, Martian Destroyer), medium 0.42 (Condor), heavy 0.56 (Albatross). Loaded after every model file (after the missile pass). Each ship's turret weapons, by size, are listed below
    (from the game's ship list; a model shared by several tech levels takes its first one's); its domes, smallest first, are matched to them smallest first, and each turret (dome, barrels, pedestal) is scaled about its own seat on the hull. */
