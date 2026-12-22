@@ -7043,6 +7043,10 @@ for(const k of['mcarrier','mcarrierl','mcarrier1','ecarrier','ecarrierl','ecarri
    return m};
   w.__gunNorm=true;SY_MODELS[k]=w}})();
 
+
+/* Dec 22 (David): "Design notes need to be collapsible and collapsed by default" — the note under the ship's name folds to one line; tap it to open or close (the choice holds while you step through ships) */
+window.SY_noteOpen=false;window.SY_setNote=(el,txt)=>{el.dataset.full=txt;el.textContent=SY_noteOpen?'▾ '+txt:'▸ Design notes';el.style.pointerEvents='auto';el.style.cursor='pointer'};
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('#sub,.mv-note');if(!el||el.dataset.full==null)return;SY_noteOpen=!SY_noteOpen;for(const n of document.querySelectorAll('#sub,.mv-note'))if(n.dataset.full!=null)SY_setNote(n,n.dataset.full)});
 /* ==== 3D Model Viewer (Dec 11, David) — PLAYTEST ====
    Opened from the game-mode screen. View only: the models are edited in David's separate Shipyard and arrive here through models/*.js, one file per ship.
    The 3D library (three.js, ~700 KB) is fetched from the CDN the first time the viewer is opened, so the game itself loads no slower.
@@ -7127,7 +7131,7 @@ function openModelViewer(k0){let el=$('mv3d');if(el)el.remove();el=document.crea
   const close=()=>{removeEventListener('resize',onSize);if(V)V.dispose();if(V2)V2.dispose();V=V2=null;el.remove()};
   const showKey=()=>{keyBox.style.display=el.querySelector('[data-mvt="col"]').classList.contains('on')&&model&&model.key.length?'block':'none'};
   function show(k){const d=SH(k),b=SY_modelFor(k);model=b?b(SY3.THREE):SY_placeholder(SY3.THREE,{shape:d.shape,color:d.color});V.show(model);
-    note.textContent=b?model.note:'⚠ No 3D model exists for this ship yet. Showing a grey placeholder box with its 2D sprite.';note.classList.toggle('ph',!b);
+    SY_setNote(note,b?model.note:'⚠ No 3D model exists for this ship yet. Showing a grey placeholder box with its 2D sprite.');note.classList.toggle('ph',!b);
     {const lb=el.querySelector('.mv-lore'),dbb=el.querySelector('[data-mvdb]'),inDB=typeof SHIPS!=='undefined'&&!!SHIPS[k]&&typeof openShipDB==='function',t=inDB&&typeof shipLore==='function'?shipLore(k):'';
       lb.style.display=inDB?'':'none';lb.classList.toggle('none',!t);lb.innerHTML='<button data-mvlore title="Show or hide the lore">'+(MVLC?'▸':'▾')+' Lore</button><span class="mv-lb"> — '+(t||'No lore entry yet.')+'</span>';lb.classList.toggle('shut',MVLC);dbb.style.display=inDB?'':'none';dbb.dataset.k=k}
     keyBox.innerHTML=model.key.map(([c,t])=>'<div><i style="background:'+c+'"></i>'+t+'</div>').join('');showKey();
