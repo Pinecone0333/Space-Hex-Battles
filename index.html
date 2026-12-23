@@ -451,7 +451,7 @@ SHIPS.huniferdd={faction:'Hunifer',cls:'Frigate',weight:55,name:'Hunifer Frigate
 /* Dec 22 (David): "The Hunifers have access to Hunibler style FFs and DDs as well. Their equivalents are called 'Plasma Frigate' and 'Plasma Destroyer'. The Hunifers,
    at TL 3.5, begin deploying Plasma Cruisers." (Corrected the same evening: "THE HUNIBLERS DO NOT HAVE PLASMA FRIGATES AND DESTROYERS. THE HUNIFERS HAVE NON-PLASMA VARIANTS OF THOSE SHIPS".)
    The Hunifer lance ships are renamed Plasma Frigate / Plasma Destroyer / Plasma Cruiser; the Hunifers also fly the Hunibler coilgun Frigate and Destroyer, in Hunifer colours;
-   the Plasma Cruiser has no TL3 version. */
+   the Hunifers keep every ship they had, the TL3 Cruiser included. */
 {const hf={faction:'Hunifer',color:SHIPS.huniferdd.color,laser:SHIPS.huniferdd.laser,torp:SHIPS.huniferdd.torp};
  SHIPS.huniferdd.name='Hunifer Plasma Frigate';SHIPS.huniferdd.short='Hunifer Plasma FF';
  SHIPS.hunferdd.name='Hunifer Plasma Destroyer';SHIPS.hunferdd.short='Hunifer Plasma DD';
@@ -630,7 +630,7 @@ for(const k of Object.keys(SHIPS)){const d=SHIPS[k];d.tl=4;const r4=d.reactor||R
   if(TL2_SHIPS.includes(k))SHIPS[k+'2']=   /* Nov 21 (David): Earthlings get TL2 too */{...d,tl:2,name:d.name+' (TL2)',short:d.short+' II',shield:0,noShield:true,reactor:Math.round(r3*.85*2)/2,weight:d.weight-.2,accPen:0,
     weapons:d.weapons.map(([w,a])=>[WT[w+'2']?w+'2':w,a])}}
 
-delete SHIPS.hunifer3;   // Dec 22 (David): the Hunifers deploy Plasma Cruisers only from TL 3.5
+/* Dec 22 (David): "The hunifers have all the same ships they had before." — the TL3 Cruiser stays. */
 delete SHIPS.condor2;   /* Nov 22 (David): the Condor does not exist below TL3 */
 // ---- Martian TL1 (Nov 19, David). Early Frigate: no shields, chain-gun PD, railgun turrets. Placeholder outline (smaller, plainer Peregrine) until David's sprite ----
 SHIPS.earlyff={faction:'Martian',cls:'Early Frigate',weight:40,name:'Martian Early Frigate',short:'Early FF',color:'#ff5a46',laser:'#46ff6e',torp:'#5dff7a',hull:40,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:10,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',
