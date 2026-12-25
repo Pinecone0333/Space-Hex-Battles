@@ -2141,10 +2141,11 @@ const STYLES={
   // run: hold range R by turning away and burning; every launcher fires the moment it is ready (the missile boat)
   kite(s,r,t,R){const g=STY.geo(s,t),want=Math.max(-20,Math.min(20,g.d-R)),e=want-g.closing,o={face:g.ang,burns:0};s.msMode='off';s.msDef=0;
     r.fire=(r.fire||[]).filter(k=>!(k[0]==='w'&&s.weapons[+k.slice(1)].T.kind==='missile'));if(g.d<=30)s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0)r.fire.push('w'+i)});
-    if(e>1)o.burns=2;else if(e<-1){if(s._side==null)s._side=Math.random()<.5?1:-1;o.face=g.ang+Math.PI+s._side*Math.PI/9;o.burns=2}return STY.steer(s,r,o)},
+    if(e>1)o.burns=2;else if(e<-1){if(s._side==null)s._side=Math.random()<.5?1:-1;o.face=g.ang+s._side*(Math.PI/2+Math.PI/9);o.burns=2}return STY.steer(s,r,o)},   /* Dec 25 (David, after running a fleeing Dogahr Heavy Cruiser down from astern in his Condor): "Dogahr fleeing is a really, really bad strategy. It should attempt to strafe perpendicular." — a ship holding the range open no longer turns its stern to the enemy and runs (it was 20° off dead away); it picks a side and burns across the line to the enemy, 20° off the perpendicular on the far side, so its side battery bears and the enemy gets no clean run from astern */
   kite22:(s,r,t)=>STYLES.kite(s,r,t,22),kite24:(s,r,t)=>STYLES.kite(s,r,t,24),kite30:(s,r,t)=>STYLES.kite(s,r,t,30),kite34:(s,r,t)=>STYLES.kite(s,r,t,34),
   // kite until the enemy is hurt (hull at or under 45%), then turn in and finish it with the stock AI
   kiteF(s,r,t){if(t.hull<=t.d.hull*.45)s._fin=1;return s._fin?r:STYLES.kite(s,r,t,22)},
+  strafeX:(s,r,t)=>STYLES.kite(s,r,t,s._sxR||12),   /* Dec 25: the strafe at the range where this ship's exchange is best */
   kite19:(s,r,t)=>STYLES.kite(s,r,t,19),kite26:(s,r,t)=>STYLES.kite(s,r,t,(TCR_TL[t.d.tl||4]||18)+2),   /* Dec 18 (David: "Restore old targeting computer ranges and starting distance between ships."): the kite holds 2 hexes outside the target's computer, whatever that is (was a fixed 26, written when TL3 reached 24) */
   // Martian hard, two candidates: read the enemy every impulse. A = hover 5 impulses first, B = start closing at once.
   mhardA:(s,r,t)=>STYLES._mhard(s,r,t,5),mhardB:(s,r,t)=>STYLES._mhard(s,r,t,0),
@@ -2339,6 +2340,10 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
   if(AIV.kiteF&&!alone){/* Dec 17 (kiteF): a fleet whose combined waves leak holds the range open together */const tm=ships.filter(x=>!x.dead&&x.team===s.team&&!x.d.drone),lk=tm.reduce((a,x)=>a+Math.max(0,STY.kiteLeak(x,t)),0);if(lk>=K*(s._stPlan==='kite26'?.4:1))return 'kite26'}
+  /* Dec 25 (David): "This should be the strategy for a ship outgunned at close range. The Dogahr would use it against the Martians. The Martians would use it against the Huniblers." —
+     in a duel, any ship (whatever its role or faction) that would lose the exchange at point blank as the weapons stand, and has a range where it does clearly better (STY.refuse, the
+     Dec 13 test), holds that range by strafing across the line to the enemy. When the enemy's punch is spent the test stops holding and it flies its ordinary plan again. */
+  if(AIV.strafeX!==0&&alone&&enemiesOf(s).length===1&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug'))){const rf=STY.refuse(s,t);if(rf.ok){s._sxR=rf.bd;return 'strafeX'}}
   if(AIV.kite){if(s._stPlan==='kite26'&&my>=K*.4&&alone)return 'kite26';if(my>=K&&alone&&STY.accel(s)>=STY.accel(t)*.95)return 'kite26'}
   /* Dec 9 (David): a ship that out-reaches every enemy by 3 hexes or more (4 until Dec 10, when TL2 computers went to 15) flies the oblique attack, whatever else it is (duels for now; fleets next) */
   if(AIV.oblF&&AIV.obDom&&enemiesOf(s).length>1&&STY.dom(s)>=AIV.obDom)return 'mop';   // fleets: what is left of the enemy can no longer hurt us much — go in and finish it
