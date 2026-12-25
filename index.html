@@ -2329,12 +2329,36 @@ STY.bearFr=x=>{let tot=0,best=0;const G=x.weapons.filter(w=>w.alive&&w.T.kind!==
 STY.batE=(s,e,d)=>{let a=0;for(const w of e.weapons)if(w.alive&&w.T.kind!=='missile'){const g=STY.gdm(w);if(g>0)a+=g*STY.pAt(e,w,d)*STY.tw(s,e,w)}return a};
 /* missiles: what one reload cycle of the launchers is expected to put through the target's interceptors and point defense, in damage. It does not depend on range. */
 STY.msl=(a,b)=>{const L=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload&&w.state!=='empty'&&(w.ammo==null||w.ammo>0));if(!L.length)return 0;return Math.max(0,STY.kiteLeak(a,b))*(L[0].T.dmg||0)};
-STY.exch=(s,t,d)=>(STY.bat(s,d)+(AIV.obXms===0?0:STY.msl(s,t)))/Math.max(1e-6,(AIV.obXst===0?STY.bat(t,d):STY.batE(s,t,d))+(AIV.obXms===0?0:STY.msl(t,s)));
+/* Dec 25 (David): "Ships should estimate damage they would take versus give at any given range and act on that information, trying to maintain an advantageous range" … "Missiles should not
+   factor in, but Plasma lances absolutely should." (He meant the Martians avoiding the HuniFERS, whose plasma lances shred at close range.) The estimate a ship makes of what A does to B at a
+   range, over the loaded volley plus two turns of sustained fire:
+   - every gun, torpedo and plasma lance at its own accuracy for that range, less the target's sleek-hull penalty; a lance's damage falls off with range as it really does (it was counted as 0);
+   - guns only in the share that can bear at once (STY.bearFr); torpedoes and lances, the nose-on punch, in full;
+   - sustained fire is limited by the reactor after the shield generator's draw, spent on whatever hits best for the energy (every weapon here turns 1 energy into about 2 damage; a lance up to 3
+     at point blank); a torpedo takes its per-turn charge, a gun or lance one load a turn;
+   - an enemy torpedo counts by how far it is charged (STY.tw), our own by what is stored;
+   - missiles are not counted at all.
+   exch = (what we give ÷ the enemy's hull and shields) ÷ (what we take ÷ ours): above 1 we are winning the exchange at that range. AIV.exOld=1 brings the Dec 13 estimate back. */
+STY.xph=(a,b,w,d)=>w.T.acc?Math.max(0,(accAt(accK(a,w.T.acc),d)||0)-(b.d.evade||0)):(d<=(TCR_TL[a.d.tl||4]||18)?1:0);
+STY.xdpe=(w,d)=>w.T.kind==='torp'?2*(w.T.dmgMul||1):w.T.kind==='lance'?((w.T.dmgR||[])[Math.min(Math.round(d),(w.T.dmgR||[1]).length-1)]||0)/(w.T.cost||1):(w.T.cost?(w.T.dmg||0)/w.T.cost:0);
+STY.xgive=(a,b,d,seer)=>{const bf=STY.bearFr(a),L=[];let E=Math.max(0,(a.reactor||0)-genCost(a)),B=0;
+  for(const w of a.weapons){if(!w.alive||w.T.kind==='missile')continue;const p=STY.xph(a,b,w,d),K=w.T.kind;
+    if(K==='torp'){const full=(w.T.perTurn||0)*6*(w.T.dmgMul||1);B+=p*(seer?full*STY.tw(seer,a,w):Math.min(full,2*torpStored(w)*(w.T.dmgMul||1)));L.push({v:2*(w.T.dmgMul||1)*p,c:w.T.perTurn||0})}
+    else if(K==='lance'){const dm=STY.xdpe(w,d)*(w.T.cost||0);B+=p*dm;L.push({v:STY.xdpe(w,d)*p,c:w.T.cost||0})}
+    else{B+=p*(w.T.dmg||0)*bf;if(w.T.cost&&!w.T.noReload)L.push({v:STY.xdpe(w,d)*p,c:w.T.cost*bf})}}
+  L.sort((x,y)=>y.v-x.v);let S=0;for(const x of L){const e=Math.min(E,x.c);S+=e*x.v;E-=e;if(E<=0)break}return B+2*S};
+STY.xhl=x=>Math.max(1,x.hull+(x.shield||0));
+STY.exchOld=(s,t,d)=>(STY.bat(s,d)+(AIV.obXms===0?0:STY.msl(s,t)))/Math.max(1e-6,(AIV.obXst===0?STY.bat(t,d):STY.batE(s,t,d))+(AIV.obXms===0?0:STY.msl(t,s)));
+STY.exch=(s,t,d)=>AIV.exOld?STY.exchOld(s,t,d):(STY.xgive(s,t,d)/STY.xhl(t))/Math.max(1e-6,STY.xgive(t,s,d,s)/STY.xhl(s));
 /* The principle: a ship does not offer the exchange it would lose. If, as the enemy's weapons stand right now, it would out-trade us at point blank (a loaded torpedo salvo does that),
    and there is a longer range where the exchange is clearly better for us, we refuse the pass: we fly the predictive oblique controller, which each impulse takes the move that gives the enemy its
    poorest shot for our best. Once that punch is spent — fired, or not yet recharged — the point-blank exchange is ours again and we go in and fight until it is nearly ready once more.
    A ship whose exchange is best at point blank (a torpedo ship) gets nothing from this and closes as before. No ship class, faction or speed is named anywhere. */
-STY.refuse=(s,t)=>{const near=STY.exch(s,t,AIV.obXn??3),R=TCR_TL[s.d.tl||4]||18;let best=0,bd=0;for(let d=6;d<=R+(AIV.obXr??4);d++){const e=STY.exch(s,t,d);if(e>best){best=e;bd=d}}return{near,best,bd,ok:near<(AIV.obXw??1)&&best>=near*(AIV.obXk??1.25)}};
+STY.refuseOld=(s,t)=>{const near=STY.exch(s,t,AIV.obXn??3),R=TCR_TL[s.d.tl||4]||18;let best=0,bd=0;for(let d=6;d<=R+(AIV.obXr??4);d++){const e=STY.exch(s,t,d);if(e>best){best=e;bd=d}}return{near,best,bd,ok:near<(AIV.obXw??1)&&best>=near*(AIV.obXk??1.25)}};
+/* Dec 25: the range to hold is the one inside our own computer's reach where the exchange leaves us furthest ahead (share of the enemy destroyed less share of us destroyed) — not the range
+   with the best ratio, which is usually so far out that nobody hits anything. We refuse the close fight when we lose it at 3 hexes and that range is at least a quarter better. */
+STY.refuse=(s,t)=>{if(AIV.exOld)return STY.refuseOld(s,t);const near=STY.exch(s,t,AIV.obXn??3),R=TCR_TL[s.d.tl||4]||18,net=d=>STY.xgive(s,t,d)/STY.xhl(t)-STY.xgive(t,s,d,s)/STY.xhl(s);let bn=-1e9,bd=0;
+  for(let d=4;d<=R;d++){const n=net(d);if(n>bn){bn=n;bd=d}}const best=bd?STY.exch(s,t,bd):0;return{near,best,bd,ok:near<(AIV.obXw??1)&&best>=near*(AIV.obXk??1.25)&&bn>net(AIV.obXn??3)}};
 STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload&&w.state!=='empty').length;if(!n)return 0;const rem=Math.max(0,n-.7*STY.launchers(b));return rem-R.pdHit*Math.min(rem,STY.pdGuns(b))};
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
