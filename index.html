@@ -303,6 +303,7 @@ const WT={
   TIL:{name:'Titan Laser',ab:'LC(t)',grp:'lasers',kind:'beam',acc:'laser',dmg:12,cost:6},   // Nov 24 (David): for the Blokai Frigate — two steps past Heavy on the laser ladder (4/6/8/[10]/12)
   /* Dec 26 (David): "Heavy coilguns should equal mini torps." — a Miniature Energy Torpedo does 20 at full charge; asked which side moves, he chose to raise the coilguns: Heavy 20,
      the steps of four kept (Small 12, Medium 16, Heavy 20, Superheavy 24, Titan 28), energy still half the damage. Was 6 / 10 / 14 / 18 / 22 for 3 / 5 / 7 / 9 / 11. */
+  UC:{name:'Tiny Coilgun',ab:'CG(tiny)',grp:'coils',kind:'slug',acc:'coil',dmg:8,cost:4},   /* Dec 26 (David): "Add tiny coilguns and the light raider has one of them" — one step below Small on the ladder (steps of four, energy half the damage) */
   SC:{name:'Small Coilgun',ab:'CG(s)',grp:'coils',kind:'slug',acc:'coil',dmg:12,cost:6},
   MC:{name:'Medium Coilgun',ab:'CG(m)',grp:'coils',kind:'slug',acc:'coil',dmg:16,cost:8},
   HC:{name:'Heavy Coilgun',ab:'CG(h)',grp:'coils',kind:'slug',acc:'coil',dmg:20,cost:10},
@@ -340,7 +341,7 @@ for(const k in WT)if(WT[k].dmgR){const o=WT[k].dmgR;WT[k].dmgR=Array.from({lengt
 const lanceDmg=(W,d)=>Math.round(W.dmgR[Math.min(Math.round(d),W.dmgR.length-1)]*(W.dmgMul||1));
 // tech level 2 weapons: the shorter-ranged targeting computer (damage reduction removed Nov 22)
 /* Nov 22 (David): NO damage reduction at lower tech levels — TL4 is the baseline; TL1/TL2 weapons differ only in their shorter targeting computers */
-for(const k of ['SL','ML','HL','TIL','SC','MC','HC','XC','TC','NT','UT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
+for(const k of ['SL','ML','HL','TIL','UC','SC','MC','HC','XC','TC','NT','UT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
 // TL1 weapons (Nov 19, David): the TL1 targeting computer (2/3 damage removed Nov 22); the railgun turret is a TL1 design (3 dmg / 2 energy)
 WT.SC1={...WT.SC,name:'Small Coilgun',acc:'coil1',tl1:true};
 WT.RG={name:'Small Railgun Turret',ab:'RG(s)',grp:'rails',kind:'slug',acc:'rail1',dmg:3,cost:2,fx:'rail',tl1:true};
@@ -350,10 +351,11 @@ WT.SL1={...WT.SL,name:'Small Laser',acc:'laser1',tl1:true};
 WT.MC1={...WT.MC,name:'Medium Coilgun',acc:'coil1',tl1:true};
 /* Nov 22 (David): every existing weapon is also available at TL4 — railgun turrets with the TL4 computer (coilgun table +5) */
 WT.SCT={...WT.SC,name:'Small Coilgun Turret',ab:'CG(s)T',acc:'rail'};
-/* Dec 26 (David): "Make a Baangzon Light Raider with 4 light Laser Battery Cannons, 3 missiles, and 1 tiny coilgun turret." Two new weapons (the numbers are Claude's):
-   the Light Laser Battery Cannon is the Medium one a size down — 12 damage, two-thirds of the Medium's 18 (the 18 is David's Nov 25 figure: the battery hits like a fully loaded small energy torpedo), same four shots, no reload, no energy;
-   the Tiny Coilgun Turret is half a Small Coilgun Turret (6 damage for 3 energy once the Small went to 12 / 6 the same day), turret accuracy. */
-WT.LBS={...WT.LB,name:'Light Laser Battery Cannon',ab:'LB(l)',dmg:12,bw:3.4};WT.TCT={...WT.SC,name:'Tiny Coilgun Turret',ab:'CG(ty)T',dmg:WT.SC.dmg/2,cost:WT.SC.cost/2,acc:'rail'};   // Nov 25 (David): Baangzon 360° turret on top — turret accuracy (coilgun +5)
+/* Dec 26 (David): "Make a Baangzon Light Raider with 4 light Laser Battery Cannons, 3 missiles, and 1 tiny coilgun turret." Then, 3:02 pm: "Peg the batteries to three regular lasers of
+   equivalent size. Add tiny coilguns and the light raider has one of them" — a battery cannon's damage is three lasers of its own size, worked out from the laser table so it follows any
+   change there: Medium 3 × a medium laser (18), Light 3 × a small laser (12). Same four shots, no reload, no energy. This replaces the Nov 25 peg to a fully loaded small energy torpedo.
+   The Light Raider's turret is the Tiny Coilgun (8 damage for 4 energy) with turret accuracy, as the Medium Raider's is the Small Coilgun with turret accuracy. */
+WT.LB.dmg=3*WT.ML.dmg;WT.LBS={...WT.LB,name:'Light Laser Battery Cannon',ab:'LB(l)',dmg:3*WT.SL.dmg,bw:3.4};WT.TCT={...WT.UC,name:'Tiny Coilgun Turret',ab:'CG(tiny)T',acc:'rail'};   // Nov 25 (David): Baangzon 360° turret on top — turret accuracy (coilgun +5)
 WT.RG4={...WT.RG,name:'Small Railgun Turret',acc:'rail',tl1:false};WT.MRG4={...WT.MRG,name:'Medium Railgun Turret',acc:'rail',tl1:false};
 const GROUPS=[{id:'lasers',label:'Laser Cannons'},{id:'coils',label:'Coilguns'},{id:'rails',label:'Railgun Turrets'},{id:'torps',label:'Energy Torpedoes'},{id:'lances',label:'Plasma Lances'},{id:'aplances',label:'Antiproton Lances'},{id:'missiles',label:'Missiles'}];
 const rep=(n,x)=>Array.from({length:n},()=>x);
