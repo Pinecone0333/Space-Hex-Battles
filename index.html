@@ -301,11 +301,13 @@ const WT={
   HL:{name:'Heavy Laser',ab:'LC(h)',grp:'lasers',kind:'beam',acc:'laser',dmg:8,cost:4},
   XL:{name:'Superheavy Laser',ab:'LC(sh)',grp:'lasers',kind:'beam',acc:'laser',dmg:10,cost:5},   // Dec 24 (David): "Govorians no longer pack ETs. The destroyer replaces them with spinal LC superheavies and the cruiser with titans." — the open 10 step on the laser ladder
   TIL:{name:'Titan Laser',ab:'LC(t)',grp:'lasers',kind:'beam',acc:'laser',dmg:12,cost:6},   // Nov 24 (David): for the Blokai Frigate — two steps past Heavy on the laser ladder (4/6/8/[10]/12)
-  SC:{name:'Small Coilgun',ab:'CG(s)',grp:'coils',kind:'slug',acc:'coil',dmg:6,cost:3},
-  MC:{name:'Medium Coilgun',ab:'CG(m)',grp:'coils',kind:'slug',acc:'coil',dmg:10,cost:5},
-  HC:{name:'Heavy Coilgun',ab:'CG(h)',grp:'coils',kind:'slug',acc:'coil',dmg:14,cost:7},
-  XC:{name:'Superheavy Coilgun',ab:'CG(sh)',grp:'coils',kind:'slug',acc:'coil',dmg:18,cost:9},
-  TC:{name:'Titan Coilgun',ab:'CG(t)',grp:'coils',kind:'slug',acc:'coil',dmg:22,cost:11},   // one more step: 22 dmg / 11 energy   // Nov 18: next step up the coilgun scale (+4 dmg, +2 energy)
+  /* Dec 26 (David): "Heavy coilguns should equal mini torps." — a Miniature Energy Torpedo does 20 at full charge; asked which side moves, he chose to raise the coilguns: Heavy 20,
+     the steps of four kept (Small 12, Medium 16, Heavy 20, Superheavy 24, Titan 28), energy still half the damage. Was 6 / 10 / 14 / 18 / 22 for 3 / 5 / 7 / 9 / 11. */
+  SC:{name:'Small Coilgun',ab:'CG(s)',grp:'coils',kind:'slug',acc:'coil',dmg:12,cost:6},
+  MC:{name:'Medium Coilgun',ab:'CG(m)',grp:'coils',kind:'slug',acc:'coil',dmg:16,cost:8},
+  HC:{name:'Heavy Coilgun',ab:'CG(h)',grp:'coils',kind:'slug',acc:'coil',dmg:20,cost:10},
+  XC:{name:'Superheavy Coilgun',ab:'CG(sh)',grp:'coils',kind:'slug',acc:'coil',dmg:24,cost:12},
+  TC:{name:'Titan Coilgun',ab:'CG(t)',grp:'coils',kind:'slug',acc:'coil',dmg:28,cost:14},   // one more step: 22 dmg / 11 energy   // Nov 18: next step up the coilgun scale (+4 dmg, +2 energy)
   LB:{name:'Medium Laser Battery Cannon',ab:'LB(m)',grp:'lasers',kind:'beam',acc:'laser',dmg:18,cost:0,mag:4,noReload:true,battery:true,bar:1,bw:4.5},   /* Nov 25 (David): fires as one chonky beam */   // Nov 25 (David): Baangzon disposable laser battery — fires like a powerful laser (hits like a fully loaded small energy torpedo) but draws nothing from the reactor; loaded like a missile: a new battery each turn, 4 per mount, never re-racked
   MS:{name:'Missile Launcher',ab:'MS',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:4},
   MSm:{name:'Mini Missile Launcher',ab:'MS(mini)',grp:'missiles',kind:'missile',dmg:5,cost:0,mag:4}   /* Dec 22 (David): "the Hunibler ships are going to carry mini missiles that do only five damage on a hit" — the Missile Launcher with half the warhead; everything else the same */,
@@ -350,8 +352,8 @@ WT.MC1={...WT.MC,name:'Medium Coilgun',acc:'coil1',tl1:true};
 WT.SCT={...WT.SC,name:'Small Coilgun Turret',ab:'CG(s)T',acc:'rail'};
 /* Dec 26 (David): "Make a Baangzon Light Raider with 4 light Laser Battery Cannons, 3 missiles, and 1 tiny coilgun turret." Two new weapons (the numbers are Claude's):
    the Light Laser Battery Cannon is the Medium one a size down — 12 damage, two-thirds of the Medium's 18 (the 18 is David's Nov 25 figure: the battery hits like a fully loaded small energy torpedo), same four shots, no reload, no energy;
-   the Tiny Coilgun Turret is half a Small Coilgun Turret — 3 damage for 1.5 energy, turret accuracy. */
-WT.LBS={...WT.LB,name:'Light Laser Battery Cannon',ab:'LB(l)',dmg:12,bw:3.4};WT.TCT={...WT.SC,name:'Tiny Coilgun Turret',ab:'CG(ty)T',dmg:3,cost:1.5,acc:'rail'};   // Nov 25 (David): Baangzon 360° turret on top — turret accuracy (coilgun +5)
+   the Tiny Coilgun Turret is half a Small Coilgun Turret (6 damage for 3 energy once the Small went to 12 / 6 the same day), turret accuracy. */
+WT.LBS={...WT.LB,name:'Light Laser Battery Cannon',ab:'LB(l)',dmg:12,bw:3.4};WT.TCT={...WT.SC,name:'Tiny Coilgun Turret',ab:'CG(ty)T',dmg:WT.SC.dmg/2,cost:WT.SC.cost/2,acc:'rail'};   // Nov 25 (David): Baangzon 360° turret on top — turret accuracy (coilgun +5)
 WT.RG4={...WT.RG,name:'Small Railgun Turret',acc:'rail',tl1:false};WT.MRG4={...WT.MRG,name:'Medium Railgun Turret',acc:'rail',tl1:false};
 const GROUPS=[{id:'lasers',label:'Laser Cannons'},{id:'coils',label:'Coilguns'},{id:'rails',label:'Railgun Turrets'},{id:'torps',label:'Energy Torpedoes'},{id:'lances',label:'Plasma Lances'},{id:'aplances',label:'Antiproton Lances'},{id:'missiles',label:'Missiles'}];
 const rep=(n,x)=>Array.from({length:n},()=>x);
