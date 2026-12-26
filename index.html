@@ -219,7 +219,7 @@ details.db-lore>summary{list-style:none;cursor:pointer}details.db-lore>summary::
  <div id="forms" class="row" style="justify-content:center;gap:14px;margin-bottom:8px"></div>
  <div class="row" style="justify-content:center"><button class="btn big go" id="go">Launch battle ▶</button></div>
  <div id="pastBattles" style="margin-top:10px"></div>
- <div class="dim" style="font-size:11px;margin-top:10px">8 impulses per turn; spend energy and fire at any impulse. Velocity carries over until you burn to change it: burn 2 (reverse 4) for heavy cruisers, 1.75 (reverse 3.5) for medium cruisers, 1.5 (reverse 3) for light cruisers, 1 (reverse 2) for frigates/destroyers, one burn per impulse. To turn, pivot (heavy cruisers 1 energy per 30°, medium 0.875, light 0.75, small ships 0.5) and then burn; reverse burns every other impulse. Rotation per impulse: cruisers 60°, small ships 90° (Hunibler/Hunifer more, Dreadnought 30°).
+ <div class="dim" style="font-size:11px;margin-top:10px">8 impulses per turn; spend energy and fire at any impulse. Velocity carries over until you burn to change it: burn 1 (reverse 2) for heavy cruisers, 0.875 (reverse 1.75) for medium cruisers, 0.75 (reverse 1.5) for light cruisers, 0.5 (reverse 1) for frigates/destroyers, one burn per impulse. To turn, pivot (heavy cruisers 1 energy per 30°, medium 0.875, light 0.75, small ships 0.5) and then burn; reverse burns every other impulse. Rotation per impulse: cruisers 60°, small ships 90° (Hunibler/Hunifer more, Dreadnought 30°).
 Shield generator at 25/50/75/100%; below 100% shields are capped at that share and can't be reinforced or repaired; if it goes off, shields collapse. Reinforcement and base-shield repair cost 1 energy per point (max 2 points/impulse; reinforcement lasts one turn, up to 2× shields). With "Weapon charging: over time", guns drain their load cost evenly while they reload.
 Hover a ship to see its weapons and outline; click the ⚑ faction button to pick a faction.</div>
 </div></div>
@@ -255,7 +255,8 @@ const TLET='ABCDEFGH',TCOL8=['#4fd8ff','#ff8a3d','#7dff8a','#ff5ad6','#ffe14d','
 const MAXSLOTS=8;let SLOTS=[{kind:'human',owner:0,team:0,name:'You'},{kind:'ai',owner:null,team:1,name:'AI fleet'},null,null,null,null,null,null];
 const isAI=s=>s.ai||s.owner==null;
 function net(){if(MP.role==='host'&&typeof mpSendState==='function')mpSendState()}
-const R={reactor:42, burn:2, reverse:4, pivot:2, genCost:10, genRegen:4, shieldRepairPerImp:2, startDist:20,
+/* Dec 25 (David, on the pass-then-wait problem): "Let's try this: halve the energy cost to accelerate for all ships. That should make it easier to turn around after speeding up for a pass, or to hunt down a ship that has passed you and spent its big guns doing so." — burn 2 → 1 and reverse 4 → 2 (before each ship's size factor); pivots, spins and rolls are unchanged */
+const R={reactor:42, burn:1, reverse:2, pivot:2, genCost:10, genRegen:4, shieldRepairPerImp:2, startDist:20,
   pdRange:2, pdReload:IMP/2, interceptP:.7, defRange:16, missileLife:4, msAcc:3*IMP,pdTwo:false,   /* Dec 22 (David): "Missiles now accelerate thrice per impulse." (was twice; TL1–2 still 3/4 of it) */  msClose:36, msLead:true, msLeadV:3, msLeadB:1, plateLeak:.15, plateGun:.2, pdFar:.1, pdHit:.8,structW:2,   /* Nov 25 (David): 80% (was 75%) */ magReloadTurns:2, msStock:20}   /* Dec 23 (David): "Default missile stock for a launcher at the start of a battle is 20. No more infinite missiles." */;
 const income=s=>s.reactor/IMP;
 const genCost=s=>s.d.noShield?0:(s.d.genCost||R.genCost), genRegen=s=>s.d.genRegen||R.genRegen;
