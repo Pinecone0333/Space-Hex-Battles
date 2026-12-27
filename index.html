@@ -1261,14 +1261,14 @@ const regenRate=s=>[2,1,0][regenTier(s)]*genRegen(s)*genLvl(s);
 const shieldCap=s=>s.d.shield*genLvl(s);
 const reinfAmt=s=>s.reinf.reduce((a,x)=>a+x.amt,0);
 const torpStored=w=>(w.stages+(w.paid||0)/IMP)*w.T.perTurn;
-/* Dec 26, 11:11 pm (David): "ships holding energy torpedoes now have their reactor cap cut by whatever the holding cost is. This means ET ships will start the game with less than a full
-   tank of gas." — the energy a ship can store is her reactor less a turn's holding cost of every charged torpedo she is holding (a sixth of its stored charge: 3 for a full Heavy Energy
-   Torpedo). The cut ends when the torpedo is fired, starts charging again or loses its charge. The holding cost itself is still paid each impulse, as before. */
-const torpHoldCap=s=>(s.weapons||[]).reduce((a,w)=>a+(w.alive&&w.T.kind==='torp'&&w.holding&&!w.charging&&torpStored(w)>0?torpStored(w)/6:0),0);
-const eCap=s=>Math.max(0,s.reactor-torpHoldCap(s));   /* Nov 22 (David): torpedoes hold, fire and do damage at any charge — partial stages count */
-// ---- ongoing energy drains, paid every impulse: generator 1/8 of its per-turn cost, charging torpedoes 1/8 of a stage, held torpedoes 1/6 of the stored charge per turn ----
+/* Dec 26, 11:11 pm (David): "ships holding energy torpedoes now have their reactor cap cut by whatever the holding cost is." — built, then withdrawn four minutes later: "Nevermind. But
+   actually, do double the holding cost." A held torpedo now costs a THIRD of its stored charge each turn (was a sixth): 6 a turn for a full Heavy Energy Torpedo. The energy tank is the
+   whole reactor again (eCap is kept as the one place the tank's size is read). */
+const TORP_HOLD=1/3,torpHoldT=w=>torpStored(w)*TORP_HOLD;   // a held torpedo's cost per turn
+const torpHoldCap=s=>0,eCap=s=>s.reactor;   /* Nov 22 (David): torpedoes hold, fire and do damage at any charge — partial stages count */
+// ---- ongoing energy drains, paid every impulse: generator 1/8 of its per-turn cost, charging torpedoes 1/8 of a stage, held torpedoes 1/3 of the stored charge per turn (Dec 26; was 1/6) ----
 function upkeepList(s){const out=[];const g=genLvl(s)||(s.gen.from>T?s.gen.lvl:0);if(!s.d.noShield&&g>0)out.push({lab:'Gen',c:genCost(s)*g/IMP});if(s.dark&&s.d.runDark)out.push({lab:'Dark',c:genCost(s)/IMP});
-  for(const w of s.weapons){if(w.alive&&w.T.kind==='ap'&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/AP_IMP});if(w.alive&&drains(w)&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/cycleImp(s,w)});if(!w.alive||w.T.kind!=='torp')continue;if(w.charging)out.push({lab:w.T.ab+'▷',c:w.T.perTurn/IMP});else if(w.holding&&torpStored(w)>0)out.push({lab:w.T.ab+' hold',c:torpStored(w)/6/IMP})}
+  for(const w of s.weapons){if(w.alive&&w.T.kind==='ap'&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/AP_IMP});if(w.alive&&drains(w)&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/cycleImp(s,w)});if(!w.alive||w.T.kind!=='torp')continue;if(w.charging)out.push({lab:w.T.ab+'▷',c:w.T.perTurn/IMP});else if(w.holding&&torpStored(w)>0)out.push({lab:w.T.ab+' hold',c:torpHoldT(w)/IMP})}
   return out}
 const upkeepCost=s=>upkeepList(s).reduce((a,x)=>a+x.c,0);
 function torpNote(s,msg,cls){if(own(s))log(`${s.name}: ${msg}`,cls);fx.push({type:'note',t:.05,max:.05,si:ships.indexOf(s),msg:`${s.name}: ${msg}`,cls})}
@@ -1637,7 +1637,7 @@ function upkeep(s){
   if(s.dark){const c=genCost(s)/IMP;if(!s.d.runDark||genLvl(s)<1-1e-9||s.E<c-1e-9){s.dark=false;if(own(s))log(`${s.name}: Run Dark dropped (${genLvl(s)<1-1e-9?'generator not at 100%':'no energy'})`,'bad')}else s.E-=c}
   if(!genLvl(s)){if(s.shield>0||s.reinf.length){s.shield=0;s.reinf=[];if(s.isPlayer||fr(s))log(`${s.name}: shield generator off — shields collapsed`,'bad')}}   // shields collapse without the generator
   else s.shield=Math.min(shieldCap(s),s.shield+regenRate(s)/IMP);   // below 100% the generator caps shields; excess dissipates
-  for(const w of s.weapons){if(!w.alive||w.T.kind!=='torp'||!w.holding||torpStored(w)<=0||w.charging)continue;const c=torpStored(w)/6/IMP;if(s.E>=c-1e-9){s.E-=c;eLg(s,'torpHold',c);w.holdPaid=T}else{w.stages=0;w.paid=0;w.holding=false;w.state='idle';if(s.isPlayer)log(`${w.T.ab} lost its charge (no energy to hold)`,'bad')}}   /* Nov 21: held torpedoes are paid first — a stalled charge just pauses, a lost hold throws the charge away */
+  for(const w of s.weapons){if(!w.alive||w.T.kind!=='torp'||!w.holding||torpStored(w)<=0||w.charging)continue;const c=torpHoldT(w)/IMP;if(s.E>=c-1e-9){s.E-=c;eLg(s,'torpHold',c);w.holdPaid=T}else{w.stages=0;w.paid=0;w.holding=false;w.state='idle';if(s.isPlayer)log(`${w.T.ab} lost its charge (no energy to hold)`,'bad')}}   /* Nov 21: held torpedoes are paid first — a stalled charge just pauses, a lost hold throws the charge away */
   /* Nov 22 (David): energy torpedoes are paid first — charging torpedoes before any other charging weapon, so other loads pause before a torpedo stalls */
   /* Dec 15: the impulse a fired torpedo tube may begin charging again, the weapons officer says so if it is not already charging */
   for(const w of s.weapons)if(w.alive&&w.T.kind==='torp'&&w.lockT&&!w.lockSaid&&T>=w.lockT){w.lockSaid=true;if(!w.charging&&!s.queue.some(x=>x.type==='start'&&s.weapons[x.i]===w)&&own(s)&&!isAI(s)){readyEvt.push(`${s.name} ${w.T.ab} can charge`);log(`Weapons officer: ${s.name} ${w.T.ab} can begin charging again`,'good')}}
@@ -1656,7 +1656,7 @@ function upkeep(s){
             else{if(own(s)&&!s.ai)readyEvt.push(`${s.name} ${w.T.ab} stage ${w.stages}`);if(me)torpNote(s,`${w.T.ab} reached stage ${w.stages} (${torpDmg(w)} dmg) — keep charging or Hold`,'warn')}}}
         else if(!w.tShort){w.tShort=1;if(me)torpNote(s,`not enough energy — ${w.T.ab} charging paused (progress kept)`,'bad')}   /* Nov 22: a short impulse pauses the charge instead of throwing it away */
         if(s.E>=c)w.tShort=0}
-      if(w.holding&&torpStored(w)>0&&w.holdPaid!==T){const c=torpStored(w)/6/IMP;if(s.E>=c){s.E-=c;eLg(s,'torpHold',c)}else{w.stages=0;w.paid=0;w.holding=false;w.state='idle';if(s.isPlayer)log(`${w.T.ab} lost its charge (no energy to hold)`,'bad')}}}
+      if(w.holding&&torpStored(w)>0&&w.holdPaid!==T){const c=torpHoldT(w)/IMP;if(s.E>=c){s.E-=c;eLg(s,'torpHold',c)}else{w.stages=0;w.paid=0;w.holding=false;w.state='idle';if(s.isPlayer)log(`${w.T.ab} lost its charge (no energy to hold)`,'bad')}}}
     else if((w.state==='cycling'||w.state==='reloading')&&T>=w.readyT){if(w.state==='reloading')w.ammo=w.T.mag;w.state='ready';if(own(s)&&!s.ai&&K!=='missile')readyEvt.push(`${s.name} ${w.T.ab}`);if(s.isPlayer&&K==='missile'&&w.ammo===w.T.mag&&w.wasReload)log('Missile launcher reloaded','dim')}}
   for(const p of s.pd){if(!p.alive)continue;p.pending=p.pending.filter(t=>{if(T>=t){p.shots=Math.min(PDCAP,p.shots+1);return false}return true})}
 }
@@ -3402,7 +3402,7 @@ function torpPopup(s,i){const w=s.weapons[i],t=tgt(s),key='w'+i,can=t&&canFireMo
   const b=(act,lab,ok,tt)=>`<button class="btn" data-tp="${act}" ${ok?'':'disabled'} ${tt?`title="${tt}"`:''}>${lab}</button>`;
   el.innerHTML=`<div class="tph">${w.T.ab} — ${w.stages}/3 stages · ${torpDmg(w)} dmg${w.charging?' · charging':' · holding'}</div>`+
     b('fire',s.fireSel.has(key)?'✓ Armed — disarm':`🎯 Fire now${can?' ('+sixths(hitP(s,key,t))+')':''}`,can||s.fireSel.has(key),can?'':'not bearing on the target or out of range')+
-    (w.charging?b('hold','⏸ Hold at '+w.stages+' stage'+(w.stages>1?'s':''),true,'stop charging; holding costs 1/6 of stored energy per turn'):b('charge','▶ Keep charging',true,`${rep3(w.T.perTurn)} energy per stage, drained over a turn`))+b('x','Cancel',true);
+    (w.charging?b('hold','⏸ Hold at '+w.stages+' stage'+(w.stages>1?'s':''),true,'stop charging; holding costs 1/3 of stored energy per turn'):b('charge','▶ Keep charging',true,`${rep3(w.T.perTurn)} energy per stage, drained over a turn`))+b('x','Cancel',true);
   document.body.appendChild(el);const W=el.offsetWidth,H=el.offsetHeight;el.style.left=Math.min(innerWidth-W-6,lastClick.x+8)+'px';el.style.top=Math.min(innerHeight-H-6,lastClick.y-8)+'px';
   el.querySelectorAll('[data-tp]').forEach(x=>x.addEventListener('click',e=>{e.stopPropagation();const a=x.dataset.tp;
     if(a==='fire'){s.fireSel.has(key)?s.fireSel.delete(key):s.fireSel.add(key)}else if(a==='hold')queue(s,{type:'hold',i,cost:0});else if(a==='charge')queue(s,{type:'start',i,cost:0});closePop();buildHUD()}))}
@@ -3489,7 +3489,7 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
       if(G.id==='missiles'){h+=missileRow(s,ws,t,sd,GC.missiles);continue}
       for(const {w,i} of ws){const K=w.T.kind;let st='',ctl='';
         if(!w.alive)st='<span class="bad">destroyed</span>';
-        else if(K==='torp'){st=`${w.lockT>T?`<span class="bad" title="Torpedo tube just fired: it cannot begin charging until a full turn after it fired, and cannot fire until two full turns after">no charging until ${when(w.lockT)}</span> `:w.cdT>T?`<span class="dim" title="Torpedo tube cooling down — it can fire again two full turns after it last fired; it may charge in the meantime">fires ≥ ${when(w.cdT)}</span> `:''}${'▮'.repeat(w.stages)}${w.charging?'▷':''}${'▯'.repeat(Math.max(0,3-w.stages-(w.charging?1:0)))} ${torpDmg(w)} ${w.charging?`<span class="dim" title="impulses paid toward stage ${w.stages+1}; it completes at ${when(T+IMP-(w.paid||0))}">${w.paid||0}/${IMP}→${when(T+IMP-(w.paid||0))}</span>`:w.holding?`<span class="dim">hold ${(torpStored(w)/6).toFixed(2)}/t</span>`:''}`;
+        else if(K==='torp'){st=`${w.lockT>T?`<span class="bad" title="Torpedo tube just fired: it cannot begin charging until a full turn after it fired, and cannot fire until two full turns after">no charging until ${when(w.lockT)}</span> `:w.cdT>T?`<span class="dim" title="Torpedo tube cooling down — it can fire again two full turns after it last fired; it may charge in the meantime">fires ≥ ${when(w.cdT)}</span> `:''}${'▮'.repeat(w.stages)}${w.charging?'▷':''}${'▯'.repeat(Math.max(0,3-w.stages-(w.charging?1:0)))} ${torpDmg(w)} ${w.charging?`<span class="dim" title="impulses paid toward stage ${w.stages+1}; it completes at ${when(T+IMP-(w.paid||0))}">${w.paid||0}/${IMP}→${when(T+IMP-(w.paid||0))}</span>`:w.holding?`<span class="dim">hold ${torpHoldT(w).toFixed(2)}/t</span>`:''}`;
           if(sd){if(canQueue(s,{type:'start',i,cost:0}))ctl+=btn('start:'+i,(w.holding?'Resume':'Charge')+' '+pim(w.T.perTurn/IMP),true,`${rep3(w.T.perTurn)} energy per stage, drained ${+(w.T.perTurn/IMP).toFixed(3)} each impulse while charging. Each stage adds ${Math.round(w.T.perTurn*2*(w.T.dmgMul||1))} damage; 3 stages max.`);if(canQueue(s,{type:'hold',i,cost:0}))ctl+=btn('hold:'+i,'Hold',true)}}
         else if(K==='ap'){st=w.state==='ready'?'<span class="good">READY</span>':w.charging?`<span class="dim" title="impulses paid; ready ${when(T+AP_IMP-(w.paid||0))}">${w.paid||0}/${AP_IMP}→${when(T+AP_IMP-(w.paid||0))}</span>`:w.state==='paused'?`<span class="warn">paused ${w.paid||0}/${AP_IMP}</span>`:'<span class="dim">empty</span>';
           if(sd&&canQueue(s,{type:'pausew',i,cost:0}))ctl+=btn('pausew:'+i,'Pause',true,'Stop drawing power for this charge; progress is kept');
