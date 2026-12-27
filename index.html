@@ -1228,7 +1228,7 @@ function orderTarget(s){const a=orderAnchor(s);if(!a)return null;const o=s.order
   return null}
 // where the anchor will be after this impulse: its queued pivots and burns applied to its velocity, then one impulse of movement
 function predOf(a){let f=a.f,vq=a.vq,vr=a.vr,E=a.E;const bst={n:0,f:0};for(const q of a.queue||[]){if(E<q.cost-1e-9)continue;
-    if(q.type==='burn'){if(!burnStep(a,q.a,bst))continue;const b=burnResult(a,q.a,f);f=b.f;vq+=b.dq;vr+=b.dr}else if(q.type==='pivot'&&!spinOn())f=(f+q.dir+NF)%NF;E-=q.cost}
+    if(q.type==='burn'){if(!burnStep(a,q.a,bst))continue;const b=burnResult(a,q.a,f);f=b.f;vq+=b.dq;vr+=b.dr}else if(q.type==='pivot'&&!spinOn())f=(f+q.dir+NF)%NF;else if(q.type==='push'){const v=fdir(f+3*q.dir);vq+=v[0]*q.p;vr+=v[1]*q.p}else if(q.type==='pivot'&&q.sh){const v=fdir(f+3);vq+=v[0]*q.sh;vr+=v[1]*q.sh}E-=q.cost}
   const V=hp(vq,vr);return{f,V,px:{x:a.px.x+V.x/IMP,y:a.px.y+V.y/IMP}}}
 function formHead(a,V){V=V||hp(a.vq,a.vr);return Math.hypot(V.x,V.y)>=2*HS?Math.atan2(V.y,V.x):(a.fhead??fAng(a.f))}
 function slotOff(s,a){if(s.fslot&&a.fslot&&s.fl&&s.fl===a.fl)return{fw:s.fslot.fw-a.fslot.fw,sd:s.fslot.sd-a.fslot.sd};
@@ -3794,7 +3794,9 @@ function updateCam(dt){if(phase==='over')return;const C=camShip();if(!C)return;c
   const want=cam.base*zoomMul;if(cam.snap){cam.s=want;cam.x=cx+pan.x;cam.y=cy+pan.y;cam.snap=false}else{cam.s+=(want-cam.s)*Math.min(1,dt*4);
   cam.x+=(cx+pan.x-cam.x)*Math.min(1,dt*6);cam.y+=(cy+pan.y-cam.y)*Math.min(1,dt*6)}}
 /* a ship's velocity one turn ahead, with the burns queued this impulse on a ship you can see the orders of */
-function driftV(s){let vq=s.vq,vr=s.vr;if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=s.f,_i=-1;const _sq=spinOn()?spinSeq(s):null;for(const x of s.queue){_i++;if(_sq&&_sq.turns[_i])f=((f+_sq.turns[_i])%NF+NF)%NF;if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}}}return{vq,vr}}
+function driftV(s){let vq=s.vq,vr=s.vr;if((own(s)||fr(s)&&isAI(s))&&phase==='decide'){let f=s.f,_i=-1;const _sq=spinOn()?spinSeq(s):null;for(const x of s.queue){_i++;if(_sq&&_sq.turns[_i])f=((f+_sq.turns[_i])%NF+NF)%NF;if(x.type==='pivot'&&!spinOn())f=(f+x.dir+NF)%NF;if(x.type==='burn'){const b=burnResult(s,x.a,f);f=b.f;vq+=b.dq;vr+=b.dr}
+    /* Dec 26, 11:01 pm (David): "when I order a push, it does not change the arrow indicating where I will end up" — a side push, and the sideways shove of a dirty spin burn, are part of the drift shown */
+    if(x.type==='push'){const v=fdir(f+3*x.dir);vq+=v[0]*x.p;vr+=v[1]*x.p}else if(x.type==='pivot'&&spinOn()&&x.sh){const v=fdir(f+3);vq+=v[0]*x.sh;vr+=v[1]*x.sh}}}return{vq,vr}}
 function arrow(a,b,col,dash){const dpr=devicePixelRatio;ctx.strokeStyle=col;ctx.lineWidth=1.5*dpr;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();ctx.setLineDash([]);
   const an=Math.atan2(b.y-a.y,b.x-a.x);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(sx(b.x),sy(b.y));ctx.lineTo(sx(b.x)-Math.cos(an-.4)*9*dpr,sy(b.y)-Math.sin(an-.4)*9*dpr);ctx.lineTo(sx(b.x)-Math.cos(an+.4)*9*dpr,sy(b.y)-Math.sin(an+.4)*9*dpr);ctx.closePath();ctx.fill();ctx.lineWidth=1}
 /* Weapon firing arcs on the map (Nov 22, David): wedge out to the targeting-computer range; brighter inside the 50%-to-hit range */
