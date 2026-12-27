@@ -1100,7 +1100,7 @@ function sysHit(t,x){let msg;(t.damaged=t.damaged||[]).push(x);
   else if(STN[x.k]){(t.stD=t.stD||{})[x.k]=(t.stD[x.k]||0)+1;stSync(t);msg=STN[x.k].toLowerCase()+(t.stD[x.k]>=2?' destroyed':' damaged')+' — '+thrSay(t)}
   else if(AXN[x.k]){(t.axD=t.axD||{})[x.k]=(t.axD[x.k]||0)+1;t.dmgThrA=axSum(t);const dir=x.k==='thrVP'||x.k==='thrDS'?1:-1,f=rollFrac(t,dir);msg=AXN[x.k].toLowerCase()+(t.axD[x.k]>=2?' destroyed':' damaged')+' — '+(f<=0?'cannot roll '+(dir>0?'right':'left'):'rolls '+(dir>0?'right':'left')+' at '+Math.round(f*100)+'%')+`, jink ${Math.round(evEff(t)*100)}% effective`}
   else if(x.k==='sen'){t.dmgSen=(t.dmgSen||0)+1;msg=sensRange(t)<=0?'SENSORS DESTROYED — blind to enemy shields, hull and weapons':`sensors damaged (weapon scan range ${sensRange(t)} hexes)`}
-  else{t.dmgRea=(t.dmgRea||0)+1;t.reactor=Math.max(0,reaOut(t));t.E=Math.min(t.E,t.reactor);msg=t.reactor<=1e-9?'REACTOR DEAD — ship is dead in the water':`reactor hit (output ${reaPct(t)}%)`}
+  else{t.dmgRea=(t.dmgRea||0)+1;t.reactor=Math.max(0,reaOut(t));t.E=Math.min(t.E,eCap(t));msg=t.reactor<=1e-9?'REACTOR DEAD — ship is dead in the water':`reactor hit (output ${reaPct(t)}%)`}
   log(`${t.name}: ${msg}`,t.isPlayer?'bad':'good',{s:ships.indexOf(t),g:`${t.name}: system damaged (out of scan range)`});if(own(t)&&!t.ai&&dcTeams(t)-(t.dc||[]).length>0){dcEvt.push(t.name);dcHide=''}}
 /* Nov 21 (David): a 3rd burn in one impulse is a critical burn — the burn happens, and the main engine takes one hit (as a system hit: one hull point) */
 function critBurn(s){const box=(s.boxes||[]).find(x=>x.k==='eng');log(`${s.name}: CRITICAL BURN — main engine overloaded`,own(s)?'bad':'good');if(!box)return;s.boxes.splice(s.boxes.indexOf(box),1);if(s.hull>1)s.hull-=1;sysHit(s,box)}
@@ -1260,7 +1260,12 @@ const regenTier=s=>{const dt=T-(s.lastHitT??-999);return dt<=4?2:dt<=12?1:0};
 const regenRate=s=>[2,1,0][regenTier(s)]*genRegen(s)*genLvl(s);
 const shieldCap=s=>s.d.shield*genLvl(s);
 const reinfAmt=s=>s.reinf.reduce((a,x)=>a+x.amt,0);
-const torpStored=w=>(w.stages+(w.paid||0)/IMP)*w.T.perTurn;   /* Nov 22 (David): torpedoes hold, fire and do damage at any charge — partial stages count */
+const torpStored=w=>(w.stages+(w.paid||0)/IMP)*w.T.perTurn;
+/* Dec 26, 11:11 pm (David): "ships holding energy torpedoes now have their reactor cap cut by whatever the holding cost is. This means ET ships will start the game with less than a full
+   tank of gas." — the energy a ship can store is her reactor less a turn's holding cost of every charged torpedo she is holding (a sixth of its stored charge: 3 for a full Heavy Energy
+   Torpedo). The cut ends when the torpedo is fired, starts charging again or loses its charge. The holding cost itself is still paid each impulse, as before. */
+const torpHoldCap=s=>(s.weapons||[]).reduce((a,w)=>a+(w.alive&&w.T.kind==='torp'&&w.holding&&!w.charging&&torpStored(w)>0?torpStored(w)/6:0),0);
+const eCap=s=>Math.max(0,s.reactor-torpHoldCap(s));   /* Nov 22 (David): torpedoes hold, fire and do damage at any charge — partial stages count */
 // ---- ongoing energy drains, paid every impulse: generator 1/8 of its per-turn cost, charging torpedoes 1/8 of a stage, held torpedoes 1/6 of the stored charge per turn ----
 function upkeepList(s){const out=[];const g=genLvl(s)||(s.gen.from>T?s.gen.lvl:0);if(!s.d.noShield&&g>0)out.push({lab:'Gen',c:genCost(s)*g/IMP});if(s.dark&&s.d.runDark)out.push({lab:'Dark',c:genCost(s)/IMP});
   for(const w of s.weapons){if(w.alive&&w.T.kind==='ap'&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/AP_IMP});if(w.alive&&drains(w)&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/cycleImp(s,w)});if(!w.alive||w.T.kind!=='torp')continue;if(w.charging)out.push({lab:w.T.ab+'▷',c:w.T.perTurn/IMP});else if(w.holding&&torpStored(w)>0)out.push({lab:w.T.ab+' hold',c:torpStored(w)/6/IMP})}
@@ -1625,8 +1630,8 @@ function applyQueue(s){const bst={n:0,f:0};const SP=spinOn();s.thrQ=[];
 function upkeep(s){
   for(const j of (s.dc||[]).slice())if(T>=j.done){s.dc.splice(s.dc.indexOf(j),1);dcFinish(s,j)}
   if(typeof window!=='undefined'&&window.PFW){const k=s.key,o=window.PFW[k]||(window.PFW[k]={lost:0,inc:0});o.inc+=income(s);o.lost+=Math.max(0,s.E+income(s)-s.reactor)}
-  eLg(s,'in',income(s));eLg(s,'lost',Math.max(0,s.E+income(s)-s.reactor));
-  s.E=Math.min(s.reactor,s.E+income(s));
+  eLg(s,'in',income(s));eLg(s,'lost',Math.max(0,s.E+income(s)-eCap(s)));
+  s.E=Math.min(eCap(s),s.E+income(s));
   s.reinf=s.reinf.filter(x=>x.exp>T&&x.amt>0);
   if(!s.d.noShield&&genLvl(s)>0){const c=genCost(s)*genLvl(s)/IMP;if(s.E>=c-1e-9){s.E-=c;eLg(s,'shield',c)}else{s.gen={lvl:0,from:0};s.genLvl=0;if(fr(s)||s.isPlayer)log(`${s.name}: not enough energy to run the shield generator — it shut down`,'bad')}}
   if(s.dark){const c=genCost(s)/IMP;if(!s.d.runDark||genLvl(s)<1-1e-9||s.E<c-1e-9){s.dark=false;if(own(s))log(`${s.name}: Run Dark dropped (${genLvl(s)<1-1e-9?'generator not at 100%':'no energy'})`,'bad')}else s.E-=c}
@@ -1680,7 +1685,7 @@ let lastFireOpp=0,seenMissiles=new Set();
 function fireOppCount(){let opp=0;for(const s of mine()){const t=tgt(s);if(!t)continue;opp+=s.weapons.filter((w,i)=>canFireMount(s,'w'+i,t)&&w.T.kind!=='missile'&&hitP(s,'w'+i,t)>=.25).length}return opp}
 function shouldStop(){
   if(readyEvt.length&&typeof mobReady==='function')mobReady(readyEvt.slice());const ev=[...new Set(readyEvt)];readyEvt=[];const full=[];
-  for(const s of mine()){const f=s.E>=s.reactor-1e-6;if(f&&!s._full)full.push(s.name);s._full=f}
+  for(const s of mine()){const f=s.E>=eCap(s)-1e-6;if(f&&!s._full)full.push(s.name);s._full=f}
   if(pauseReq){pauseReq=false;return 'Paused'}
   if(T===0)return 'Battle start — give your opening orders';
   const why=[];
@@ -3453,7 +3458,7 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
   if(s&&!s.dead){const t=ct,d=t?hexDist(s,t):0,avail=s.E-qCost(s),g=genLvl(s),gc=genCost(s);const sd=dec&&!s.ai;
     const aiRowHTML=(()=>{let h='';h+=`<div style="margin:2px 0 6px">${own(s)&&!s.ai?`<div class="row aiw" style="gap:4px"><button class="btn ${s.aiE?'aion':''}" data-act="aie" title="Simplified command: the AI runs this ship's generator, weapon loading, torpedo charging/holding, PD reloads and shield reinforcement. You still maneuver, pick targets and fire.">⚡ Energy: ${s.aiE?'<b>AI</b>':'Manual'}</button><button class="btn ${s.aiDC?'aion':''}" data-act="aidc" title="Simplified command: the AI assigns this ship's damage-control teams.">🔧 Repairs: ${s.aiDC?'<b>AI</b>':'Manual'}</button>${s.pd.length?`<button class="btn ${s.aiPD||s.aiE?'aion':''}" data-act="aipd" ${s.aiE?'disabled':''} title="Reload every PD mount automatically whenever there's energy for it (the generator's upkeep is protected). Included when Energy is on AI.">🛡 PD: ${s.aiPD||s.aiE?'<b>Auto</b>':'Manual'}</button>`:''}</div>`:''}</div>`;return h})();   // Dec 1 (David): Energy / Repairs / PD hand-offs sit at the very top, right under AI all / Forfeit / Rematch — no scrolling to reach them
     h+=`<div id="topstat" class="panel"><h2 style="display:flex;align-items:center;gap:4px"><span style="color:${s.color};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.name}</span> <span class="dim" style="text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1">${s.d.name}</span>${ffBtns}</h2>${aiRowHTML}
-     <div class="row" id="enrow"><span class="lab">Energy</span>${bar(avail,s.reactor,avail<0?'over':'en')}<span class="val">${avail.toFixed(1)}/${+s.reactor.toFixed(1)} <span class="dim">+${income(s).toFixed(1)}</span></span></div>
+     <div class="row" id="enrow"><span class="lab">Energy</span>${bar(avail,eCap(s),avail<0?'over':'en')}<span class="val">${avail.toFixed(1)}/${+eCap(s).toFixed(1)}${torpHoldCap(s)>1e-9?` <span class="dim" title="Reactor ${+s.reactor.toFixed(1)}, less ${+torpHoldCap(s).toFixed(1)} tied up holding charged energy torpedoes. It comes back when they are fired or start charging again.">(${+s.reactor.toFixed(1)}−${+torpHoldCap(s).toFixed(1)} ET)</span>`:''} <span class="dim">+${income(s).toFixed(1)}</span></span></div>
      <div class="g2"><div class="row"><span class="lab s">Hull</span>${bar(s.hull,s.d.hull)}<span class="v2">${Math.ceil(s.hull)}/${s.d.hull}${s.plate&&!s.plateOff?` <span class="dim" title="armor: front / left / right">⛨${Math.ceil(s.plate.F)}/${Math.ceil(s.plate.L)}/${Math.ceil(s.plate.R)}</span>`:''}</span></div>
       <div class="row"><span class="lab s">Shld</span>${bar(s.shield,s.d.shield,'sh')}<span class="v2">${s.shield.toFixed(0)}/${s.d.shield}${reinfAmt(s)?`<span style="color:#a5d8ff">+${reinfAmt(s).toFixed(0)}</span>`:''}</span></div></div>
      ${upkeepRow(s)}
@@ -4448,7 +4453,7 @@ function coopNext(){const C=COOPS[COOP],hs=coopPlayers(),W=C.waves(hs.length);if
   const used=new Set(ships.filter(s=>!s.dead).map(s=>s.q+','+s.r));
   const put=(X,Y)=>{let h=pixToHex(X,Y);for(let g=0;g<40&&used.has(h.q+','+h.r);g++)h=pixToHex(X+(g%5-2)*HX*1.6,Y+Math.floor(g/5+1)*HX*1.6);used.add(h.q+','+h.r);return h};
   const ang=Math.random()*Math.PI*2,ux=Math.cos(ang),uy=Math.sin(ang),dist=26*HX*SQ3,toC=Math.atan2(-uy,-ux);let bf=0,bd=9;for(let f=0;f<NF;f++){const dd=Math.abs(norm(fAng(f)-toC));if(dd<bd-1e-9){bd=dd;bf=f}}
-  const load=sh=>{for(const w of sh.weapons){if(w.T.kind==='torp'){w.stages=3;w.holding=true;w.state='holding'}else w.state='ready'}for(const p of sh.pd)p.shots=PDCAP;sh.target=nearestEnemy(sh)};
+  const load=sh=>{for(const w of sh.weapons){if(w.T.kind==='torp'){w.stages=3;w.holding=true;w.state='holding'}else w.state='ready'}for(const p of sh.pd)p.shots=PDCAP;sh.E=Math.min(sh.E,eCap(sh));sh.target=nearestEnemy(sh)};
   /* reinforcements: one frigate per player, arriving beside that player's ship (or the group) */
   const rf=[];if(COOPW===2)for(const i of hs){/* Nov 24 (David): reinforcements only once — when wave 3 arrives */const own_=ships.find(s=>!s.dead&&s.slot===i),k=coopFF(fleetFaction[i]);const bx=own_?own_.px.x:cx,by=own_?own_.px.y:cy;
     const ra=Math.atan2(-uy,-ux)+(Math.random()<.5?1:-1)*(.6+Math.random()*.6),h=put(bx+Math.cos(ra)*HX*SQ3*12,by+Math.sin(ra)*HX*SQ3*12);/* ~12 hexes from the player's ship, off to one side, away from the incoming wave */const isA=SLOTS[i].kind==='ai';const sh=makeShip(k,h.q,h.r,(bf+NF/2)%NF,0,isA,nm(k),isA?null:SLOTS[i].owner);sh.slot=i;sh.px=hp(sh.pq,sh.pr);sh.ppx=null;sh.f=(bf+NF/2)%NF;ships.push(sh);rf.push(sh)}
@@ -4516,7 +4521,7 @@ function start(){SIMPB++;STRAFE={};chargeMode='time';if(MP.role==='guest')return
         const ow=x.cmd!=null&&humans().includes(x.cmd)?x.cmd:owner;const sh=makeShip(x.key,q,r,bf,SLOTS[l.i].team,ow==null?true:!!x.ai,name,ow);sh.slot=l.i;if(x.sq)sh.sq=x.sq.slice();sh.px=hp(sh.pq,sh.pr);sh.ppx=null;ships.push(sh)})}});
   {const m0=ships.find(s=>own(s));if(m0)MYTEAM=m0.team}
   for(const sh of ships)sh.target=nearestEnemy(sh);
-  if(startMode==='stations')for(const sh of ships){for(const w of sh.weapons){if(w.T.kind==='torp'){w.stages=3;w.holding=true;w.state='holding'}else w.state='ready'}for(const p of sh.pd)p.shots=PDCAP}
+  if(startMode==='stations')for(const sh of ships){for(const w of sh.weapons){if(w.T.kind==='torp'){w.stages=3;w.holding=true;w.state='holding'}else w.state='ready'}for(const p of sh.pd)p.shots=PDCAP;sh.E=Math.min(sh.E,eCap(sh))}
   for(const sh of ships){const v=startSpeed[sh.slot]||0;if(v){const d=fdir(sh.f);sh.vq=d[0]*v;sh.vr=d[1]*v}}   // each side's own starting speed, either start mode
   BATTLE_V={x:0,y:0};if(!SCEN&&skFormat==='running'){runningPlace();const L=ships.map(x=>hp(x.vq,x.vr));BATTLE_V={x:L.reduce((a,v)=>a+v.x,0)/L.length,y:L.reduce((a,v)=>a+v.y,0)/L.length}}
   if(SCEN&&SCENARIOS[SCEN.id].place){SCEN.engaged=false;SCENARIOS[SCEN.id].place(ships);for(const sh of ships)sh.target=nearestEnemy(sh)}
@@ -8941,7 +8946,7 @@ function setMobile(on){MOB=!!on;try{localStorage.setItem('shtMobile',MOB?'1':'0'
     const sh=s.shield||0,rf=typeof reinfAmt==='function'?reinfAmt(s):0,shM=s.d.shield||0,hp=Math.ceil(s.hull),hM=s.d.hull;
     const col=own?'#7fd17f':fri?'#6fb6ff':'#ffa24d';
     let h=`<div class="mn" style="color:${col}">${s.name}${!own&&P&&!P.dead?` <span class="dim">${hexDist(P,s)} hx</span>`:''}</div>`;
-    h+=`<div class="ml"><span>⚡</span>${near?bar(s.E,s.reactor,'#ffd23f')+`<b>${s.E.toFixed(1)}</b>`:'<b class="dim">?</b>'}</div>`;
+    h+=`<div class="ml"><span>⚡</span>${near?bar(s.E,typeof eCap==='function'?eCap(s):s.reactor,'#ffd23f')+`<b>${s.E.toFixed(1)}</b>`:'<b class="dim">?</b>'}</div>`;
     h+=`<div class="ml"><span>♥</span>${stat?bar(hp,hM,hp>hM*.5?'#5fd35f':hp>hM*.25?'#ffb02e':'#ff4d3d')+`<b>${hp}</b>`:'<b class="dim">?</b>'}</div>`;
     if(!s.d.noShield)h+=`<div class="ml"><span>◈</span>${stat?bar(sh+rf,shM*2,'#5aa9ff')+`<b>${Math.round(sh)}${rf>0?'+'+Math.round(rf):''}</b>`:'<b class="dim">?</b>'}</div>`;
     return h};
