@@ -9879,7 +9879,9 @@ for(const k in SHIPS){const d=SHIPS[k];if(/ (II|III|IV)$/.test(d.short||''))d.tl
    AI wingmen in a human's fleet copy that captain's choice; AI fleets pick by their flagship's plan, separately — their choice is hidden and only applied when the first orders go in:
    gun ships open slower the less ground they want to give: their wanted range is their 65% range if they out-reach the enemy (artillery),
    otherwise their 80% range or the enemy's hot torpedo/lance danger range, whichever is longer; 12+ hexes to close → 4, 6+ → 2, less → 0 (holds range longest), punch (torpedo/lance) ships open at 4 with the nose 60° off (the oblique approach) and the vector straight in. */
-const OPEN_MAXV=4,OPEN_MAXOFF=2;   // 2 facings = 60°
+/* Dec 26, 10:43 pm (David): "Remove opening vector mechanic. Opening velocity only." — no opening heading and no opening vector, for captains and AI fleets alike: every ship starts with her
+   bow and her velocity straight at the enemy and chooses only how fast, 0–4. (The AI's punch ships no longer open with the nose 60° off.) */
+const OPEN_MAXV=4,OPEN_MAXOFF=0;
 const openActive=()=>!SCEN&&!(typeof skFormat!=='undefined'&&skFormat==='running')&&!(typeof TUT!=='undefined'&&TUT)&&T===0&&phase==='decide'&&ships.length>0;
 function openSet(s,hd,vd,v){hd=clamp(Math.round(hd),-OPEN_MAXOFF,OPEN_MAXOFF);vd=clamp(Math.round(vd),-OPEN_MAXOFF,OPEN_MAXOFF);v=clamp(Math.round(v),0,OPEN_MAXV);
   if(s.f0==null)s.f0=s.f;s.open={hd,vd,v};s.f=((s.f0+hd)%NF+NF)%NF;const d=fdir(s.f0+vd);s.vq=d[0]*v;s.vr=d[1]*v;s.ppx=null}
@@ -9889,7 +9891,7 @@ function openWingmen(s){for(const x of ships)if(x!==s&&!x.dead&&x.slot===s.slot&
 function openAI(){if(SCEN||typeof skFormat!=='undefined'&&skFormat==='running')return;const done=new Set();for(const s of ships){if(s.dead||done.has(s.slot))continue;const fl=ships.filter(x=>x.slot===s.slot&&!x.dead);
     if(fl.some(x=>!isAI(x)))continue;done.add(s.slot);const L=fl.slice().sort((a,b)=>b.d.weight-a.d.weight)[0];const t=nearestEnemy(L);if(!t)continue;
     const d=hexDist(L,t),role=aiRole(L);let o;
-    if(role==='close'){const side=(typeof OPEN_SIDE!=='undefined'&&OPEN_SIDE==='slot'?(L.slot%2?1:-1):-1);o={hd:side*2,vd:0,v:4}}   /* Nov 29 audit: every fleet turns the same way (its own left). Alternating by slot made two-fleet battles lopsided: the fleets start as rotated copies of each other, so one side's oblique put its target just inside its bow arc and the other's just outside — mirror matches went 19–1 */   // oblique approach: nose 60° off, coming straight in
+    if(role==='close'){o={hd:0,vd:0,v:4}}   /* Nov 29 audit: every fleet turns the same way (its own left). Alternating by slot made two-fleet battles lopsided: the fleets start as rotated copies of each other, so one side's oblique put its target just inside its bow arc and the other's just outside — mirror matches went 19–1 */   // oblique approach: nose 60° off, coming straight in
     else{const tG=t.weapons.filter(w=>w.alive&&w.T.kind!=='missile'),my65=gunRange(L),t65=tG.length?Math.round(rangeAt(t,tG,.65)):0,art=my65>=t65+2;
       const r80=Math.max(4,Math.round(rangeAt(L,L.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&!punchW(w)),.8))||6),want=art?my65:Math.max(r80,hotPunch(L,t));
       /* Dec 1 (David): a fleet whose targeting computers out-reach every enemy's by 4+ hexes opens to fight from just outside the enemy's computer — it does not start by driving in */
@@ -9899,9 +9901,9 @@ function openAI(){if(SCEN||typeof skFormat!=='undefined'&&skFormat==='running')r
 function openCommit(){if(SCEN||T!==0||typeof skFormat!=='undefined'&&skFormat==='running')return;for(const x of ships){if(x._openPend&&!x.dead){const o=x._openPend;openSet(x,o.hd,o.vd,o.v)}x._openPend=null}}
 function openPanel(){if(!openActive()||!P||P.dead||!own(P)||isAI(P))return '';const o=openGet(P),deg=k=>(k>0?'+':'')+k*30+'°';
   const row=(lab,key,cur,lo,hi,f)=>`<div class="row" style="gap:3px;flex-wrap:wrap"><span class="lab">${lab}</span>${Array.from({length:hi-lo+1},(_,i)=>lo+i).map(k=>`<button class="btn ${k===cur?'aion':''}" data-act="open:${key}:${k}" style="min-width:34px">${f(k)}</button>`).join('')}</div>`;
-  return `<div class="panel" id="openpanel" style="border-color:#ffb84d"><h2 style="color:#ffb84d">Opening vector <span class="dim" style="text-transform:none">turn 1 only — before anything moves</span></h2>
-   ${row('Heading','hd',o.hd,-OPEN_MAXOFF,OPEN_MAXOFF,deg)}${row('Vector','vd',o.vd,-OPEN_MAXOFF,OPEN_MAXOFF,deg)}${row('Velocity','v',o.v,0,OPEN_MAXV,k=>k)}
-   <div class="dim sm">Up to 60° off your starting bow (toward the enemy), velocity 0–4. Heading is where the nose points, vector is where you're moving.${mine().filter(x=>!x.dead&&!isAI(x)).length>1?'':''}</div>
+  return `<div class="panel" id="openpanel" style="border-color:#ffb84d"><h2 style="color:#ffb84d">Opening velocity <span class="dim" style="text-transform:none">turn 1 only — before anything moves</span></h2>
+   ${row('Velocity','v',o.v,0,OPEN_MAXV,k=>k)}
+   <div class="dim sm">How fast you start, 0–4 hexes a turn, straight at the enemy.</div>
    ${mine().filter(x=>!x.dead&&!isAI(x)).length>1?`<div class="row"><button class="btn" data-act="open:all:0">Same for all my ships</button></div>`:''}</div>`}
 {const _d=doAct0;doAct0=function(a){if(a.startsWith('open:')){if(!openActive()||!P||isAI(P)||(typeof mpSubmitted==='function'&&mpSubmitted()))return;const [,k,v]=a.split(':');const o={...openGet(P)};
     if(k==='all'){for(const x of mine())if(!x.dead&&!isAI(x)&&x!==P){openSet(x,o.hd,o.vd,o.v);openWingmen(x)}}else{o[k]=+v;openSet(P,o.hd,o.vd,o.v);openWingmen(P)}
