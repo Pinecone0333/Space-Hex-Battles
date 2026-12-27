@@ -476,7 +476,7 @@ SHIPS.huniferdd={faction:'Hunifer',cls:'Frigate',weight:55,name:'Hunifer Frigate
  SHIPS.hfcff={...SHIPS.hunolddd,...hf,name:'Hunifer Frigate',short:'Hunifer FF'};
  SHIPS.hfcdd={...SHIPS.hundd,...hf,name:'Hunifer Destroyer',short:'Hunifer DD'};}
 /* Dec 22 night (David): "Give the Hunifers a Royal Command Cruiser too. Same design, but lacking the Vertical Wings, with three Plasma instead of one and two coilguns." — TL3.5 only */
-SHIPS.hfrcc={...SHIPS.huniferca,agile:false,cls:'Battlecruiser',ptsCls:'Heavy Cruiser',name:'Hunifer Royal Command Battlecruiser',short:'Hunifer RCBC'   /* Dec 22 night (David): "These are Royal Command Battlecruisers, actually. The Hunibler One is a Heavy Battlecruiser." */,weapons:[['HPL','S'],['HPL','S'],['HPL','S'],...SHIPS.huniferca.weapons.slice(2)]};
+SHIPS.hfrcc={...SHIPS.huniferca,agile:false,hull:150   /* Dec 26 (David): "Hull of the Hunifer Royal Command cruiser should be close to 150" — a battlecruiser hull of 167, less the sleek 10% */,cls:'Battlecruiser',ptsCls:'Heavy Cruiser',name:'Hunifer Royal Command Battlecruiser',short:'Hunifer RCBC'   /* Dec 22 night (David): "These are Royal Command Battlecruisers, actually. The Hunibler One is a Heavy Battlecruiser." */,weapons:[['HPL','S'],['HPL','S'],['HPL','S'],...SHIPS.huniferca.weapons.slice(2)]};
 /* Dec 22 (David): "Hunibler Attack Frigate. Carries THREE medium coilguns, mounted triangularly. Overgunned ship with an insufficient reactor." — the Frigate with a third
    Medium Coilgun in the nose and the Frigate's reactor left as it is, so it can't keep all three charged. */
 SHIPS.hunatkff={...SHIPS.hunolddd,weight:55.5,name:'Hunibler Attack Frigate',short:'Hunibler Attack FF',weapons:[['MC','S'],['MC','S'],['MC','S'],...SHIPS.hunolddd.weapons.slice(2)]};
