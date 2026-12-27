@@ -303,7 +303,16 @@ const WT={
   ML:{name:'Medium Laser',ab:'LC(m)',grp:'lasers',kind:'beam',acc:'laser',dmg:6,cost:3},
   HL:{name:'Heavy Laser',ab:'LC(h)',grp:'lasers',kind:'beam',acc:'laser',dmg:8,cost:4},
   XL:{name:'Superheavy Laser',ab:'LC(sh)',grp:'lasers',kind:'beam',acc:'laser',dmg:10,cost:5},   // Dec 24 (David): "Govorians no longer pack ETs. The destroyer replaces them with spinal LC superheavies and the cruiser with titans." — the open 10 step on the laser ladder
-  TIL:{name:'Titan Laser',ab:'LC(t)',grp:'lasers',kind:'beam',acc:'laser',dmg:12,cost:6},   // Nov 24 (David): for the Blokai Frigate — two steps past Heavy on the laser ladder (4/6/8/[10]/12)
+  TIL:{name:'Titan Laser',ab:'LC(t)',grp:'lasers',kind:'beam',acc:'laser',dmg:12,cost:6},
+  /* Dec 27 (David): "Rapid Fire Laser Turret. Small: 3 energy, 6 1-damage shots (two shots per impulse). Medium: 4 energy, 8 1-damage shots (two shots per impulse). Heavy: 6 energy, 6 2-damage shots
+     (two shots per impulse). The Billyon use these. You can begin reloading immediately after firing the first shot, and it will reload at the rate required to bring the gun back to full shots. If you
+     fire again while reloading, the reload cost will accommodate to recharge those shots too. Each individual shot can only be fired once per 8 impulses." Then: "give the option to fire one or two.
+     And a reload button is available even while there are still some shots still to fire."
+     rf = shots when full; sd = damage of one shot; cost = energy to reload every shot (each shot costs cost/rf, paid evenly over 8 impulses); dmg = a full fire order (two shots), which is what the
+     AI's sums of ready damage read. Each shot is its own charge: spent, it waits for a reload order (or joins a reload already running) and is ready 8 paid impulses later. See rfNorm. */
+  RFS:{name:'Small Rapid Fire Laser Turret',ab:'RF(s)',row:'Rapid Fire Laser (s)',grp:'lasers',kind:'beam',acc:'laser',dmg:2,sd:1,cost:3,rf:6},
+  RFM:{name:'Medium Rapid Fire Laser Turret',ab:'RF(m)',row:'Rapid Fire Laser (m)',grp:'lasers',kind:'beam',acc:'laser',dmg:2,sd:1,cost:4,rf:8},
+  RFH:{name:'Heavy Rapid Fire Laser Turret',ab:'RF(h)',row:'Rapid Fire Laser (h)',grp:'lasers',kind:'beam',acc:'laser',dmg:4,sd:2,cost:6,rf:6},   // Nov 24 (David): for the Blokai Frigate — two steps past Heavy on the laser ladder (4/6/8/[10]/12)
   /* Dec 26 (David): "Heavy coilguns should equal mini torps." — a Miniature Energy Torpedo does 20 at full charge; asked which side moves, he chose to raise the coilguns: Heavy 20,
      the steps of four kept (Small 12, Medium 16, Heavy 20, Superheavy 24, Titan 28), energy still half the damage. Was 6 / 10 / 14 / 18 / 22 for 3 / 5 / 7 / 9 / 11. */
   UC:{name:'Tiny Coilgun',ab:'CG(tiny)',grp:'coils',kind:'slug',acc:'coil',dmg:8,cost:4},   /* Dec 26 (David): "Add tiny coilguns and the light raider has one of them" — one step below Small on the ladder (steps of four, energy half the damage) */
@@ -623,7 +632,7 @@ SHIPS.sigcl={faction:"Si'gian",cls:'Light Cruiser',weight:78,name:"Si'gian Light
 FACTIONS.Billyon={color:'#d4d9e0',blurb:'Sleek, agile boomerang hulls, all-round laser batteries, splitter missiles that swamp point defense'};
 SHIPS.billcl={faction:'Billyon',cls:'Light Cruiser',weight:78,name:'Billyon Light Cruiser',short:'Billyon CL',color:'#d4d9e0',laser:'#ff8c1a',torp:'#ffa94d',agile:true,hull:81,shield:35,big:true,reactor:28,genCost:7.5,genRegen:3,evade:.05,doctrine:'hunt',
     shape:[[-8.0,-30.0],[-1.1,-25.7],[4.7,-21.4],[9.5,-17.1],[13.2,-12.9],[15.9,-8.6],[17.5,-4.3],[18.0,0.0],[17.5,4.3],[15.9,8.6],[13.2,12.9],[9.5,17.1],[4.7,21.4],[-1.1,25.7],[-8.0,30.0],[-15.4,27.9],[-10.9,23.9],[-7.1,19.9],[-4.0,15.9],[-1.6,12.0],[0.1,8.0],[1.2,4.0],[1.5,0.0],[1.2,-4.0],[0.1,-8.0],[-1.6,-12.0],[-4.0,-15.9],[-7.1,-19.9],[-10.9,-23.9],[-15.4,-27.9]],lines:[],dots:[[12.5,0]],
-    weapons:[...rep(4,['ML','ALL']),['ST','S'],['ST','S'],...rep(4,['SPM','ALL'])],pd:['FX','FX','ALL']};
+    weapons:[...rep(4,['RFM','ALL'])   /* Dec 27 (David): "The Billyon use these… The Billyon CL has mediums" — four Medium Rapid Fire Laser Turrets in place of the four Medium Lasers */,['ST','S'],['ST','S'],...rep(4,['SPM','ALL'])],pd:['FX','FX','ALL']};
 /* Nov 26 (David): carrier prototypes. 150% of a CA's durability (38 shields / 225 hull), four squadrons of two six-craft groups each (carriers.js). */
 SHIPS.mcarrier={faction:'Martian',cls:'Starfighter Carrier',ptsCls:'Heavy Cruiser',weight:101,name:'Martian Starfighter Carrier',short:'M Carrier',color:'#ff4433',laser:'#46ff6e',torp:'#5dff7a',hull:225,shield:38,big:true,reactor:40,genCost:10,genRegen:3,doctrine:'alpha',bays:4,
   shape:[[-34,-40],[-27,-40],[-20,-23],[34,-23],[38,-17],[38,17],[34,23],[-20,23],[-27,40],[-34,40],null,[-9.9,-1.3],[-9.9,1.3],[-33.4,1.3],[-33.4,-1.3]],
@@ -1281,7 +1290,7 @@ function leaveCheck(){if(typeof TUT!=='undefined'&&TUT)return;let gone=0;for(con
     if(s.sdT!=null&&T>=s.sdT){s.sdT=null;s.hull=0;s.dead=true;s.deadT=T;s.deadBy='self-destruct';deathQ.push(s);if(SCEN&&SCEN.cmd===s.name&&!SCEN.cmdLost)cmdLost(s);log(`${s.name} self-destructs!`,s.isPlayer?'bad':'good')}}
   if(gone&&P&&P.dead)P=mine()[0]||null}
 function upkeepList(s){const out=[];if(s.warp)out.push({lab:'Warp',c:warpRate(s)});const g=genLvl(s)||(s.gen.from>T?s.gen.lvl:0);if(!s.d.noShield&&g>0)out.push({lab:'Gen',c:genCost(s)*g/IMP});if(s.dark&&s.d.runDark)out.push({lab:'Dark',c:genCost(s)/IMP});
-  for(const w of s.weapons){if(w.alive&&w.T.kind==='ap'&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/AP_IMP});if(w.alive&&drains(w)&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/cycleImp(s,w)});if(!w.alive||w.T.kind!=='torp')continue;if(w.charging)out.push({lab:w.T.ab+'▷',c:w.T.perTurn/IMP});else if(w.holding&&torpStored(w)>0)out.push({lab:w.T.ab+' hold',c:torpHoldT(w)/IMP})}
+  for(const w of s.weapons){if(w.alive&&w.T.kind==='ap'&&w.charging)out.push({lab:w.T.ab+'▷',c:w.T.cost/AP_IMP});if(w.alive&&drains(w)&&w.charging)out.push({lab:w.T.ab+'▷',c:wDr(s,w)});if(!w.alive||w.T.kind!=='torp')continue;if(w.charging)out.push({lab:w.T.ab+'▷',c:w.T.perTurn/IMP});else if(w.holding&&torpStored(w)>0)out.push({lab:w.T.ab+' hold',c:torpHoldT(w)/IMP})}
   return out}
 const upkeepCost=s=>upkeepList(s).reduce((a,x)=>a+x.c,0);
 function torpNote(s,msg,cls){if(own(s))log(`${s.name}: ${msg}`,cls);fx.push({type:'note',t:.05,max:.05,si:ships.indexOf(s),msg:`${s.name}: ${msg}`,cls})}
@@ -1596,7 +1605,7 @@ function canQueue(s,act){
   if(act.type==='dc'){const x=s.damaged.find(b=>b.id===act.id);if(x&&x.k==='rea'&&reaUncov(s)<=0)return false;return !!x&&!s.dc.some(j=>j.box===x)&&s.dc.length+s.queue.filter(q=>q.type==='dc').length<dcTeams(s)&&!s.queue.some(q=>q.type==='dc'&&q.id===act.id)}
   if(act.type==='dccancel')return s.dc.some(j=>j.box.id===act.id);
   if(act.type==='repair'){if(s.d.noShield)return false;if(qShieldPts(s)+act.n>R.shieldRepairPerImp)return false;if(genLvl(s)<1)return false;return s.shield+act.n<=s.d.shield}
-  if(act.type==='start'){const w=s.weapons[act.i];if(!w.alive||s.queue.some(x=>x.type==='start'&&x.i===act.i))return false;return w.T.kind==='torp'?!(w.lockT>T)&&(w.state==='idle'||(w.holding&&w.stages<3)):w.state==='idle'||w.state==='paused'}
+  if(act.type==='start'){const w=s.weapons[act.i];if(!w.alive||s.queue.some(x=>x.type==='start'&&x.i===act.i))return false;if(w.T.rf)return rfWant(w);return w.T.kind==='torp'?!(w.lockT>T)&&(w.state==='idle'||(w.holding&&w.stages<3)):w.state==='idle'||w.state==='paused'}
   if(act.type==='pausew'){const w=s.weapons[act.i];return w.alive&&w.charging&&(drains(w)||w.T.kind==='ap')&&!s.queue.some(x=>x.type==='pausew'&&x.i===act.i)}
   if(act.type==='hold'){const w=s.weapons[act.i];return w.alive&&w.charging&&torpStored(w)>0&&!s.queue.some(x=>x.type==='hold'&&x.i===act.i)}
   if(act.type==='pd'){const p=s.pd[act.i];const q=s.queue.filter(x=>x.type==='pd'&&x.i===act.i).length;return p.alive&&p.shots+p.pending.length+q<PDCAP}
@@ -1631,10 +1640,11 @@ function applyQueue(s){const bst={n:0,f:0};const SP=spinOn();s.thrQ=[];
     else if(a.type==='dccancel'){s.dc=s.dc.filter(j=>j.box.id!==a.id)}
     else if(a.type==='repair'){s.shield=Math.min(s.d.shield,s.shield+a.n);if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
     else if(a.type==='start'){const w=s.weapons[a.i];
-      if(w.T.kind==='torp'){if(!(w.lockT>T)){w.charging=true;w.holding=false;w.state='charging'}}   /* a tube that fired less than a turn ago cannot begin charging (orders an AI queued anyway are ignored) */
+      if(w.T.rf){rfNorm(w);w.charging=true;w.rfP=false;for(;w.out>0;w.out--)w.rc.push(0);rfNorm(w)}   /* a rapid fire turret: every spent shot starts reloading */
+      else if(w.T.kind==='torp'){if(!(w.lockT>T)){w.charging=true;w.holding=false;w.state='charging'}}   /* a tube that fired less than a turn ago cannot begin charging (orders an AI queued anyway are ignored) */
       else if(w.T.kind==='ap'||drains(w)){const keep=w.state==='paused';w.charging=true;w.state='charging';if(!keep)w.paid=0}
       else{w.state='cycling';w.readyT=T+cycleImp(s,w)}}
-    else if(a.type==='pausew'){const w=s.weapons[a.i];w.charging=false;w.state='paused'}   // manual pause: progress kept, Resume continues
+    else if(a.type==='pausew'){const w=s.weapons[a.i];w.charging=false;w.state='paused';if(w.T.rf){w.rfP=true;rfNorm(w)}}   // manual pause: progress kept, Resume continues
     else if(a.type==='hold'){const w=s.weapons[a.i];w.charging=false;w.holding=true;w.state='holding'}
     else if(a.type==='pd')s.pd[a.i].shots++}   /* Nov 25 (David): PD reloads instantly — pay the normal cost and the shot is ready at once */
   /* a rolling ship turns 90° about its long axis each time a full quarter-turn has built up: every impulse for small ships, every other for cruisers, every third for the Dreadnought */
@@ -1662,6 +1672,13 @@ function upkeep(s){
   /* Dec 15: the impulse a fired torpedo tube may begin charging again, the weapons officer says so if it is not already charging */
   for(const w of s.weapons)if(w.alive&&w.T.kind==='torp'&&w.lockT&&!w.lockSaid&&T>=w.lockT){w.lockSaid=true;if(!w.charging&&!s.queue.some(x=>x.type==='start'&&s.weapons[x.i]===w)&&own(s)&&!isAI(s)){readyEvt.push(`${s.name} ${w.T.ab} can charge`);log(`Weapons officer: ${s.name} ${w.T.ab} can begin charging again`,'good')}}
   for(const pass of [0,1])for(const w of s.weapons){if(!w.alive)continue;const K=w.T.kind;if((K==='torp')!==(pass===0))continue;
+    if(w.T.rf){rfNorm(w);   /* rapid fire: each reloading shot draws its own eighth of a shot's cost; short of energy, the oldest shots are paid first and the rest wait */
+      if(w.charging){const c=w.T.cost/w.T.rf/IMP,me=!isAI(s)&&(own(s)||typeof MP!=='undefined'&&MP.on);let short=0;
+        for(let j=0;j<w.rc.length;j++){if(s.E>=c-1e-9){s.E-=c;eLg(s,K,c);w.rc[j]++}else{short++;eLg(s,'!'+K,c)}}
+        for(let j=w.rc.length-1;j>=0;j--)if(w.rc[j]>=IMP){w.rc.splice(j,1);w.shots++;if(w.shots>=w.T.rf&&own(s)&&!s.ai)readyEvt.push(`${s.name} ${w.T.ab} full`)}
+        if(short&&!w.apShort){w.apShort=1;if(me)torpNote(s,`not enough energy — ${w.T.ab} reload slowed`,'bad')}if(!short)w.apShort=0;
+        if(!w.rc.length&&!w.out)w.charging=false}
+      rfNorm(w);continue}
     if((K==='ap'||drains(w))&&w.charging){const N=K==='ap'?AP_IMP:cycleImp(s,w),c=w.T.cost/N;const me=!isAI(s)&&(own(s)||typeof MP!=='undefined'&&MP.on);   // short of energy: charging pauses, progress kept
       if(s.E<c-1e-9)eLg(s,'!'+K,c);
       if(s.E>=c-1e-9){s.E-=c;eLg(s,K,c);w.paid=(w.paid||0)+1;if(w.paid>=N){w.charging=false;w.paid=0;w.state='ready';if(own(s)&&!s.ai)readyEvt.push(`${s.name} ${w.T.ab}`);if(me&&K==='ap')torpNote(s,`${w.T.ab} charged (${w.T.dmg} dmg)`,'good')}}
@@ -1840,6 +1857,8 @@ function commit(){
     if(K==='missile'){s._mslT=T;mslSpent(w)
       if(s.msDeploy===true||s.msDeploy>0){if(s.msDeploy!==true)s.msDeploy--;missiles.push(newMissile(s,t,{dmg:mslDmg(s,w.T),dorm:true,split:w.T.split||0}));if(own(s))sfx('missile',.35);continue}
       s.darkFiredT=T;fireRec(s,w.T.ab,K,0,t);missiles.push(newMissile(s,t,{dmg:mslDmg(s,w.T),split:w.T.split||0}));mslFx(s,w,Math.atan2(t.px.y-s.px.y,t.px.x-s.px.x));sfx('missile',fr(s)?1:.65);continue}
+    if(w.T.rf){rfNorm(w);const n=rfShots(s,w);if(n<1)continue;w.shots-=n;for(let j=0;j<n;j++)w.charging?w.rc.push(0):w.out++;w.rfN=(w.rfN||0)+n;rfNorm(w);   /* rapid fire: one or two shots, each its own roll; a shot fired while the reload runs joins it */
+      fireRec(s,w.T.ab,K,w.T.sd*n,t,n);for(let j=0;j<n;j++)shots.push({s,t,kind:K,rf:1,dmg:w.T.sd,...shotRoll(s,key,t)});continue}
     let dmg=K==='lance'?lanceDmg(w.T,hexDist(s,t)):w.T.dmg;if(K==='torp'){dmg=torpDmg(w);w.cdT=T+2*IMP;w.lockT=T+IMP;w.lockSaid=false;   /* Dec 15 (David): "Energy Torps now have a two-turn downtime before they can be fired again. They cannot even be loaded for the first turn after firing." */w.stages=0;w.paid=0;w.charging=false;w.holding=false;w.state='idle';for(const o of ships)if(o.team!==s.team&&!s.weapons.some(v=>v!==w&&v.alive&&v.T.kind==='torp'&&v.stages>=3)){(o.torpMem||(o.torpMem={}))[s.name]=false;(o.torpSeen||(o.torpSeen={}))[s.name]=T}}else if(w.T.battery){w.ammo--;if(w.ammo>0){w.state='cycling';w.readyT=T+IMP}else{w.state='empty';w.readyT=Infinity}}else w.state='idle';
     const tE=K==='torp'?+(dmg/2).toFixed(2):undefined;fireRec(s,w.T.ab,K,dmg,t);shots.push({s,t,kind:K,fx:w.T.fx,bar:w.T.bar,bw:w.T.bw,mini:w.T===WT.NT,dmg,tE,...shotRoll(s,key,t)})}};
   for(const s of alive()){if(!s.mslLight)continue;s.mslLight=false;const t=tgt(s);if(!t)continue;let n=0;
@@ -1880,14 +1899,24 @@ function commit(){
       snd:[sh.kind==='pd'?'pd':sh.dmg>8?'laserH':'laserM',vol]};
     else if(sh.kind==='pcr'||sh.kind==='pcrh')f={type:'bolt',x1:A.x,y1:A.y,x2:tx,y2:ty,t:.8,max:.8,col:'#ffd23a',r:4.5,snd:['rail',vol]};   // plasma-charged slug
     else{const dur=sh.kind==='torp'?1.2:sh.kind==='lance'?.7:sh.kind==='ap'?.6:.8;f={type:'bolt',x1:A.x,y1:A.y,x2:tx,y2:ty,t:dur,max:dur,col:sh.kind==='torp'?sh.s.d.torp:sh.kind==='lance'?sh.s.d.torp:sh.kind==='ap'?'#f2e8ff':'#ffe066',r:sh.kind==='torp'?3+sh.dmg/8:sh.kind==='lance'||sh.kind==='ap'?3+sh.dmg/10:2.5,snd:[sh.kind==='torp'?'torp':'rail',vol]}}
-    if(cull_)return;f.d=d;f.b3s=ships.indexOf(sh.s);f.b3k=sh.key||sh.mk||'';fx.push(f);   /* Dec 11: the 3D view draws each shot from the mount that fired it */endT=Math.max(endT,d+f.max)});
+    if(cull_)return;if(sh.rf)f.rf=1;f.d=d;f.b3s=ships.indexOf(sh.s);f.b3k=sh.key||sh.mk||'';fx.push(f);   /* Dec 11: the 3D view draws each shot from the mount that fired it */endT=Math.max(endT,d+f.max)});
   pending=shots;phase='resolving';resolveT=shots.length?endT+.3:0;buildHUD();net();
 }
 // fire history (what each ship fired, and when) — weapon fire is visible at any range
 // Nov 20 (David): 'Weapon charging: over time' — lasers, coilguns, railguns and plasma lances drain their load cost evenly over their cycle (TL5 lasers: half a turn),
 // like torpedoes; if an impulse can't be paid, charging pauses and keeps its progress. PD, missiles, burns and reinforcement stay instant.
 const drains=w=>chargeMode==='time'&&!w.T.battery&&(w.T.kind==='beam'||w.T.kind==='slug'||w.T.kind==='lance');
-const cycleImp=(s,w)=>w.T.kind==='beam'&&(s.d.tl||4)>=5?IMP/2:IMP;   // Nov 18 (David): TL5 laser cannons cycle in 4 impulses
+const cycleImp=(s,w)=>w.T.rf?IMP:w.T.kind==='beam'&&(s.d.tl||4)>=5?IMP/2:IMP;
+/* Rapid fire turrets (Dec 27). A turret keeps: shots (ready to fire), rc (the shots reloading: impulses paid toward each, oldest first), out (shots fired and not yet reloading), charging (a reload is
+   running: every spent shot is being paid for, and a shot fired now joins it), rfP (the reload was paused), one (the captain's choice: one shot per fire order, not two), rfN (shots fired all battle:
+   the 3D turret turns one opening per shot). Its state is worked out from those for the rest of the game to read: 'ready' with any shot ready, else 'charging', 'paused' or 'idle'. When something
+   else sets the state (a battle that starts loaded, a tutorial, a repair), 'ready' fills the turret and 'idle' empties it. */
+function rfNorm(w){const n=w.T.rf;if(!n)return w;
+  if(w.shots==null||w._st!==w.state){if(w.state==='ready'){if(!(w.shots>0)){w.shots=n;w.rc=[];w.out=0;w.charging=false;w.rfP=false}}else if(w.shots==null||w.state==='idle'){w.shots=0;w.rc=[];w.out=n;w.charging=false;w.rfP=false}}
+  w.state=w.shots>0?'ready':w.charging?'charging':w.rfP&&w.rc.length?'paused':'idle';w._st=w.state;return w}
+const rfWant=w=>!!w.T.rf&&w.alive&&(rfNorm(w),!w.charging&&(w.out>0||w.rc.length>0));   // has spent shots and no reload running
+const rfShots=(s,w)=>Math.min(w.shots||0,!isAI(s)&&w.one?1:2);                             // what a fire order looses this impulse
+const wDr=(s,w)=>w.T.rf?(rfNorm(w),(w.rc.length+w.out)*w.T.cost/w.T.rf/IMP):w.T.cost/(w.T.kind==='ap'?AP_IMP:cycleImp(s,w));   // energy per impulse while this gun's reload runs   // Nov 18 (David): TL5 laser cannons cycle in 4 impulses
 function fireRec(s,ab,kind,dmg,t,n=1){const L=s.fireLog||(s.fireLog=[]);let e=L.find(x=>x.T===T&&x.ab===ab);if(!e){e={T,ab,kind,n:0,dmg:0,at:t.name};L.push(e);if(L.length>24)L.shift()}e.n+=n;e.dmg+=dmg}
 function fireHist(t){const L=t.fireLog||[];const seen=new Set(),out=[];for(let i=L.length-1;i>=0&&out.length<6;i--){const e=L[i];if(seen.has(e.ab))continue;seen.add(e.ab);out.push(e)}
   if(!out.length)return `<div class="row dim sm">Recent fire: none seen</div>`;
@@ -2204,6 +2233,7 @@ function turnIn(s,t,d){if(!t)return false;const Vt=hp(t.vq,t.vr),Vs=hp(s.vq,s.vr
    wETA: impulses until a direct-fire weapon can fire (0 = now; Infinity = not loading). soonGuns: weapons ready now or within L impulses, with the damage they'd do.
    arcScore(s,t,f,W): damage of those weapons that would bear on t if the ship faced f. */
 function wETA(s,w){if(!w.alive||w.T.kind==='missile')return Infinity;const K=w.T.kind;
+  if(w.T.rf){rfNorm(w);return w.shots>0?0:w.charging&&w.rc.length?Math.max(0,IMP-Math.max(...w.rc)):Infinity}
   if(K==='torp'){if(w.cdT>T)return w.cdT-T;if(torpStored(w)>0)return 0;return w.charging?Math.max(0,IMP-(w.paid||0)):Infinity}
   if(w.state==='ready')return 0;if(w.state==='cycling')return Math.max(0,(w.readyT||T)-T);
   if(w.charging||w.state==='charging')return Math.max(0,(K==='ap'?AP_IMP:cycleImp(s,w))-(w.paid||0));return Infinity}
@@ -2694,13 +2724,13 @@ function aiPD8(s,r){if(s.d.pdKind||!s.pd.length||s.d.drone)return;const q=r.queu
   // upkeep: if this impulse's charging would eat into the bank, guns pause (torpedoes last)
   const fixed=upkeepList(s).filter(u=>u.lab==='Gen'||u.lab==='Dark'||/hold/.test(u.lab)).reduce((a,u)=>a+u.c,0);let proj=s.E-spent+income(s)-fixed;
   const ch=[];s.weapons.forEach((w,i)=>{if(!w.alive)return;const startQ=q.some(x=>x.type==='start'&&x.i===i),pauseQ=q.some(x=>x.type==='pausew'&&x.i===i);if(pauseQ)return;
-    if(w.T.kind==='torp'){if(w.charging||startQ)ch.push({i,c:w.T.perTurn/IMP,torp:1,startQ})}else if(w.T.kind!=='missile'&&!w.T.battery&&(w.charging||startQ))ch.push({i,c:w.T.cost/(w.T.kind==='ap'?AP_IMP:cycleImp(s,w)),startQ})});
+    if(w.T.kind==='torp'){if(w.charging||startQ)ch.push({i,c:w.T.perTurn/IMP,torp:1,startQ})}else if(w.T.kind!=='missile'&&!w.T.battery&&(w.charging||startQ))ch.push({i,c:wDr(s,w),startQ})});
   for(const x of ch)proj-=x.c;
   if(AIV.pd8T)while(proj<bank-1e-9){const b=spent;if(!drop())break;proj+=b-spent}   // thrust, jinks and shield work give way before any gun pauses
   for(const x of ch.filter(x=>!x.torp).reverse().concat(ch.filter(x=>x.torp).reverse())){if(proj>=bank-1e-9)break;
     if(x.startQ){const k=q.findIndex(y=>y.type==='start'&&y.i===x.i);if(k>=0)q.splice(k,1)}else if(x.torp){if(torpStored(s.weapons[x.i])>0&&!q.some(y=>y.type==='hold'&&y.i===x.i))q.push({type:'hold',i:x.i,cost:0});else continue}else q.push({type:'pausew',i:x.i,cost:0});proj+=x.c}
   // and a paused gun resumes as soon as the bank allows it (outside gun range nothing else would restart it)
-  s.weapons.forEach((w,i)=>{if(!w.alive||w.state!=='paused'||w.T.kind==='torp'||w.T.kind==='missile'||q.some(y=>(y.type==='start'||y.type==='pausew')&&y.i===i))return;const c=w.T.cost/(w.T.kind==='ap'?AP_IMP:cycleImp(s,w));if(proj-c>=bank-1e-9){q.push({type:'start',i,cost:0});proj-=c}})}
+  s.weapons.forEach((w,i)=>{if(!w.alive||!(w.T.rf?rfWant(w):w.state==='paused')||w.T.kind==='torp'||w.T.kind==='missile'||q.some(y=>(y.type==='start'||y.type==='pausew')&&y.i===i))return;const c=wDr(s,w);if(proj-c>=bank-1e-9){q.push({type:'start',i,cost:0});proj-=c}})}
 /* Nov 26 (David): don't massively overkill. The AI adds up the damage it can expect — missiles already flying at the target (after its point defense and
    interceptors), what allied AI ships committed this impulse, then its own shots in order (cheap guns first, missiles, lances, torpedoes last) — and stops once the
    expected damage reaches the target's shields + reinforcement + hull with a small margin (×1.2 + 4) — and, when one hit is enough to kill, once the chance
@@ -2786,9 +2816,9 @@ function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;i
   const bears=w=>inArc(s,w.arc,t);
   /* chasing: a gun or torpedo that would sit loaded for more than a turn before the range closes waits, and its energy goes into thrust (David arrived with everything loaded, having spent nothing on the way) */
   const gg=STY.geo(s,t),eta=sprint&&d>Rg?(d-Rg)/Math.max(1,gg.closing):0,holdLoads=sprint&&eta>(AIV.sprEta??1.2);
-  s.weapons.forEach((w,i)=>{if(!gunW(w))return;const dr=w.T.cost/cycleImp(s,w);
+  s.weapons.forEach((w,i)=>{if(!gunW(w))return;const dr=wDr(s,w);
     if(w.charging){avail-=dr;return}
-    if(!holdLoads&&(w.state==='idle'||w.state==='paused')&&(bears(w)||q.some(x=>x.type==='start'&&x.i===i))&&avail>=dr){out.push({type:'start',i,cost:0});avail-=dr}});
+    if(!holdLoads&&(w.state==='idle'||w.state==='paused'||rfWant(w))&&(bears(w)||w.T.rf||q.some(x=>x.type==='start'&&x.i===i))&&avail>=dr){out.push({type:'start',i,cost:0});avail-=dr}});   /* Dec 27: a rapid fire turret with spent shots is reloaded at once, bearing or not, shots left or not */
   for(const x of q)if(x.type==='start'){const w=s.weapons[x.i];if(w&&!gunW(w)&&w.T.kind!=='torp'&&!out.includes(x)){const c=w.T.kind==='ap'?w.T.cost/AP_IMP:w.T.kind==='lance'?w.T.cost/cycleImp(s,w):0;if(avail>=c){out.push(x);avail-=c}}}   // lances, missiles and the rest as the stock AI asked
   // 4 torpedoes from what the guns leave
   s.weapons.forEach((w,i)=>{if(!w.alive||w.T.kind!=='torp')return;const c=w.T.perTurn/IMP;
@@ -2826,7 +2856,7 @@ function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
   if(s.torpQuit){for(let k=q.length-1;k>=0;k--){const x=q[k];if(x.type==='start'&&s.weapons[x.i]&&s.weapons[x.i].T.kind==='torp')q.splice(k,1)}
     s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='torp'&&w.charging&&!q.some(x=>x.type==='hold'&&x.i===i))q.push({type:'hold',i,cost:0})})}
   for(const x of q){
-    if(x.type==='start'){const w=s.weapons[x.i];const n=w?(w.T.kind==='ap'?AP_IMP:w.T.kind==='torp'?IMP:cycleImp(s,w)):0;const dr=w&&(drains(w)||w.T.kind==='ap')?w.T.cost/n:w&&w.T.kind==='torp'?w.T.perTurn/IMP:0;
+    if(x.type==='start'){const w=s.weapons[x.i];const n=w?(w.T.kind==='ap'?AP_IMP:w.T.kind==='torp'?IMP:cycleImp(s,w)):0;const dr=w&&w.T.rf?wDr(s,w):w&&(drains(w)||w.T.kind==='ap')?w.T.cost/n:w&&w.T.kind==='torp'?w.T.perTurn/IMP:0;
       if(dr&&outL&&w.T.kind!=='torp'&&s.E<resv+2*dr)continue;
       if(dr){const over=Math.max(0,rate+dr-cap)-Math.max(0,rate-cap);if(over>1e-9){const need=over*n;if(!AIV.bank||bank<need-1e-9)continue;bank-=need}rate+=dr;out.push(x);continue}}
     if(x.type==='pd'||x.type==='gen'||x.type==='dc'||x.type==='dccancel'||x.type==='hold'||x.type==='pausew'){out.push(x);E-=x.cost||0;continue}
@@ -2965,7 +2995,7 @@ function uniPlan(s,t,d,a,side,sepRate,torps){s.torpQuit=torps.length===1&&s.reac
     prio=s.d.artillery?['torps','aplances','lances','coils','lasers','rails']:['aplances','coils','lasers','rails','lances','torps']}
   return{mode,want,face,prio,reserve}}
 const MDOC=s=>U(s)?s.d.doctrine!=='flee'&&aiRole(s)==='close':s.d.faction==='Martian'||s.d.faction==='Earthling',DDOC=s=>U(s)?s.d.doctrine!=='flee'&&aiRole(s)==='gun':s.d.faction==='Dogahr'||s.d.faction==='Golthan';
-const drainNow=s=>s.weapons.reduce((a,w)=>a+(!w.alive||!w.charging?0:w.T.kind==='torp'?w.T.perTurn/IMP:w.T.kind==='ap'?w.T.cost/AP_IMP:drains(w)?w.T.cost/cycleImp(s,w):0),0);   // per-impulse weapon-charging drain
+const drainNow=s=>s.weapons.reduce((a,w)=>a+(!w.alive||!w.charging?0:w.T.kind==='torp'?w.T.perTurn/IMP:w.T.kind==='ap'?w.T.cost/AP_IMP:drains(w)?wDr(s,w):0),0);   // per-impulse weapon-charging drain
 /* Nov 26: which bearing (degrees off the nose, + starboard) to put the target on so the most working guns bear (loaded guns count more).
    Torpedoes count only once they hold a stage. Turning away from the current bearing costs a little, so it doesn't flip-flop. */
 function bestBattery(s,t){const cur=norm(relBearing(s,t))/D2R;let best=0,bv=-1e9;
@@ -3385,7 +3415,8 @@ function shipDiagram(s,mode,t){const L=dgLayout(s),own=mode==='own',sd=own&&phas
           tip=`Missile launcher — ${st}${own&&w.T.noReload?' · '+w.ammo+'/'+w.T.mag+' missiles':''}${st==='cycling'&&w.readyT?' · ready '+when(w.readyT):''}${own&&sd&&st==='idle'?' · click: cycle (free)':''}`}
         else{const ready=w.state==='ready';fill=ready?'#173d22':'#1a2230';stroke=ready?'#4cff7a':w.charging||w.state==='cycling'?'#ffc04d':w.state==='paused'?'#ffc04d':'#55606e';dash=w.state==='paused'?'2 2':'';
           frac=w.charging||w.state==='paused'?(w.paid||0)/N:w.state==='cycling'&&w.readyT?1-(w.readyT-T)/N:0;
-          tip=`${w.T.name} (${w.arc}) — ${ready?'READY':w.charging?`charging ${w.paid||0}/${N} → ${when(T+N-(w.paid||0))}`:w.state==='paused'?`paused ${w.paid||0}/${N}`:w.state==='cycling'?`ready ${when(w.readyT)}`:'empty'}${K==='lance'&&t?` · ${lanceDmg(w.T,d)} dmg at ${d} hexes`:` · ${w.T.dmg} dmg`}${own&&t&&ready&&bears?` · hit ${sixths(hitP(s,'w'+it.i,t))}`:''}${own&&sd?w.charging?' · click: Pause':w.state==='paused'?' · click: Resume':w.state==='idle'?` · click: Load${drains(w)||K==='ap'?'':' ('+w.T.cost+')'}`:'':''}`}}
+          tip=`${w.T.name} (${w.arc}) — ${ready?'READY':w.charging?`charging ${w.paid||0}/${N} → ${when(T+N-(w.paid||0))}`:w.state==='paused'?`paused ${w.paid||0}/${N}`:w.state==='cycling'?`ready ${when(w.readyT)}`:'empty'}${K==='lance'&&t?` · ${lanceDmg(w.T,d)} dmg at ${d} hexes`:` · ${w.T.dmg} dmg`}${own&&t&&ready&&bears?` · hit ${sixths(hitP(s,'w'+it.i,t))}`:''}${own&&sd?w.charging?' · click: Pause':w.state==='paused'?' · click: Resume':w.state==='idle'?` · click: Load${drains(w)||K==='ap'?'':' ('+w.T.cost+')'}`:'':''}`}
+          if(w.T.rf){rfNorm(w);frac=w.shots/w.T.rf;if(!ready&&w.charging&&w.rc.length)frac=Math.max(...w.rc)/IMP;tip=`${w.T.name} (${w.arc}) — ${w.shots}/${w.T.rf} shots ready, ${w.T.sd} dmg each${w.rc.length?` · ${w.rc.length} reloading${w.charging?'':' (paused)'}`:''}${w.out?` · ${w.out} spent, not reloading`:''}${own&&t&&ready&&bears?` · hit ${sixths(hitP(s,'w'+it.i,t))}`:''}${own&&sd?ready&&bears?' · click: arm':w.charging?' · click: Pause':rfWant(w)?' · click: Reload':'':''}`}}
       const hotE=!fr(s)&&w.alive&&seeW&&stroke==='#4cff7a';if(hotE){stroke='#ff4d4d';fill='#3d1416'}   // Nov 24 (David): an enemy's ready weapons glow red
       if(own&&sd)act=`wclick:${it.i}`;else if(!own&&w.T.kind!=='missile'){act=`earc:w${it.i}_${ships.indexOf(s)}`;tip+=' · click: show this weapon\'s arc on the map'}
       if(it.r<8){body=`<rect x="${-it.r}" y="${-it.r}" width="${2*it.r}" height="${2*it.r}" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>${!w.alive?`<text y="3" font-size="8" text-anchor="middle" fill="${col}">${lab}</text>`:''}`}
@@ -3449,7 +3480,7 @@ function smartSys(s,k){const boxes=(s.damaged||[]).filter(b=>b.k===k);const free
 // fire strip: one button per weapon that can fire now, plus missile launch controls
 function fireStrip(s,t,sd){if(!t||!sd)return '';const d=hexDist(s,t);let h='';
   s.weapons.forEach((w,i)=>{if(!w.alive||w.T.kind==='missile')return;const key='w'+i;if(!canFireMount(s,key,t))return;
-    h+=fireBtn(s,key,`${w.T.ab} ${w.arc} ${sixths(hitP(s,key,t))}${w.T.kind==='lance'?' · '+lanceDmg(w.T,d):w.T.kind==='torp'?' · '+torpDmg(w):''}`,'')});
+    h+=fireBtn(s,key,`${w.T.ab} ${w.arc} ${w.T.rf?'×'+rfShots(s,w)+' ':''}${sixths(hitP(s,key,t))}${w.T.kind==='lance'?' · '+lanceDmg(w.T,d):w.T.kind==='torp'?' · '+torpDmg(w):''}`,'')});
   const ms=s.weapons.map((w,i)=>({w,i})).filter(x=>x.w.T.kind==='missile');if(ms.length)h+=missileRow(s,ms,t,sd,'#c7a6ff').replace('class="wrow"','class="wrow msl"');
   s.pd.forEach((p,i)=>{const key='pd'+i;if(p.alive&&canFireMount(s,key,t))h+=fireBtn(s,key,`PD ${pdNm(p)} ${sixths(hitP(s,key,t))}`,'offensive fire, 1 dmg per hit')});
   return h?`<div class="firestrip">${h}</div>`:`<div class="row dim sm">Nothing can fire at ${t.name} right now</div>`}
@@ -3515,6 +3546,11 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
         else if(K==='ap'){st=w.state==='ready'?'<span class="good">READY</span>':w.charging?`<span class="dim" title="impulses paid; ready ${when(T+AP_IMP-(w.paid||0))}">${w.paid||0}/${AP_IMP}→${when(T+AP_IMP-(w.paid||0))}</span>`:w.state==='paused'?`<span class="warn">paused ${w.paid||0}/${AP_IMP}</span>`:'<span class="dim">empty</span>';
           if(sd&&canQueue(s,{type:'pausew',i,cost:0}))ctl+=btn('pausew:'+i,'Pause',true,'Stop drawing power for this charge; progress is kept');
           if(sd&&canQueue(s,{type:'start',i,cost:0}))ctl+=btn('start:'+i,(w.state==='paused'?'Resume':'Charge')+' '+pim(w.T.cost/AP_IMP),true,`${w.T.cost} energy over 2 turns (${+(w.T.cost/AP_IMP).toFixed(3)} per impulse); ${w.T.dmg} damage at any range; holds free`)}
+        else if(w.T.rf){rfNorm(w);const u=w.T.cost/w.T.rf,nr=w.rc.length;
+          st=`<span class="${w.shots?'good':'dim'}" title="shots ready of ${w.T.rf}">${'▮'.repeat(w.shots)}${'▯'.repeat(w.T.rf-w.shots)}</span>${nr?` <span class="dim" title="${nr} shot${nr>1?'s':''} reloading${w.charging?'; the next is ready '+when(T+IMP-Math.max(...w.rc)):' (paused)'}">${w.charging?'▷':'⏸'}${nr}${w.charging?'→'+when(T+IMP-Math.max(...w.rc)):''}</span>`:''}${w.out?` <span class="warn" title="${w.out} shot${w.out>1?'s':''} fired and not reloading: press Reload">−${w.out}</span>`:''}`;
+          if(sd&&canQueue(s,{type:'pausew',i,cost:0}))ctl+=btn('pausew:'+i,'Pause',true,'Stop drawing power for this reload; progress is kept');
+          if(sd&&canQueue(s,{type:'start',i,cost:0}))ctl+=btn('start:'+i,w.rfP&&nr&&!w.out?'Resume':'Reload',true,`Reload every spent shot (${pim((nr+w.out)*u/IMP)} now): ${u} energy a shot, drained over ${IMP} impulses. Shots fired while the reload runs join it. A shot is ready ${IMP} impulses after it starts reloading; the reload stops when the turret is full.`);
+          if(sd)ctl+=btn('rfone:'+i,w.one?'×1':'×2',true,'Shots per fire order: two (×2) or one (×1). Press to switch.')}
         else if(drains(w)){const N=cycleImp(s,w);st=w.state==='ready'?'<span class="good">READY</span>':w.charging?`<span class="dim" title="impulses paid; ready ${when(T+N-(w.paid||0))}">${w.paid||0}/${N}→${when(T+N-(w.paid||0))}</span>`:w.state==='paused'?`<span class="warn">paused ${w.paid||0}/${N}</span>`:'<span class="dim">empty</span>';
           if(sd&&canQueue(s,{type:'pausew',i,cost:0}))ctl+=btn('pausew:'+i,'Pause',true,'Stop drawing power for this reload; progress is kept');
           if(sd&&canQueue(s,{type:'start',i,cost:0}))ctl+=btn('start:'+i,(w.state==='paused'?'Resume':'Load')+' '+pim(w.T.cost/N),true,`${w.T.cost} energy drained over ${N} impulses (${+(w.T.cost/N).toFixed(3)} per impulse); pauses if short`)}
@@ -3522,9 +3558,9 @@ function buildHUD(){if(SIMP&&ships.length)simpApply();if(!ships.length){for(cons
           if(sd&&canQueue(s,{type:'start',i,cost:0}))ctl+=btn('start:'+i,'Load',true,'Slot in a laser battery — no reactor power needed')}
         else{st=w.state==='ready'?'<span class="good">READY</span>':w.state==='cycling'?`<span class="dim">ready ${when(w.readyT)}</span>`:'<span class="dim">empty</span>';
           if(sd&&canQueue(s,{type:'start',i,cost:w.T.cost}))ctl+=btn('start:'+i,`Load ${w.T.cost}`,true)}
-        if(sd&&w.alive&&t){const key='w'+i,lab='Fire '+sixths(hitP(s,key,t))+(K==='lance'?' · '+lanceDmg(w.T,d):K==='torp'?' · '+torpDmg(w):'');if(canFireMount(s,key,t))ctl+=fireBtn(s,key,lab,K==='lance'?`${lanceDmg(w.T,d)} damage at ${d} hexes`:'');else if(K!=='missile'&&(K==='torp'?torpStored(w)>0:w.state==='ready')&&!inArc(s,w.arc,t))ctl+=offBtn(key,lab)}
+        if(sd&&w.alive&&t){const key='w'+i,lab='Fire '+(w.T.rf?'×'+Math.max(1,rfShots(s,w))+' ':'')+sixths(hitP(s,key,t))+(K==='lance'?' · '+lanceDmg(w.T,d):K==='torp'?' · '+torpDmg(w):'');if(canFireMount(s,key,t))ctl+=fireBtn(s,key,lab,K==='lance'?`${lanceDmg(w.T,d)} damage at ${d} hexes`:'');else if(K!=='missile'&&(K==='torp'?torpStored(w)>0:w.state==='ready')&&!inArc(s,w.arc,t))ctl+=offBtn(key,lab)}
         const bears=w.alive&&t&&inArc(s,w.arc,t);
-        h+=`<div class="wrow"><span class="arc ${bears?'bears':''} ${arcSel==='w'+i?'sel':''}" data-act="arcone:w${i}" title="Show this mount's firing arc on the map (click again to hide)">${w.arc}</span><span class="wn" style="color:${GC[G.id]}" title="${w.T.ab}">${w.T.name}</span><span class="ws">${st}</span><span class="wc">${ctl}</span></div>`}}
+        h+=`<div class="wrow"><span class="arc ${bears?'bears':''} ${arcSel==='w'+i?'sel':''}" data-act="arcone:w${i}" title="Show this mount's firing arc on the map (click again to hide)">${w.arc}</span><span class="wn" style="color:${GC[G.id]}" title="${w.T.row?w.T.name:w.T.ab}">${w.T.row||w.T.name}</span><span class="ws">${st}</span><span class="wc">${ctl}</span></div>`}}
     pcrPairs(s).forEach((p,i)=>{const L=s.weapons[p.l],C=s.weapons[p.c];let ctl='';const rdy=pcrReady(s,i),hx=s.pcrHex&&s.pcrHex[i];
       const st=!L.alive||!C.alive?'<span class="bad">mount damaged</span>':rdy?'<span class="good">READY</span>':`<span class="dim">needs ${L.state==='ready'?'':L.T.ab}${L.state!=='ready'&&C.state!=='ready'?' + ':''}${C.state==='ready'?'':C.T.ab} loaded</span>`;
       if(sd&&rdy){if(t&&canFireMount(s,'pcr'+i,t)){const bp=pcrBurstP(s,hexDist(s,t));ctl+=fireBtn(s,'pcr'+i,'Fire '+sixths(hitP(s,'pcr'+i,t))+(bp<1?` · burst ${Math.round(bp*100)}%`:''),`Plasma-charged round at ${t.name}: the coilgun round hits ${sixths(hitP(s,'pcr'+i,t))} for ${C.T.dmg}, then ${t.shield+reinfAmt(t)>0?`(shields up) a ${pcrBurstDmg(s)(i)}-point burst in its hex`:`(no shields) ${pcrInner(s,i)} more inside the hull`}. If the round misses, the plasma still bursts beside it for ${pcrBurstDmg(s)(i)} on everything in its hex — ${Math.round(bp*100)}% (100% inside ${pcrTCR(s)} hexes). Uses both the lance and the coilgun.`)}
@@ -3575,7 +3611,7 @@ function upkeepRow(s){const L=upkeepList(s);const tot=L.reduce((a,x)=>a+x.c,0),n
   return `<div class="row sm upk" title="Ongoing energy expenses, paid every impulse. Income is +${income(s).toFixed(2)} per impulse."><span class="lab">Upkeep</span><b class="${tot?'warn':'dim'}">−${tot.toFixed(2)}</b><span class="dim">/imp</span>${L.length?' <span class="dim">'+L.map(x=>`${x.lab} ${x.c.toFixed(2)}`).join(' · ')+'</span>':''}<span style="margin-left:auto" class="${net<0?'bad':'good'}">net ${net>=0?'+':''}${net.toFixed(2)}</span></div>`}
 const offBtn=(key,label)=>`<button class="btn fire off" data-arcprev="${key}" title="Ready, but the target is outside this mount's arc — hold the pointer here to see the arc">${label}</button>`;   // Nov 24 (David)
 const fireBtn=(s,key,label,title)=>{const ft=s.fireSel.has(key)&&s.fireTgt&&s.fireTgt[key],o=ft&&ft!==s.target;return `<button class="btn fire ${s.fireSel.has(key)?'armed':''}" data-fire="${key}" ${o?`title="Armed against ${ft.name}${ft.dead?' (destroyed — will not fire)':''} — click to disarm"`:title?`title="${title}"`:''}>${s.fireSel.has(key)?'✓ '+(o?'→ '+ft.name:label):label}</button>`};
-function qLabel(s,x){if(x.type==='dc'){const b=s.damaged.find(q=>q.id===x.id);return 'damage control → '+(b?boxName(s,b):'?')}if(x.type==='dccancel')return 'recall damage control team';if(x.type==='warp')return 'begin warp charge';if(x.type==='warpx')return 'abort warp';if(x.type==='sd')return 'SELF-DESTRUCT';if(x.type==='sdx')return 'cancel self-destruct';return (x.type==='burn'?`burn ${x.a}`:x.type==='pivot'?(spinOn()?(x.pv?`pivot ${x.dir>0?'right':'left'} ${+(x.u*7.5).toFixed(1)}° and stop${x.kill?' (spin killed '+(Math.sign(x.kill)===x.dir?'after':'first')+')':''}`:`spin burn ${x.dir>0?'right':'left'} ${(x.u||spinFull(s))*7.5}°${x.sh?' (dirty)':''}`):`pivot ${x.dir>0?'R':'L'}`):x.type==='push'?`push ${x.dir>0?'right':'left'} ${+x.p.toFixed(3)}${x.sp?' (dirty)':''}`:x.type==='roll'?`roll burn ${x.dir>0?'right':'left'} ${(x.u||rollFull(s))*22.5}°`:x.type==='evade'?'evasive maneuvers':x.type==='gen'?`generator ${x.lvl*100}%`:x.type==='reinf'?`reinforce +${x.n}`:x.type==='repair'?`repair +${x.n}`:x.type==='start'?`${s.weapons[x.i].T.ab} ${s.weapons[x.i].T.kind==='torp'?'charge':'load'}`:x.type==='hold'?`${s.weapons[x.i].T.ab} hold`:x.type==='pausew'?`${s.weapons[x.i].T.ab} pause`:x.type==='pd'?'PD load':'')+(x.cost?` (${x.cost})`:'')}
+function qLabel(s,x){if(x.type==='dc'){const b=s.damaged.find(q=>q.id===x.id);return 'damage control → '+(b?boxName(s,b):'?')}if(x.type==='dccancel')return 'recall damage control team';if(x.type==='warp')return 'begin warp charge';if(x.type==='warpx')return 'abort warp';if(x.type==='sd')return 'SELF-DESTRUCT';if(x.type==='sdx')return 'cancel self-destruct';return (x.type==='burn'?`burn ${x.a}`:x.type==='pivot'?(spinOn()?(x.pv?`pivot ${x.dir>0?'right':'left'} ${+(x.u*7.5).toFixed(1)}° and stop${x.kill?' (spin killed '+(Math.sign(x.kill)===x.dir?'after':'first')+')':''}`:`spin burn ${x.dir>0?'right':'left'} ${(x.u||spinFull(s))*7.5}°${x.sh?' (dirty)':''}`):`pivot ${x.dir>0?'R':'L'}`):x.type==='push'?`push ${x.dir>0?'right':'left'} ${+x.p.toFixed(3)}${x.sp?' (dirty)':''}`:x.type==='roll'?`roll burn ${x.dir>0?'right':'left'} ${(x.u||rollFull(s))*22.5}°`:x.type==='evade'?'evasive maneuvers':x.type==='gen'?`generator ${x.lvl*100}%`:x.type==='reinf'?`reinforce +${x.n}`:x.type==='repair'?`repair +${x.n}`:x.type==='start'?`${s.weapons[x.i].T.ab} ${s.weapons[x.i].T.kind==='torp'?'charge':s.weapons[x.i].T.rf?'reload':'load'}`:x.type==='hold'?`${s.weapons[x.i].T.ab} hold`:x.type==='pausew'?`${s.weapons[x.i].T.ab} pause`:x.type==='pd'?'PD load':'')+(x.cost?` (${x.cost})`:'')}
 function selectShip(x){if(x&&own(x)&&!x.dead){P=x;buildHUD()}}
 function cycleSel(){const own=mine();if(!own.length)return;const i=own.indexOf(P);selectShip(own[(i+1)%own.length])}
 /* Nov 26 (David): online with other humans, a player who has pressed Continue can take the orders back and change them until everyone is ready */
@@ -3715,6 +3751,7 @@ function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.spli
   else if(k==='start'){const w=s.weapons[+v];queue(s,{type:'start',i:+v,cost:w.T.kind==='torp'?w.T.perTurn:w.T.cost})}
   else if(k==='hold')queue(s,{type:'hold',i:+v,cost:0});
   else if(k==='pausew')queue(s,{type:'pausew',i:+v,cost:0});
+  else if(k==='rfone'){const w=s.weapons[+v];if(w)w.one=!w.one}
   else if(k==='pd')queue(s,{type:'pd',i:+v,cost:1});
   else if(k==='pdall')pdEach(s,(p,i)=>{while(queue(s,{type:'pd',i,cost:1})){}});
   else if(k==='burn'){const act0={type:'burn',a:v,cost:burnCost(s,v)};if(nBurnQ(s)===2&&canQueue(s,act0)&&!critOK){critPrompt(s,v);return}critOK=false;if(queue(s,act0)){if(BURNS[v]&&BURNS[v].turn)turnWarn(s,Math.sign(BURNS[v].turn),burnCost(s,v))}else log(nBurnQ(s)>=3?'Max three burns per impulse (the third is a critical burn)':nBurnQ(s)&&v!=='F'?'Only one turn-burn or reverse burn per impulse — extra burns must be straight ahead (W ▲ ACCEL)':v==='F'&&engDead(s)?'Main engine destroyed — no forward burns':v==='F'&&(s.dmgEng||0)&&s.queue.filter(x=>x.type==='burn'&&x.a==='F').length>=accAllow(s)?`Main engine damaged — ${accCap(s)} acceleration${accCap(s)>1?'s':''} in any two impulses (${accPrev(s)} burned last impulse)`:nBurnQ(s)?'Not enough energy for another burn':(!burnAllowed(s,v)&&v==='R'?(foreDead(s)?'Fore thrusters destroyed — no reverse burn':(s.dmgThrF||0)&&T-(s.lastRevT??-99)<4?'Fore thrusters damaged — one reverse burn every four impulses':(s.dmgEng||0)>=3&&false?'':`Reverse burns only every other impulse — next at ${when((s.lastRevT??-99)+2)}`):!burnAllowed(s,v)&&(s.dmgEng||0)>=3?'Main engine destroyed — reverse burns only':!burnAllowed(s,v)?`${s.name} can turn-burn every ${turnGap(s)>1?turnGap(s)===2?'other impulse':turnGap(s)+'rd impulse':'impulse'} — next at ${when((s.lastTurnT??-99)+turnGap(s))}`:(rotQ(s)+(BURNS[v].turn||0)&&Math.abs(rotQ(s)+(BURNS[v].turn||0))>maxPiv(s)?`Max rotation per impulse for ${s.name}: ${maxPiv(s)*30}° (pivots and turn-burns together)`:'Not enough energy')),'dim')}
@@ -4078,7 +4115,7 @@ function shipTipHTML(k){const d=SHIPS[k],fc=FACTIONS[d.faction].color,g={};
   for(const [wk,arc] of d.weapons){const w=WT[wk];if(w.kind==='missile')continue;(g[wk]=g[wk]||[]).push(arcName(arc))}
   const tl2=d.tl<=2;
   const wl=Object.entries(g).map(([wk,arcs])=>{const w=WT[wk];const cnt={};arcs.forEach(a=>cnt[a]=(cnt[a]||0)+1);
-    const dmg=w.kind==='torp'?`${Math.round(2*w.perTurn*3*(w.dmgMul||1))} full`:w.kind==='lance'?`${w.dmgR?w.dmgR[0]:w.dmg} close`:`${w.dmg}`;
+    const dmg=w.kind==='torp'?`${Math.round(2*w.perTurn*3*(w.dmgMul||1))} full`:w.kind==='lance'?`${w.dmgR?w.dmgR[0]:w.dmg} close`:w.rf?`${w.rf}×${w.sd}`:`${w.dmg}`;
     const cost=w.kind==='torp'?`${rep3(w.perTurn)}/turn ×3`:w.kind==='ap'?`${w.cost} over 2 turns`:w.kind==='missile'?'free':`${w.cost}`;
     return `<tr><td><b>${arcs.length}× ${w.ab}</b></td><td class="dim">${w.name}</td><td>${Object.entries(cnt).map(([a,n])=>(n>1?n+' ':'')+a).join(' · ')}</td><td class="num">${dmg} dmg</td><td class="num dim">${cost} E</td></tr>`}).join('');
   const ms=d.weapons.filter(([wk])=>WT[wk].kind==='missile').length;const pdc={};d.pd.forEach(a=>pdc[arcName(a)]=(pdc[arcName(a)]||0)+1);
@@ -5070,10 +5107,48 @@ const SY_baang=(key,Q)=>THREE=>SY_alien(THREE,{sprite:SY_S[key],col:[0x7d858f,0x
 SY_MODELS.baangraid=SY_baang('baangraid',{L:8.07,g:1,tk:1,bs:1,cg:{dome:.56,box:[.9,.6,.44],z:.3,br:.15,bl:2.6,rr:.24,rings:[1.0,1.5,2.0,2.5,3.0]},pods:[-.66,-.33,0,.33,.66],pd:[[7.0,.5],[4.2,1.6],[1.2,2.3]],bells:[[0,.26],[1.1,.2],[-1.1,.2],[2.1,.2],[-2.1,.2]],
   note:"A flat raider: the sprite's rounded outline as a plate with three more armour layers stacked on it top and bottom, each starting further aft and a little narrower, overlapping like folded shells. The four laser battery cannons sit in sponsons built out of the hull's edge, two on each side, each with its port opening forward. A coilgun turret underneath with one giant barrel, twice the width and length of an ordinary small coilgun and ringed with coils, five launcher pods side by side on top as one battery, 12 PD, five engines across the flat stern.",
   key:[["#4a5059","Laser battery ports ×4 (two each side)"],["#737b85","Launcher pods ×5 (dorsal)"]]});
+/* ---------- Baangzon Heavy Cruiser (key 'baangca'): a new design, Shipyard only so far ---------- */
+/* Dec 27, 2:02 pm (David, of the Medium Raider): "New Ship design! Do not change the existing ship. Bangzon Heavy Cruiser. It's this ship, but two of them at right angles, so it looks like a big
+   Phillips head screwdriver coming Atcha. Missiles are positioned two per right angle. No cooling turret." — the Medium Raider's hull twice, one flat and one on edge, crossing along the ship's
+   long axis (a plus sign from ahead). Each hull keeps its folded-shell plates, its four laser battery ports (so eight: two each on the port, starboard, upper and lower edges), its PD and its
+   engines (the middle engine is shared: nine). Two launcher pods in each of the four inside corners, one on each of the corner's two faces (eight). No coilgun turret. */
+/* Dec 27, 2:14 pm (David): "Baangzon attack raider. As the Medium raider is to the heavy cruiser, so the light raider is to the attack raider. The attack raider has 4 missiles, one in each
+   notch." — the crossed build is a family (Q.g, Q.tk, Q.bs as in the Raiders' own family): the Heavy Cruiser from the Medium Raider's numbers, the Attack Raider (key 'baangatk') from the
+   Light Raider's. Q.pods 2: two pods in each inside corner, one on each face, Q.py out from the long axis (the Heavy Cruiser). Q.pods 1: one pod in each corner, facing out along the corner's
+   diagonal on a wedge that fills the corner under it (the Attack Raider). */
+SY_S.baangca=SY_S.baangraid;
+const SY_baangX=(key,Q)=>THREE=>SY_alien(THREE,{sprite:SY_S[key],col:[0x7d858f,0x666e78,0x737b85],L:Q.L,
+  build:k=>{const T=k.THREE,L=Q.L,g=Q.g,tk=Q.tk,bs=Q.bs,O=k.toM(SY_S[key][0]),n0=k.ship.children.length;
+    k.plate(O,0,.64*tk,.06*g);for(let i=1;i<=3;i++)k.plate(k.scaleY(k.clipX(O,L-i*1.55*g,true),1-.05*i),0,(.64+.4*i)*tk,.06*g,i%2?k.mats.hull2:k.mats.hullM);
+    for(const s of[-1,1])for(const x of[2.3*g,5.9*g]){const ys=k.yAt(O,x).map(Math.abs),y=Math.max(...ys);
+      k.plate([[x-1.3*bs,s*(y-.3*bs)],[x,s*(y-.3*bs)],[x,s*(y+.5*bs)],[x-.75*bs,s*(y+.5*bs)]],0,.58*tk,.03,k.mats.hull2);
+      const p=new T.Group();p.position.set(x+.03,s*(y+.24*bs),0);p.rotation.z=-Math.PI/2;k.ship.add(p);
+      p.add(new T.Mesh(new T.CylinderGeometry(.24*bs,.24*bs,.05,20),k.mats.lasM));p.add(new T.Mesh(new T.CylinderGeometry(.17*bs,.17*bs,.07,20),k.mats.darkM))}
+    /* the second hull: the same plates, sponsons and ports, a quarter turn about the long axis */
+    {const Q4=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);for(const c of k.ship.children.slice(n0)){const d=c.clone(true);d.position.applyQuaternion(Q4);d.quaternion.premultiply(Q4);k.ship.add(d)}}
+    /* a seat on the upright hull's face (s: which face; z: how far up), by symmetry with the flat hull's deck */
+    const onV=(x,z,s)=>k.frameN([x,s*k.topAt(x,Math.abs(z)),z],[0,s,0]),PX=2.4*g;
+    if(Q.pods===2)for(const f of[1,-1])for(const s of[1,-1]){k.pod(k.onTop(PX,s*Q.py,f),.65);k.pod(onV(PX,f*Q.py,s),.65)}
+    else for(const f of[1,-1])for(const s of[1,-1]){const h=k.topAt(PX,.3*g)-.05,a=Q.fa,x0=PX-1.5/Q.kt,x1=PX+.62/Q.kt,A=[s*h,f*h],B=[s*(h+a),f*h],C=[s*h,f*(h+a)],V=[],tri=(...P)=>{for(const q of[P,[P[0],P[2],P[1]]])for(const v of q)V.push(...v)};
+      const P3=(x,q)=>[x,q[0],q[1]];tri(P3(x0,A),P3(x0,B),P3(x0,C));tri(P3(x1,A),P3(x1,B),P3(x1,C));for(const [u,v] of[[A,B],[B,C],[C,A]]){tri(P3(x0,u),P3(x1,u),P3(x1,v));tri(P3(x0,u),P3(x1,v),P3(x0,v))}
+      const gm=new T.BufferGeometry();gm.setAttribute('position',new T.Float32BufferAttribute(V,3));gm.computeVertexNormals();k.ship.add(new T.Mesh(gm,k.mats.hull2));
+      k.pod(k.frameN([PX,(B[0]+C[0])/2,(B[1]+C[1])/2],[0,s,f]),.65)}
+    for(const f of[1,-1])for(const s of[1,-1])for(const [x,y] of Q.pd){k.pd(k.onTop(x*g,s*y*g,f));k.pd(onV(x*g,f*y*g,s))}
+    for(const [y,r] of Q.bells){k.bell(0,y*g,0,r);if(y)k.bell(0,0,y*g,r)}
+    for(const s of[1,-1]){SY_side(k,O,6.6*g,s,.05,.07);SY_side(k,O,.8*g,s,.05,.08);SY_fore(k,O,s*.55*g,.05,.05);for(const f of[1,-1])k.th('axial',[2.0*g,s*2.55*g,f>0?k.topAt(2.0*g,s*2.55*g):k.botAt(2.0*g,s*2.55*g)],[0,0,f],.08)}},
+  note:Q.note,key:Q.key});
+/* Dec 27, 2:11 pm (David, of the Heavy Cruiser): "Pull the missiles a bit further apart on each facing so they're not touching" — each pod stands 1.95 out from the long axis (was 1.62, where the two in a corner met edge to edge) */
+SY_MODELS.baangca=SY_baangX('baangca',{L:8.07,g:1,tk:1,bs:1,pods:2,py:1.95,pd:[[6.9,.8],[4.2,1.7],[1.2,2.4]],bells:[[0,.26],[1.1,.2],[-1.1,.2],[2.1,.2],[-2.1,.2]],
+  note:"A new design (Dec 27): the Medium Raider's hull twice, one flat and one on edge, crossing along the long axis so the ship is a plus sign from ahead. Eight laser battery ports (two on each of the four edges, opening forward), two launcher pods in each of the four inside corners (eight), 24 PD, nine engines. No coilgun turret.",
+  key:[["#4a5059","Laser battery ports ×8 (two on each edge)"],["#737b85","Launcher pods ×8 (two in each corner)"]]});
 SY_S.baanglr=SY_S.baangraid.map(P=>P.map(([x,y])=>[+(x*.72).toFixed(2),+(y*.72).toFixed(2)]));
 SY_MODELS.baanglr=SY_baang('baanglr',{L:5.81,g:.72,tk:.8,bs:.72,cg:{dome:.28,box:[.42,.3,.2],z:.14,br:.06,bl:.95,rr:.1,rl:.06,rings:[.44,.63,.81,.99,1.17]}   /* Dec 26 (David): "Add the epic sworlshies from the medium raider's coilgun on the light raider." — the same five coil rings, at the same places along the barrel, scaled to this gun */,pods:[-.33,0,.33],pd:[[7.0,.5],[1.2,2.3]],bells:[[0,.22],[1.5,.17],[-1.5,.17]],
   note:"The Medium Raider's design at about seven tenths the length: the same folded-shell plates, four light laser battery cannons in smaller sponsons (two each side, ports forward), a tiny coilgun turret slung underneath with the Medium's five coil rings round its barrel, three launcher pods abreast on top, 8 PD, three engines.",
   key:[["#4a5059","Light laser battery ports ×4 (two each side)"],["#737b85","Launcher pods ×3 (dorsal)"]]});
+SY_S.baangatk=SY_S.baanglr;
+SY_MODELS.baangatk=SY_baangX('baangatk',{L:5.81,g:.72,tk:.8,bs:.72,kt:1,pods:1,fa:.42,pd:[[6.9,.8],[1.2,2.3]],bells:[[0,.22],[1.5,.17],[-1.5,.17]],
+  note:"A new design (Dec 27): the Light Raider's hull twice, one flat and one on edge, crossing along the long axis (as the Heavy Cruiser is to the Medium Raider). Eight light laser battery ports (two on each of the four edges), four launcher pods, one in each inside corner facing out along its diagonal, 16 PD, five engines. No coilgun turret.",
+  key:[["#4a5059","Light laser battery ports ×8 (two on each edge)"],["#737b85","Launcher pods ×4 (one in each corner)"]]});
 
 
 /* ---------- Jacksa'an Light Cruiser (key 'jackcl') — guesswork from the sprite: a forward crescent whose ends run back as two long rails, with a pylon out from each rail, and a separate central
@@ -6767,8 +6842,10 @@ const ship=new THREE.Group(),add=m=>(ship.add(m),m),pds=[];
 const E=P.egg,eK=E.c/E.b;
 {const pts=[],n=40,lo=E.cut0??E.ex-E.a,hi=E.cut1??E.ex+E.a,r=x=>E.b*Math.sqrt(Math.max(0,1-((x-E.ex)/E.a)**2));
  pts.push(new THREE.Vector2(0,lo));for(let i=0;i<=n;i++){const x=lo+(hi-lo)*i/n;pts.push(new THREE.Vector2(r(x),x))}pts.push(new THREE.Vector2(0,hi));
- const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p.x*K,(p.y-P.x0)*K)),48);g.rotateZ(-Math.PI/2);g.scale(1,1,eK);   // lathe axis y → x; then three quarters as tall
- g.computeVertexNormals();add(new THREE.Mesh(g,hullM))}
+ /* Dec 27 (the Light Cruiser): E.half — only the upper half of the egg is turned, and a flat plate closes it underneath. Every other ship turns the whole egg as before. */
+ const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p.x*K,(p.y-P.x0)*K)),E.half?24:48,E.half?-Math.PI/2:0,E.half?Math.PI:Math.PI*2);g.rotateZ(-Math.PI/2);g.scale(1,1,eK);   // lathe axis y → x; then three quarters as tall
+ g.computeVertexNormals();add(new THREE.Mesh(g,hullM));
+ if(E.half){const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo((p.y-P.x0)*K,p.x*K):sh.moveTo((p.y-P.x0)*K,p.x*K));for(let i=pts.length-2;i>0;i--)sh.lineTo((pts[i].y-P.x0)*K,-pts[i].x*K);sh.closePath();add(new THREE.Mesh(new THREE.ShapeGeometry(sh),hullM))}}
 /* a point on the egg at sprite x and angle a round the axis (0 = up, + toward port), and its outward normal */
 const eggR=x=>E.b*Math.sqrt(Math.max(0,1-((x-E.ex)/E.a)**2));
 const eggAt=(x,a)=>{const r=eggR(x),y=r*Math.sin(a),z=r*eK*Math.cos(a);return {p:[X(x),y*K,z*K],n:[(x-E.ex)/E.a**2,y/E.b**2,z/(E.c**2)],egg:true}};
@@ -6811,7 +6888,7 @@ function hangar({p,n},len,wid){const g=frameN(p,n),b=new THREE.Mesh(new THREE.Bo
 function bell(x,y,z,r,l){const g=new THREE.CylinderGeometry(r*.62,r,l,16,1,true);g.rotateZ(Math.PI/2);const m=add(new THREE.Mesh(g,engM));m.material.side=THREE.DoubleSide;m.position.set(X(x)-l/2-.02,y*K,z*K);
   const c=add(new THREE.Mesh(new THREE.CircleGeometry(r*.6,16),glowM));c.rotation.y=-Math.PI/2;c.position.set(X(x)-.06,y*K,z*K)}
 const th=(k,p,d,z)=>SY_thruster(THREE,ship,k,p,d,z);
-P.build({X,K,E,eggAt,eggR,box,boxAt,finH,finV,pd,small,medium,coil,hatch,hangar,bell,th,frameN});
+P.build({X,K,E,eggAt,eggR,box,boxAt,finH,finV,pd,small,medium,coil,hatch,hangar,bell,th,frameN,add,wingM,hullM,hull2,T:THREE});
 const MATS={hullM,hull2,wingM,darkM,lasM,pdM,lnM,cgM,muzM,engM,glowM};
 return {ship,pds,HI,base:0x8a6034,MATS,L:P.L*K,note:P.note,key:P.key.concat([["#4fd0e0","PD guns ×"+pds.length]])}};
 
@@ -6848,6 +6925,34 @@ return SY_golKit(THREE,{x0,L:82.8*s,egg:{ex,a,b,c:b},
   note:dd?"Extrapolated from the overhead sprite (the Heavy Cruiser at 75%): an egg-shaped armoured bow ringed by four laser turrets, a smaller chamfered engine section set flush into it, two spinal coilguns in the nose":"Extrapolated from the overhead sprite: an egg-shaped armoured bow ringed by eight laser turrets 45° apart at its widest, a smaller chamfered engine section set flush into it, four spinal coilguns in the nose, flush missile hatches",
   key:dd?[["#b9c2cc","Laser turrets ×4 (small)"],["#e9eff6","Coilguns ×2 (small)"],["#f2d16b","Missile hatches ×4"]]:[["#b9c2cc","Laser turrets ×8 (medium)"],["#e9eff6","Coilguns ×4 (small)"],["#f2d16b","Missile hatches ×8"]]})};
 (window.SY_MODELS=window.SY_MODELS||{}).golthan=THREE=>SY_golCA(THREE,1,false);
+
+/* ---------- Light Cruiser (key 'golthancl'): a new design, Shipyard only so far ---------- */
+/* Dec 27, 1:57 pm (David, of the Heavy Cruiser): "New ship design! Do not change the existing ship. Slice the egg in half, remove all but one quarter of the aft section, add a big wing extending
+   downwards from the sliced egg. Let me see the result. Call it the Golthan Light Cruiser for now."
+   Claude's reading: the Heavy Cruiser's egg cut level through its middle, the upper half kept (a dome, flat underneath); the engine section cut the same way and then to half its length (a quarter of
+   it left); one big pylon hanging from the flat underside on the centreline, deeper than the dome is tall (first a swept wing; a triangular pylon from 2:25 pm). The weapons are a placeholder — half the Heavy Cruiser's: four medium lasers
+   45° apart round the dome's widest part, two spinal coilguns in the nose, four missile hatches in the stub's flanks, eight PD (three on the dome's fore slope, three on its after slope, two underneath). */
+window.SY_golCL=THREE=>{const ex=16.5,a=22.5,b=19,BW=8,XA=-25,XF=ex-a*Math.sqrt(1-(1.3*BW/b)**2)+1,ST=[[XA,BW],[XF,BW]],HR=.5,ZC=BW/2,D=Math.PI/8;
+return SY_golKit(THREE,{x0:XA,L:64,egg:{ex,a,b,c:b,half:true},
+  build:({eggAt,box,boxAt,pd,medium,coil,hatch,bell,th,X,K,add,wingM,T})=>{
+    box(ST,HR,undefined,0,ZC);                                              // the engine stub: the section's upper half (16 wide, 8 tall), its underside level with the dome's
+    /* Dec 27, 2:25 pm (David, sketching it on the model): "Triangular Pylon" — the wing is a pylon of triangular section. Its top is a flat triangle on the underside, its point at the nose and
+       its base across the stub's stern; its keel runs from the nose down to the foot (where the wing's tip was) and the after face rises from the foot to the stern. (Was a flat-sided swept wing.) */
+    {const N=[X(39),0,0],SL=[X(XA),7*K,0],SR=[X(XA),-7*K,0],B1=[X(6),0,-26*K],B2=[X(-9),0,-26*K],pos=[],tri=(...q)=>{for(const v of q)pos.push(...v)};
+      for(const S of[SL,SR]){tri(S,N,B1);tri(S,B1,B2)}tri(SL,B2,SR);tri(N,SL,SR);
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();add(new T.Mesh(g,wingM))}
+    coil(2.4,2.4);coil(-2.4,2.4);
+    for(const q of[-3,-1,1,3])medium(eggAt(ex,q*D));
+    for(const q of[-2,0,2]){pd(eggAt(ex+a*.55,q*D));pd(eggAt(ex-a*.55,q*D))}
+    for(const s of[1,-1])pd({p:[X(ex),s*9.5*K,0],n:[0,0,-1]});
+    for(const sd of[2,3])for(const x of[-10,-18])hatch(boxAt(ST,HR,x,sd,ZC),.5);
+    for(const y of[3.8,-3.8])bell(XA,y,ZC,.5,.6);
+    for(const sd of[1,-1]){const g=eggAt(ex+a*.66,sd*1.3);th('side',g.p,g.n,.18);const q=boxAt(ST,HR,-22,sd>0?2:3,ZC);th('side',q.p,q.n,.18);const f=eggAt(ex+a*.86,sd*1.3);th('fore',f.p,f.n,.14);
+      th('axial',[X(-21),sd*4.6*K,2*ZC*K],[0,0,1],.15);th('axial',[X(10),sd*12*K,0],[0,0,-1],.15)}   /* the downward pair is out on the dome's flat underside, clear of the pylon */
+    {const f=eggAt(ex+a*.86,0);th('fore',f.p,f.n,.14)}},
+  note:"A new design (Dec 27): the Heavy Cruiser's egg cut level through its middle with the upper half kept, a quarter of the engine section behind it, and one big triangular pylon under it: a flat triangle on the underside from the nose to the stub's stern, coming down to a keel. Weapons are a placeholder, half the Heavy Cruiser's: four medium laser turrets round the dome, two spinal coilguns in the nose, four flush missile hatches",
+  key:[["#b9c2cc","Laser turrets ×4 (medium)"],["#e9eff6","Coilguns ×2 (small)"],["#f2d16b","Missile hatches ×4"]]})};
+SY_MODELS.golthancl=THREE=>SY_golCL(THREE);
 SY_MODELS.golthandd=THREE=>SY_golCA(THREE,.75,true);
 
 /* ---------- Frigate: the egg cut flat front and back, swept fins at the rear corners, a dorsal fin (the sprite's centre strip) ---------- */
@@ -7924,11 +8029,11 @@ return {ship,pds,HI,base:0xa5221b,MATS,L,note:"Extrapolated from the overhead sp
    keep their standard sizes. The dual benchmarks this replaces are in proposals/resize_dec26/zy_dual_volume.txt. */
 (function(){const K=1.25,RESIZE={blokai:.725,blokaicl:.601,blokaidd:.641,blokaiff:.660,ebattle:.736,earthdd:1.73,dread:.800,chemart:.85,govatk:.897}   /* Dec 26, 9:28 pm (David): Chemantar Artillery Cruiser "shorter and narrower by about 15%"; Govorian Attack Cruiser "should be smaller than it currently appears" (medium cruiser) — brought to the Albatross's volume per hull point */;
   let cur=0;window.SY_RESIZE=RESIZE;window.SY_bigK=()=>cur||K;   /* while a listed ship is being built this is that ship's own total factor, so weapons that size themselves by it come out right */   /* Dec 25 evening (David): "Put the enlarged sprites in" — on in the game too */
-  const LIST=['albatross','condor','dogahr','lcruiser','dogart','earthling','earthcl','hunold','hunold2','hunifer','hbplcl','hunheavy','hunheavy2','huniferca','chemcru','chemart','chematk','chemdbl','golthan','golthanart','govatk','govcmd','jackcl','jackcl_bare','baangraid','sigcl','billcl','motca','blokai','blokaicl','earlyca','earlyeca','hfrcc','hbplca','ebattle','dread'];
+  const LIST=['albatross','condor','dogahr','lcruiser','dogart','earthling','earthcl','hunold','hunold2','hunifer','hbplcl','hunheavy','hunheavy2','huniferca','chemcru','chemart','chematk','chemdbl','golthan','golthancl','golthanart','govatk','govcmd','jackcl','jackcl_bare','baangraid','baangca','sigcl','billcl','motca','blokai','blokaicl','earlyca','earlyeca','hfrcc','hbplca','ebattle','dread'];
   window.SY_CRUISERS=LIST;
   /* Dec 26 (David): "Upsize the Dogahr dreadnaught by 25%" — the Dreadnought's hull gets a further 1.25× on top of K (1.5625× its built size); its guns and missiles still come back to standard size */
   const EXTRA={dread:1.25};
-  const HOLD={earthling:['tpM','F'],earthdd:['tpM','F'],earthcl:['tpM','F'],hunifer:['tpM','N'],hbplcl:['tpM','N'],huniferca:['tpM','N'],hfrcc:['tpM','N'],chemart:['tpM','B'],chemdbl:['tpM','B'],blokai:['tpM','B'],motca:['tpM','B'],sigcl:['tpM','B'],earlyeca:['cgM','B'],blokaidd:['tpM','B'],huniferdd:['tpM','N'],hunferdd:['tpM','N'],golthan:['cgM','N'],golthandd:['cgM','N'],dogart:['tpM','N']};
+  const HOLD={earthling:['tpM','F'],earthdd:['tpM','F'],earthcl:['tpM','F'],hunifer:['tpM','N'],hbplcl:['tpM','N'],huniferca:['tpM','N'],hfrcc:['tpM','N'],chemart:['tpM','B'],chemdbl:['tpM','B'],blokai:['tpM','B'],motca:['tpM','B'],sigcl:['tpM','B'],earlyeca:['cgM','B'],blokaidd:['tpM','B'],huniferdd:['tpM','N'],hunferdd:['tpM','N'],golthan:['cgM','N'],golthancl:['cgM','N'],golthandd:['cgM','N'],dogart:['tpM','N']};
   for(const k of new Set([...LIST,...Object.keys(RESIZE)])){const fn=(window.SY_MODELS||{})[k];if(!fn||fn.__big)continue;
     const KT=(LIST.includes(k)?K:1)*(EXTRA[k]||1)*(RESIZE[k]||1);
     const w=function(T){const was=cur;cur=RESIZE[k]?KT/(EXTRA[k]||1):0;let m;try{m=fn(T)}finally{cur=was}const K=KT;if(K===1||m.placeholder||m.big)return m;const cx=(m.L||0)/2;
@@ -7989,7 +8094,7 @@ for(const k of['mcarrier','mcarrierl','mcarrier1','ecarrier','ecarrierl','ecarri
 /* Dec 21 (David): "Standardize the turret dome sizes. Use Martian ships as the benchmark." — every turret dome is brought to the Martian size for its weapon: small 0.28 squares
    (Peregrine, Martian Destroyer), medium 0.42 (Condor), heavy 0.56 (Albatross). Loaded after every model file (after the missile pass). Each ship's turret weapons, by size, are listed below
    (from the game's ship list; a model shared by several tech levels takes its first one's); its domes, smallest first, are matched to them smallest first, and each turret (dome, barrels, pedestal) is scaled about its own seat on the hull. */
-(function(){const R={N:.14,S:.28,M:.42,H:.56,X:.70}   /* X: superheavy laser turret (Dec 26, the Dogahr Dreadnought) — the next step up */,TUR={"albatross":["H","H","H"],"blokai":["H","H","H","H"],"govcmd":["M","M"],"govdd":["S","S"],"govatk":["M","M"],"baangraid":["H"],"baanglr":["S"],"jackcl":["M","M","M","M","M","H"],"jackcl_bare":["M","M","M","M","M","H"],"jackff":["S","S","S","M","M"],"jackff_bare":["S","S","S","M","M"],"blokaicl":["H","H","H","H"],"blokaidd":["S","S","S","S"],"blokaiff":["S","S","S","S"],"motca":["H","H","H","H","H","H"],"sigcl":["S","S","S","S"],"billcl":["M","M","M","M"],"chemcru":["H","H","H","H"],"chemart":["M","M","M","M"],"chemdbl":["M","M","M","M","M","M"],"chematk":["M","M","M","M"],"chemff":["S","S"],"chemdd":["M","M"],"condor":["M","M","M","M","M","M","M","M"],"dcorvette":["S","S"],"destroyer":["S","S","S","S"],"dfrigate":["S","S","S","S"],"dogahr":["H","H","H","H","M","M"],"dread":["H","H","H","H","X","X","X","X","X","X","X","X"],"dogart":["M","M","M","M"],"gdrone":["M","M"],"earthdd":["M","M"],"ecarrier":["M","M","M"],"ecarrierl":["M","M"],"earlyeff":["S","S"],"earthff":["M","M"],"earlyeca":["M","M","M","M"],"ecarrier1":["M","M","M"],"ecarrier1l":["M","M"],"ebattle":["H","H","H","H","H","H","H","H"],"ecorv":["S","S"],"ecorv2":["S","S"],"ecorv3":["S","S"],"ecorv4":["S","S"],"earthling":["H","H","H","H"],"earthcl":["M","M","M","M"],"golthan":["M","M","M","M","M","M","M","M"],"golthandd":["S","S","S","S"],"golthanff":["S","S","S","S"],"golthanart":["S","S","S","S"],"gcarrier":["M","M","M"],"gcarrierl":["M","M"],"hunheavy":["M","M","M","M"],"hunheavy2":["M","M","M","M"],"hundd":["S","S","S","S"],"hundd2":["S","S","S","S"],"hfcdd":["S","S","S","S"],"hunolddd":["S","S","S","S"],"hunolddd2":["S","S","S","S"],"hfcff":["S","S","S","S"],"hunatkff":["S","S","S","S"],"hunatkff2":["S","S","S","S"],"hbcarrier":["M","M","M"],"hbcarrierl":["M","M"],"hunifer":["M","M","M","M"],"hbplcl":["M","M","M","M"],"huniferdd":["S","S","S","S"],"huniferca":["M","M","M","M"],"hfrcc":["M","M","M","M"],"hbplca":["M","M","M","M","M","M","M","M"],"hunferdd":["S","S","S","S"],"hfcarrier":["M","M","M"],"hfcarrierl":["M","M"],"hunold":["M","M","M","M"],"hunold2":["M","M","M","M"],"lcruiser":["H","H","H","H"],"mcarrier":["M","M","M"],"mcarrierl":["M"],"mcarrier1":["M","M","M"],"earlyff":["S","S","S"],"earlyffl":["S","S","S"],"earlyca":["M","M","M"],"corvette":["S","S"],"corvette2i":["S","S"],"mfreighter":["S","S"],"mfreightl":["S","S"],"mskiff":["S"],"mdestroyer":["S","S","S","S"],"patrol":["S","S","S","S"],"peregrine":["M","S","S"]};
+(function(){const R={N:.14,S:.28,M:.42,H:.56,X:.70}   /* X: superheavy laser turret (Dec 26, the Dogahr Dreadnought) — the next step up */,TUR={"albatross":["H","H","H"],"blokai":["H","H","H","H"],"govcmd":["M","M"],"govdd":["S","S"],"govatk":["M","M"],"baangraid":["H"],"baanglr":["S"],"jackcl":["M","M","M","M","M","H"],"jackcl_bare":["M","M","M","M","M","H"],"jackff":["S","S","S","M","M"],"jackff_bare":["S","S","S","M","M"],"blokaicl":["H","H","H","H"],"blokaidd":["S","S","S","S"],"blokaiff":["S","S","S","S"],"motca":["H","H","H","H","H","H"],"sigcl":["S","S","S","S"],"billcl":["M","M","M","M"],"chemcru":["H","H","H","H"],"chemart":["M","M","M","M"],"chemdbl":["M","M","M","M","M","M"],"chematk":["M","M","M","M"],"chemff":["S","S"],"chemdd":["M","M"],"condor":["M","M","M","M","M","M","M","M"],"dcorvette":["S","S"],"destroyer":["S","S","S","S"],"dfrigate":["S","S","S","S"],"dogahr":["H","H","H","H","M","M"],"dread":["H","H","H","H","X","X","X","X","X","X","X","X"],"dogart":["M","M","M","M"],"gdrone":["M","M"],"earthdd":["M","M"],"ecarrier":["M","M","M"],"ecarrierl":["M","M"],"earlyeff":["S","S"],"earthff":["M","M"],"earlyeca":["M","M","M","M"],"ecarrier1":["M","M","M"],"ecarrier1l":["M","M"],"ebattle":["H","H","H","H","H","H","H","H"],"ecorv":["S","S"],"ecorv2":["S","S"],"ecorv3":["S","S"],"ecorv4":["S","S"],"earthling":["H","H","H","H"],"earthcl":["M","M","M","M"],"golthan":["M","M","M","M","M","M","M","M"],"golthandd":["S","S","S","S"],"golthancl":["M","M","M","M"],"golthanff":["S","S","S","S"],"golthanart":["S","S","S","S"],"gcarrier":["M","M","M"],"gcarrierl":["M","M"],"hunheavy":["M","M","M","M"],"hunheavy2":["M","M","M","M"],"hundd":["S","S","S","S"],"hundd2":["S","S","S","S"],"hfcdd":["S","S","S","S"],"hunolddd":["S","S","S","S"],"hunolddd2":["S","S","S","S"],"hfcff":["S","S","S","S"],"hunatkff":["S","S","S","S"],"hunatkff2":["S","S","S","S"],"hbcarrier":["M","M","M"],"hbcarrierl":["M","M"],"hunifer":["M","M","M","M"],"hbplcl":["M","M","M","M"],"huniferdd":["S","S","S","S"],"huniferca":["M","M","M","M"],"hfrcc":["M","M","M","M"],"hbplca":["M","M","M","M","M","M","M","M"],"hunferdd":["S","S","S","S"],"hfcarrier":["M","M","M"],"hfcarrierl":["M","M"],"hunold":["M","M","M","M"],"hunold2":["M","M","M","M"],"lcruiser":["H","H","H","H"],"mcarrier":["M","M","M"],"mcarrierl":["M"],"mcarrier1":["M","M","M"],"earlyff":["S","S","S"],"earlyffl":["S","S","S"],"earlyca":["M","M","M"],"corvette":["S","S"],"corvette2i":["S","S"],"mfreighter":["S","S"],"mfreightl":["S","S"],"mskiff":["S"],"mdestroyer":["S","S","S","S"],"patrol":["S","S","S","S"],"peregrine":["M","S","S"]};
  for(const [k,fn] of Object.entries(window.SY_MODELS||{})){const want=TUR[k];if(!want||fn.__turNorm)continue;
   const w=function(T){const m=fn(T),L=m.MATS&&m.MATS.lasM;if(!L)return m;m.ship.updateMatrixWorld(true);const inv=new T.Matrix4().copy(m.ship.matrixWorld).invert(),D=[];
    m.ship.traverse(o=>{if(o.isMesh&&o.material===L&&o.geometry.type==='SphereGeometry'&&o.parent&&o.parent!==m.ship){const s=new T.Vector3();new T.Matrix4().multiplyMatrices(inv,o.matrixWorld).decompose(new T.Vector3(),new T.Quaternion(),s);
@@ -8018,7 +8123,7 @@ for(const k of['mcarrier','mcarrierl','mcarrier1','ecarrier','ecarrierl','ecarri
    the muzzle stays put and nothing is left floating. Torpedo tubes built into the hull as a structural part (the Earthling torpedo pylons, longer than 1.5 squares) are left as they are. Plasma and antiproton
    lances are not touched. A ship's guns of each kind, by size, come from the game's ship list; its housings, narrowest first, are matched to them smallest first. */
 /* Dec 21 night (David): "CM's barrel should look identical" (to the Hunibler Heavy Cruiser's) — the Hunibler Cruiser's superheavy coilguns are drawn at the heavy size */
-(function(){const W={cg:{S:.42,M:.55,H:.68,X:.80,T:.95},tp:{N:.42,U:.55,S:.70,M:.84,H:1.0,X:1.15,T:1.3}},G={"albatross":{"cg":["M"],"tp":["H","H"]},"blokai":{"cg":["H"],"tp":[]},"govcmd":{"cg":[],"tp":[]},"baangraid":{"cg":["S"],"tp":[]},"sigcl":{"cg":["M","M"],"tp":[]},"billcl":{"cg":[],"tp":["S","S"]},"chemcru":{"cg":[],"tp":["U","U","U","U"]},"chematk":{"cg":[],"tp":["T"]},"chemff":{"cg":[],"tp":["U","U"]},"chemdd":{"cg":[],"tp":["S","S"]},"condor":{"cg":["M","M"],"tp":["H","H"]},"dcorvette":{"cg":["S"],"tp":[]},"destroyer":{"cg":["M"],"tp":[]},"dfrigate":{"cg":["M","M"],"tp":[]},"dogahr":{"cg":["H","H"],"tp":[]},"dread":{"cg":["T","T"],"tp":[]},"dogart":{"cg":[],"tp":["X","X"]},"earthdd":{"cg":["M"],"tp":["M"]},"earlyeff":{"cg":["S"],"tp":[]},"earthff":{"cg":["M","M"],"tp":[]},"earlyeca":{"cg":[],"tp":[]},"ebattle":{"cg":["T","T"],"tp":[]},"earthling":{"cg":["H"],"tp":["T"]},"earthcl":{"cg":["M"],"tp":["H"]},"golthan":{"cg":["S","S","S","S"],"tp":[]},"golthandd":{"cg":["S","S"],"tp":[]},"golthanart":{"cg":["H","H","H","H"],"tp":[]},"hunheavy":{"cg":["X","X","X","X"],"tp":[]},"hunheavy2":{"cg":["X","X","X","X"],"tp":[]},"hbplca":{"cg":["X","X","X","X"],"tp":[]},"hundd":{"cg":["M","M","M","M"],"tp":[]},"hundd2":{"cg":["M","M","M","M"],"tp":[]},"hfcdd":{"cg":["M","M","M","M"],"tp":[]},"hunolddd":{"cg":["M","M"],"tp":[]},"hunolddd2":{"cg":["M","M"],"tp":[]},"hfcff":{"cg":["M","M"],"tp":[]},"hunatkff":{"cg":["M","M","M"],"tp":[]},"hunatkff2":{"cg":["M","M","M"],"tp":[]},"hunold":{"cg":["H","H"],"tp":[]},"hunold2":{"cg":["H","H"],"tp":[]},"lcruiser":{"cg":["H","H"],"tp":[]},"earlyff":{"cg":["M"],"tp":[]},"earlyffl":{"cg":["M"],"tp":[]},"earlyca":{"cg":["M","M","M"],"tp":[]},"mdestroyer":{"cg":["S","S"],"tp":["M"]},"patrol":{"cg":["M","M"],"tp":[]},"peregrine":{"cg":["S"],"tp":["M"]}};
+(function(){const W={cg:{S:.42,M:.55,H:.68,X:.80,T:.95},tp:{N:.42,U:.55,S:.70,M:.84,H:1.0,X:1.15,T:1.3}},G={"albatross":{"cg":["M"],"tp":["H","H"]},"blokai":{"cg":["H"],"tp":[]},"govcmd":{"cg":[],"tp":[]},"baangraid":{"cg":["S"],"tp":[]},"sigcl":{"cg":["M","M"],"tp":[]},"billcl":{"cg":[],"tp":["S","S"]},"chemcru":{"cg":[],"tp":["U","U","U","U"]},"chematk":{"cg":[],"tp":["T"]},"chemff":{"cg":[],"tp":["U","U"]},"chemdd":{"cg":[],"tp":["S","S"]},"condor":{"cg":["M","M"],"tp":["H","H"]},"dcorvette":{"cg":["S"],"tp":[]},"destroyer":{"cg":["M"],"tp":[]},"dfrigate":{"cg":["M","M"],"tp":[]},"dogahr":{"cg":["H","H"],"tp":[]},"dread":{"cg":["T","T"],"tp":[]},"dogart":{"cg":[],"tp":["X","X"]},"earthdd":{"cg":["M"],"tp":["M"]},"earlyeff":{"cg":["S"],"tp":[]},"earthff":{"cg":["M","M"],"tp":[]},"earlyeca":{"cg":[],"tp":[]},"ebattle":{"cg":["T","T"],"tp":[]},"earthling":{"cg":["H"],"tp":["T"]},"earthcl":{"cg":["M"],"tp":["H"]},"golthan":{"cg":["S","S","S","S"],"tp":[]},"golthandd":{"cg":["S","S"],"tp":[]},"golthancl":{"cg":["S","S"],"tp":[]},"golthanart":{"cg":["H","H","H","H"],"tp":[]},"hunheavy":{"cg":["X","X","X","X"],"tp":[]},"hunheavy2":{"cg":["X","X","X","X"],"tp":[]},"hbplca":{"cg":["X","X","X","X"],"tp":[]},"hundd":{"cg":["M","M","M","M"],"tp":[]},"hundd2":{"cg":["M","M","M","M"],"tp":[]},"hfcdd":{"cg":["M","M","M","M"],"tp":[]},"hunolddd":{"cg":["M","M"],"tp":[]},"hunolddd2":{"cg":["M","M"],"tp":[]},"hfcff":{"cg":["M","M"],"tp":[]},"hunatkff":{"cg":["M","M","M"],"tp":[]},"hunatkff2":{"cg":["M","M","M"],"tp":[]},"hunold":{"cg":["H","H"],"tp":[]},"hunold2":{"cg":["H","H"],"tp":[]},"lcruiser":{"cg":["H","H"],"tp":[]},"earlyff":{"cg":["M"],"tp":[]},"earlyffl":{"cg":["M"],"tp":[]},"earlyca":{"cg":["M","M","M"],"tp":[]},"mdestroyer":{"cg":["S","S"],"tp":["M"]},"patrol":{"cg":["M","M"],"tp":[]},"peregrine":{"cg":["S"],"tp":["M"]}};
  for(const [k,fn] of Object.entries(window.SY_MODELS||{})){const g=G[k];if(!g||fn.__gunNorm)continue;
   const w=function(T){const m=fn(T),M=m.MATS||{};m.ship.updateMatrixWorld(true);const inv=new T.Matrix4().copy(m.ship.matrixWorld).invert();
    const box=o=>{const b=new T.Box3().setFromObject(o);return b.applyMatrix4(inv)};
@@ -8402,7 +8507,8 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
       if(m.node){let want=0,ax=null,ay=0,elW=0;if(f&&!dead){ax=f.x2;ay=f.y2;m.hold=45}
         else if(!dead&&!s.dead&&s.target&&!s.target.dead&&m.keys.some(key=>key[0]==='w'&&s.weapons[+key.slice(1)]&&inArc(s,s.weapons[+key.slice(1)].arc,s.target))){const q=posOf(s.target);ax=q.x;ay=q.y}   /* Dec 12 (David): a turret keeps trained on the ship's current target whenever the target is in its arc, before it fires */
         if(ax!=null){m.node.parent.getWorldQuaternion(b.q1).multiply(m.q0);m.node.getWorldPosition(b.v3);b.v2.set(ax-b.v3.x,-ay-b.v3.y,B3Z-b.v3.z).applyQuaternion(b.q1.invert());want=Math.atan2(b.v2.y,b.v2.x);elW=Math.max(-.2,Math.min(1.5,Math.atan2(b.v2.z,Math.hypot(b.v2.x,b.v2.y))))}else if(m.hold>0){m.hold--;want=m.th;elW=m.el||0}
-        let dA=want-m.th;while(dA>Math.PI)dA-=2*Math.PI;while(dA<-Math.PI)dA+=2*Math.PI;const dE=elW-(m.el||0);if(Math.abs(dA)>1e-3||Math.abs(dE)>1e-3||dead||m.th||m.el){m.th+=dA*.22;m.el=(m.el||0)+dE*.22;if(Math.abs(m.el)<1e-4&&!elW)m.el=0;m.node.quaternion.copy(m.q0).multiply(b.q2.setFromAxisAngle(b.zAx,m.th));if(m.el)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.yAx,-m.el));   /* Dec 14 (David): the barrels also elevate — they point at the target itself, not just along its bearing (it matters most on a rolled ship, whose mounts look sideways) */if(dead)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.yAx,.42))}}
+        let dA=want-m.th;while(dA>Math.PI)dA-=2*Math.PI;while(dA<-Math.PI)dA+=2*Math.PI;const dE=elW-(m.el||0);/* Dec 27 (David, of the rapid fire turrets): "The turrets rotate with each shot" — the dome turns one opening (an eighth of a turn) about its own axis for every shot it has fired */let spT=0;for(const key of m.keys){const w=key[0]==='w'&&s.weapons[+key.slice(1)];if(w&&w.T.rf)spT+=(w.rfN||0)*Math.PI/4}const dS=spT-(m.sp||0);if(Math.abs(dS)>1e-3)m.sp=(m.sp||0)+dS*.18;
+        if(Math.abs(dA)>1e-3||Math.abs(dE)>1e-3||Math.abs(dS)>1e-3||dead||m.th||m.el||m.sp){m.th+=dA*.22;m.el=(m.el||0)+dE*.22;if(Math.abs(m.el)<1e-4&&!elW)m.el=0;m.node.quaternion.copy(m.q0).multiply(b.q2.setFromAxisAngle(b.zAx,m.th));if(m.el)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.yAx,-m.el));   /* Dec 14 (David): the barrels also elevate — they point at the target itself, not just along its bearing (it matters most on a rolled ship, whose mounts look sideways) */if(m.sp)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.zAx,m.sp));if(dead)m.node.quaternion.multiply(b.q2.setFromAxisAngle(b.yAx,.42))}}
 }
     /* engines and thrusters: the main engines burn on a forward burn (a faint idle glow otherwise); a reverse burn fires the fore thrusters; a pivot or a turning burn fires one bow thruster and the opposite stern thruster; a roll fires the axial thrusters; evading fires a whole flank, one side then the other */
     if(!s.dead){const t3=s.thr3&&s.thr3.t>0?s.thr3:null,rev=t3&&t3.k==='rev',burn=rev?0:(s.burnFx||0),jk=typeof evading==='function'&&evading(s)&&jinkP(s)<1?Math.sin(jinkP(s)*Math.PI*2):0;
@@ -8758,13 +8864,13 @@ function mpApplyState(m){ME=m.me;MYTEAM=m.myteam;forfeited=m.ff||[];const first=
   if(phase==='over'){stopMusic();showEnd();mpBanner('')}
   buildHUD()}
 function mpSendOrders(){if(mpSent)return;mpSent=true;if(typeof wingFireConvert==='function')for(const z of ships)if(own(z)&&!z.dead&&!isAI(z))wingFireConvert(z);
-  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],fOrd:s.fOrd||null,fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,icMode:s.icMode||'wave',subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
+  const orders=ships.map((s,i)=>({s,i})).filter(({s})=>own(s)&&!s.dead).map(({s,i})=>({i,queue:s.queue,pdWing:s.pdWing,pdWingN:s.pdWingN||0,pdWingK:s.pdWingK||null,open:typeof openSer==='function'?openSer(s):null,fireSel:[...s.fireSel],rf1:s.weapons.map((w,j)=>w.one?j:-1).filter(j=>j>=0),fOrd:s.fOrd||null,fireTgt:(syncFT(s),Object.fromEntries(Object.entries(s.fireTgt||{}).map(([k,x])=>[k,ships.indexOf(x)]))),msMode:s.msMode,icMode:s.icMode||'wave',subMode:!!s.subMode,target:s.target&&s.target.n==null?ships.indexOf(s.target):-1,auto:s.auto,ai:!!s.ai,aiE:!!s.aiE,aiDC:!!s.aiDC,aiPD:!!s.aiPD,dark:!!s.dark,msDef:s.msDef||0,msDeploy:!!s.msDeploy,mslLight:!!s.mslLight,order:s.order||null,pcrHex:s.pcrHex||null}));
   mpSend({t:'orders',orders});mpBanner('Orders sent — waiting for the other players…');buildHUD()}
 function mpApplyOrders(orders,pid){if(phase!=='decide')return;
   for(const o of orders){const s=ships[o.i];if(!s||s.owner!==pid||s.dead)continue;
     s.pcrHex=o.pcrHex&&typeof o.pcrHex==='object'?o.pcrHex:null;if(o.open&&typeof openApply==='function'&&!o.ai)openApply(s,o.open);s.ai=o.ai;s.fOrd=Array.isArray(o.fOrd)?o.fOrd.filter(q=>q&&['msl','guns','icpt'].includes(q.k)&&ships[q.t]).slice(0,3).map(q=>({k:q.k,t:+q.t,T:+q.T})):null;   // Nov 29: fleet fire orders
     s.order=o.order&&o.order.k?{k:String(o.order.k),a:String(o.order.a||''),t:o.order.t!=null?String(o.order.t):undefined,adv:+o.order.adv||0}:null;s.aiE=!!o.aiE;s.aiDC=!!o.aiDC;s.aiPD=!!o.aiPD;s.dark=!!o.dark;s.msDef=o.msDef||0;s.msDeploy=!!o.msDeploy;s.mslLight=!!o.mslLight;s.msMode=o.msMode;s.icMode=o.icMode==='all'?'all':'wave';s.subMode=!!o.subMode;s.auto=o.auto;if(o.target>=0&&ships[o.target]&&!ships[o.target].dead)s.target=ships[o.target];
-    if(s.ai){const a=aiDecide(s);s.queue=a.queue;s.fireChoice=a.fire}else{s.queue=o.queue||[];s.pdWing=o.pdWing??null;s.pdWingN=+o.pdWingN||0;s.pdWingK=Array.isArray(o.pdWingK)?o.pdWingK.map(Number):null;s.fireSel=new Set(o.fireSel||[]);s.fireTgt={};for(const [k,j] of Object.entries(o.fireTgt||{}))if(ships[j])s.fireTgt[k]=ships[j];aiAssist(s)}}
+    if(s.ai){const a=aiDecide(s);s.queue=a.queue;s.fireChoice=a.fire}else{s.queue=o.queue||[];s.pdWing=o.pdWing??null;s.pdWingN=+o.pdWingN||0;s.pdWingK=Array.isArray(o.pdWingK)?o.pdWingK.map(Number):null;s.fireSel=new Set(o.fireSel||[]);s.weapons.forEach((w,j)=>{if(w.T.rf)w.one=(o.rf1||[]).includes(j)});s.fireTgt={};for(const [k,j] of Object.entries(o.fireTgt||{}))if(ships[j])s.fireTgt[k]=ships[j];aiAssist(s)}}
   MP.ready[pid]=true;mpTryCommit()}
 
 function mpOnMsg(m,c){if(!m||!m.t)return;
@@ -9127,7 +9233,7 @@ const TUTS={mw:{name:'Maneuvering and Weapons',blurb:'Fly a Martian Peregrine: h
   ['Lasers','Laser cannons are turret guns: wide arcs, good accuracy, quick to reload. Small, medium, heavy and titan lasers do 4, 6, 8 and 12 damage. Your Peregrine has three: a medium laser facing forward and a small one on each side.','lasers'],
   ['Coilguns','Coilguns are magnetic cannons built along the spine. They hit harder than lasers, but they only fire nearly straight ahead, and their accuracy falls off faster with range.','coil'],
   ['Energy torpedoes','The energy torpedo is your big punch. It charges in stages over three turns; each stage adds damage (this medium torpedo does 32 at full charge). You can fire it at any charge, or hold it — but holding a charge costs a little energy every turn. After it fires, the tube cannot even begin charging for a full turn, and it cannot fire again until two full turns have passed. Your weapons officer tells you when it can start charging again. Like coilguns, it is spinal: point your nose at the target.','torp'],
-  ['Other weapons','You will meet others: plasma lances (huge damage up close that fades with range), antiproton lances (huge damage at any range, but slow to charge), railgun turrets on older ships, and the pirates\' disposable battery cannons.','none'],
+  ['Other weapons','You will meet others: plasma lances (huge damage up close that fades with range), antiproton lances (huge damage at any range, but slow to charge), railgun turrets on older ships, the pirates\' disposable battery cannons, and the Billyon\'s rapid fire laser turrets (many small shots, one or two an impulse, reloading shot by shot).','none'],
   ['Loading','Loading costs energy, and the cost is spread over the reload: the Load button shows the energy per impulse. A charging weapon can be paused to free up power and resumed later. The ⚡ Charge button loads everything you can afford at once.','chargeall'],
   ['Missiles','This row is your missile launchers. Each launcher fires one missile, then needs one turn before it can fire again. Launchers never run out, and missiles cost no energy.\n\nA missile starts with your ship\'s velocity, then accelerates hard and steers itself to the target for four turns. Each hit does 10 damage.','msl'],
   ['Missile controls','Launch 1 fires one missile, All fires every ready launcher. The Fire/Deploy switch decides whether missiles light at once, or leave the rack dark and drift silently until you press Light — a hidden wave the enemy may not see coming. Each launcher carries 20 missiles for the whole battle, interceptors included; the count left shows beside the launchers.','mslCtl'],
@@ -9972,8 +10078,8 @@ let DBSEL=['condor','dogahr'],DBTWO=false;   // Dec 3 (David): one ship by defau
 try{DBTWO=localStorage.getItem('shtDBtwo')==='1'}catch(e){}
 try{const j=JSON.parse(localStorage.getItem('shtDB')||'null');if(Array.isArray(j)&&j.length===2&&j.every(k=>SHIPS[k]))DBSEL=j}catch(e){}
 
-const dbOne=w=>w.kind==='torp'?Math.round(w.perTurn*6*(w.dmgMul||1)):w.kind==='lance'?(w.dmgR?w.dmgR[0]:w.dmg||0):(w.dmg||0);   // one shot, full charge / point-blank
-const dbRate=(w,tl)=>w.kind==='torp'?1/3:w.kind==='ap'?.5:w.kind==='beam'&&!w.battery&&tl>=5?2:1;                                 // shots per turn
+const dbOne=w=>w.rf?w.rf*w.sd:w.kind==='torp'?Math.round(w.perTurn*6*(w.dmgMul||1)):w.kind==='lance'?(w.dmgR?w.dmgR[0]:w.dmg||0):(w.dmg||0);   // one shot, full charge / point-blank
+const dbRate=(w,tl)=>w.kind==='torp'?1/3:w.kind==='ap'?.5:w.rf?1:w.kind==='beam'&&!w.battery&&tl>=5?2:1;                                 // shots per turn
 const dbEnergy=(w,tl)=>w.kind==='torp'?w.perTurn:w.kind==='ap'?w.cost/2:w.battery||w.kind==='missile'?0:(w.cost||0)*dbRate(w,tl);  // energy per turn, firing flat out
 const dbBears=(arc,b)=>{const A=ARCS[arc]||[0,180];return Math.abs(((b-A[0])%360+540)%360-180)<=A[1]+1e-6};
 const dbArc=a=>({ALL:'360°',S:'spinal (dead ahead)',F:'forward 60°',FX:'forward 240°',FH:'forward 180°',RH:'rear 180°',LS:'left side',RS:'right side',LX:'forward-left',RX:'forward-right',L240:'left 240°',R240:'right 240°',SR30:'spinal, 30° right',SL30:'spinal, 30° left'})[a]||a;
