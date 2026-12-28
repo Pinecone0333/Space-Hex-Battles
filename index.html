@@ -4493,7 +4493,32 @@ function ptsClass(k){const d=SHIPS[k],c=d.cls,b=k.replace(/[0-9]+$/,'');if(d.pts
   if(b==='dread')return 'Dreadnought';if(/Double/.test(c))return 'Double Cruiser';if(/Heavy Cruiser/.test(c))return 'Heavy Cruiser';if(/Light Cruiser/.test(c))return 'Light Cruiser';if(/Cruiser/.test(c))return 'Cruiser';
   if(/Destroyer/.test(c))return 'Destroyer';if(b==='peregrine')return 'Heavy Frigate';if(b==='dfrigate'||b==='chemff')return 'Light Frigate';if(/Frigate/.test(c))return 'Frigate';
   if(/Light Corvette/.test(c))return 'Light Corvette';if(/Corvette/.test(c))return 'Corvette';if(/Freighter/.test(c))return 'Freighter';if(c==='Drone')return 'Drone';return 'Destroyer'}
-const shipPts=k=>Math.round(PTS3[ptsClass(k)]*(PTS_TL[SHIPS[k].tl||4]||1)/5)*5;
+/* Dec 28, 1:05 pm (David: "Save the current PV rules so we don't lose them. Then implement."): POINT VALUES NOW COME FROM THE SHIP'S STATS.
+   The class system above (rating class × tech level) is kept whole as shipPtsClass — and saved in the project doc "space-hex-point-values-class-system" — but no longer prices anything.
+   The formula is Hamilton's and Jefferson's two formulas merged (they reached the same shape separately after the fleet survey); every constant the two shared sits between their two numbers,
+   and one shield point is worth 3.25 hull points on David's word ("you overshot both on shield points. It should be 3.25").
+     value = 1.03 × √(toughness × firepower), rounded to the nearest 5
+     toughness = hull + 3.25 × shields + 4.2 × point-defense guns
+     firepower = guns × (0.59 + 0.41 × power share) + battery cannons + missiles + 0.5
+       a gun counts its damage: coilguns and railguns × 0.67; an energy torpedo 2.6 × its charge a turn; a plasma lance 0.6 × its damage at 5 hexes; an antiproton lance 0.82 × its damage;
+         a rapid-fire turret its shots a turn × the damage of each; TL 2 models of a weapon × 0.8, TL 1 and 1.5 models × 0.45; a narrow arc costs almost nothing ((half-width ÷ 180°) to the power 0.04)
+       power share = (reactor − shield generator's cost) ÷ the energy the guns need each turn, at most 1 — the 0.59 is the opening volley, since every gun starts loaded
+       battery cannons need no reactor and count in full; ships with a built-in accuracy bonus: guns + 15% a step
+       missiles = 2.0 × (launchers + 0.6 a rack) to the power 1.55 — launchers together are worth more than their sum
+   Not in it: tech level as such, class, faction, armour plate, agility, fighters (wings are still priced separately, 20 and 25 a wing).
+   Fit: 7.2% average miss against the two agents' agreed values over the 142 surveyed ships (the class system missed by 13.1%). */
+const PV={K:1.03,shield:3.25,pd:4.2,open:.59,battery:1,aim:.15,coil:.67,torp:1.3,lance:.6,ap:1.64,tl2:.8,tl1:.45,arc:.04,miss:2,rack:.6,crowd:1.55};
+const shipPtsClass=k=>Math.round(PTS3[ptsClass(k)]*(PTS_TL[SHIPS[k].tl||4]||1)/5)*5;
+function shipPV(k){const d=SHIPS[k];if(!d)return 0;const sh=d.noShield?0:(d.shield||0),T=(d.hull||0)+PV.shield*sh+PV.pd*((d.pd||[]).length);let guns=0,need=0,bat=0,L=0;
+  for(const e of d.weapons||[]){const w=WT[e[0]];if(!w)continue;if(w.kind==='missile'){L+=w.noReload?PV.rack:1;continue}let dm,c;
+    if(w.kind==='torp'){dm=2*w.perTurn*PV.torp;c=w.perTurn}else if(w.kind==='lance'){dm=w.dmgR[Math.min(5,w.dmgR.length-1)]*PV.lance;c=w.cost||0}else if(w.kind==='ap'){dm=w.dmg*PV.ap/2;c=(w.cost||0)/2}
+    else if(w.kind==='slug'){dm=w.dmg*PV.coil;c=w.cost||0}else if(w.rf){dm=(w.sd??(w.dmg||0)/2)*w.rf;c=w.cost||0}else{dm=w.dmg||0;c=w.cost||0}
+    const ac=String(w.acc||'');if(ac.endsWith('1'))dm*=PV.tl1;else if(ac.endsWith('2'))dm*=PV.tl2;
+    const a=e[1]||'ALL',half=a==='ALL'?180:(PV_ARC[a]??90);dm*=Math.pow(half/180,PV.arc);if(w.battery)bat+=dm;else{guns+=dm;need+=c}}
+  guns*=1+PV.aim*(d.accShift||0);const spare=Math.max(0,(d.reactor||R.reactor)-(sh>0?(d.genCost||0):0)),share=need<=0?1:Math.min(1,spare/need);
+  const F=guns*(PV.open+(1-PV.open)*share)+PV.battery*bat+PV.miss*Math.pow(L,PV.crowd)+.5;return PV.K*Math.sqrt(Math.max(T,0)*F)}
+const PV_ARC={FX:120,L240:120,R240:120,LS:90,RS:90,FH:90,RH:90,LX:90,RX:90,LX40:80,RX40:80,LX35:77.5,RX35:77.5,LX25:72.5,RX25:72.5,LX20:70,RX20:70,LX15:67.5,RX15:67.5,LF:60,RF:60,F:30,SL30:30,SR30:30,S:15};
+const PVC={};const shipPts=k=>PVC[k]??(PVC[k]=Math.max(5,Math.floor(shipPV(k)/5+.5)*5));
 const shipValue=shipPts;
 const fleetValue=t=>Math.round(fleet[t].reduce((a,x)=>a+shipValue(x.key),0)+(typeof wingPts==='function'?wingPts(t):0));
 function randomEquivalent(t,ref,onlyF){const V=fleetValue(ref);if(!V)return false;let best=null;
