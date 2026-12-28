@@ -4497,23 +4497,22 @@ function ptsClass(k){const d=SHIPS[k],c=d.cls,b=k.replace(/[0-9]+$/,'');if(d.pts
    The class system above (rating class × tech level) is kept whole as shipPtsClass — and saved in the project doc "space-hex-point-values-class-system" — but no longer prices anything.
    The formula is Hamilton's and Jefferson's two formulas merged (they reached the same shape separately after the fleet survey); every constant the two shared sits between their two numbers,
    and one shield point is worth 3.25 hull points on David's word ("you overshot both on shield points. It should be 3.25").
-     value = 1.16 × √(toughness × firepower), rounded to the nearest 5
-     toughness = hull + 3.25 × shields + 3.2 × point-defense guns
-     firepower = guns × (0.59 + 0.41 × power share) + 0.84 × battery cannons + missiles + 0.5
-       a gun counts its damage: coilguns and railguns × 0.53; an energy torpedo 2.2 × its charge a turn; a plasma lance 0.6 × its damage at 5 hexes; an antiproton lance 0.62 × its damage;
-         a rapid-fire turret its shots a turn × the damage of each; TL 2 models of a weapon × 0.75, TL 1 and 1.5 models × 0.45; a narrow arc costs almost nothing ((half-width ÷ 180°) to the power 0.02)
+     value = √(toughness × firepower), rounded to the nearest 5
+     toughness = hull + 3.25 × shields + 2.6 × point-defense guns
+     firepower = guns × (0.59 + 0.41 × power share) + 1.04 × battery cannons + missiles + 0.5
+       a gun counts its damage: coilguns and railguns × 0.69; an energy torpedo 3.1 × its charge a turn; a plasma lance 0.65 × its damage at 5 hexes; an antiproton lance 0.78 × its damage;
+         a rapid-fire turret its shots a turn × the damage of each; TL 2 models of a weapon × 0.8, TL 1 and 1.5 models × 0.45; firing arcs do not count
        power share = (reactor − shield generator's cost) ÷ the energy the guns need each turn, at most 1 — the 0.59 is the opening volley, since every gun starts loaded
-       battery cannons need no reactor; ships with a built-in accuracy bonus: guns + 5% a step
-       missiles (Dec 28, 1:12 pm — see below) = 7.2 × (0.33 × the salvo up to 8.8 + all of the salvo beyond 8.8), the salvo being launchers + 0.75 a rack
-   Not in it: tech level as such, class, faction, armour plate, agility, fighters (wings are still priced separately, 20 and 25 a wing).
-   Dec 28, 1:10 pm (David: "Woah woah woah. The condor was favored against the Dogahr CA"): the first version made launchers together worth more than their sum (launchers^1.55), which priced the
-   10-launcher Dogahr Heavy Cruiser at 195 and the 4-launcher Condor at 170 — backwards: the Condor won or drew that pairing under every pilot, and the Dogahr's ten launchers landed about three missiles a
-   game. David: "Go ahead with the change to the formula and implement new values". Missiles now count for what gets past ordinary point defense: a salvo up to about nine is mostly shot down (a third
-   counts), and only the part beyond that counts in full — so a handful of launchers is worth little and a massed salvo (the Govorian Command Cruiser's 18 racks) a lot. Refitted with the hard check that the
-   Condor is priced at or above the Dogahr Heavy Cruiser at both tech levels (they come out equal: 175 and 175, 140 and 140).
-   Fit: 8.1% average miss against the two agents' agreed values over the 142 surveyed ships, 99 within 10% (the class system: 13.1%, 79). In the fair pairings that had a clear winner, the ship this
-   formula prices higher won 242 of 270. */
-const PV={K:1.16,shield:3.25,pd:3.2,open:.59,battery:.84,aim:.05,coil:.53,torp:1.1,lance:.6,ap:1.24,tl2:.75,tl1:.45,arc:.02,miss:7.2,rack:.75,cap:8.8,leak:.33};
+       battery cannons need no reactor; ships with a built-in accuracy bonus: guns + 20% a step
+       missiles = 14.2 × (0.32 × the salvo up to 5.9 + all of the salvo beyond 5.9), the salvo being launchers + 0.6 a rack — what gets past ordinary point defense counts in full
+   Not in it: tech level as such, class, faction, firing arcs, armour plate, agility, fighters (wings are still priced separately, 20 and 25 a wing).
+   History of Dec 28: 1:05 pm, first version (launchers^1.55). 1:10 pm, David: "Woah woah woah. The condor was favored against the Dogahr CA" (it priced the Condor 170 and the Dogahr Heavy Cruiser 195);
+   the missile term became this saturation term, fitted with a hard rule that the Condor not be priced below the Dogahr (they came out equal, 175 each). 1:17 pm, David: "No weird gimmicks like that.
+   The formula itself needs to be right … It's fine for now. Remove the gimmick. We will continue to iterate on the formula as we get more information." — the rule is gone; the constants are the plain
+   best fit to the two agents' agreed values, nothing about any particular ship.
+   KNOWN DEFECT, to iterate on: without that rule the Condor is priced 170 and the Dogahr Heavy Cruiser 195 again (TL 3: 135 and 155), though the Condor won or drew that pairing under every pilot.
+   Fit: 7.0% average miss over the 142 surveyed ships, 107 within 10% (the class system: 13.1%, 79); in the fair pairings with a clear winner the higher-priced ship won 252 of 275. */
+const PV={K:1,shield:3.25,pd:2.6,open:.59,battery:1.04,aim:.2,coil:.69,torp:1.55,lance:.65,ap:1.56,tl2:.8,tl1:.45,arc:0,miss:14.2,rack:.6,cap:5.9,leak:.32};
 const shipPtsClass=k=>Math.round(PTS3[ptsClass(k)]*(PTS_TL[SHIPS[k].tl||4]||1)/5)*5;
 function shipPV(k){const d=SHIPS[k];if(!d)return 0;const sh=d.noShield?0:(d.shield||0),T=(d.hull||0)+PV.shield*sh+PV.pd*((d.pd||[]).length);let guns=0,need=0,bat=0,L=0;
   for(const e of d.weapons||[]){const w=WT[e[0]];if(!w)continue;if(w.kind==='missile'){L+=w.noReload?PV.rack:1;continue}let dm,c;
