@@ -8592,6 +8592,17 @@ function b3Ent(s){const b=B3,T=b.T,d=s.d,build=SY_modelFor(s.key||''),model=buil
   /* the ship's name and speed: a small crisp label that always faces the camera and keeps the same size on screen (Chase and Free; Overhead uses the 2D map's own labels) */
   const lc=document.createElement('canvas');lc.width=640;lc.height=128;const lab=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(lc),depthTest:false,transparent:true,sizeAttenuation:false}));const hexo=new T.Mesh(new T.RingGeometry(HX*.98-1,HX*.98,6,1),new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide}));hexo.position.z=.4;b.scene.add(hexo);lab.renderOrder=20;lab.userData={c:lc,txt:'',hz:sz.z*k/2,rad:Math.max(sz.x,sz.y,sz.z)*k/2};b.scene.add(lab);
   const e={hexo,lab,bub,g,tilt,model,mt,M,mounts:[...all],eng,thr,base,k,U:spr/k,x0,cy:c.y,ln:0,roll:0,lvl:-1,mlvl:0,marks:null};b.ents.set(s,e);return e}
+/* the nose-down (+) or nose-up (−) pitch, in radians, that lets the most of a ship's firing guns see their targets past her own hull — 0 when nothing is in the way or no pitch helps */
+function b3Pitch(s,e,act,prev){const b=B3,T=b.T,ray=b.ray;
+  if(!e.hullMeshes){const ok={hullM:1,hull2:1,wingM:1,phM:1},L=[];e.model.ship.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m&&ok[m.name]))L.push(o)});e.hullMeshes=L;
+    const bx=new T.Box3().setFromObject(e.model.ship),sz=bx.getSize(new T.Vector3());e.span=Math.max(sz.x,sz.y,sz.z)*e.g.scale.x*(e.k||1)||1}
+  if(!e.hullMeshes.length)return 0;const o=new T.Vector3(),d=new T.Vector3(),p0=e.tilt.rotation.y,n0=ray.near,f0=ray.far;
+  const blocked=p=>{e.tilt.rotation.y=p;e.g.updateMatrixWorld(true);let n=0;for(const f of act){const m=e.mt[f.b3k];if(m.node)m.node.localToWorld(o.set(0,0,.15));else e.model.ship.localToWorld(o.copy(m.p));
+      d.set(f.x2-o.x,-f.y2-o.y,B3Z-o.z);const L=d.length();if(L<1e-6)continue;d.multiplyScalar(1/L);ray.set(o,d);ray.near=Math.min(L*.5,e.span*.012);ray.far=Math.min(L,e.span*1.2);if(ray.intersectObjects(e.hullMeshes,false).length)n++}return n};
+  let best=0,bn=blocked(0);if(bn){const n00=bn;for(let k=1;k<=7&&bn;k++)for(const sg of[1,-1]){const p=sg*k*4.5*Math.PI/180,n=blocked(p);if(n<bn){bn=n;best=p}}if(bn>=n00)best=0;
+    /* she holds the attitude she already has while it serves the guns still firing as well as any other would — no see-sawing as the shots of a volley end one by one */
+    if(prev&&best!==prev&&blocked(prev)<=bn)best=prev}
+  e.tilt.rotation.y=p0;e.g.updateMatrixWorld(true);ray.near=n0;ray.far=f0;return best}
 function b3Mount(s,key,out){const e=B3.ents.get(s),m=e&&(e.mt[key]||(key&&key.startsWith('pcr')?e.M.cg[0]:null));if(!e||!m){const q=posOf(s);return out.set(q.x,-q.y,B3Z)}
   if(m.node)return m.node.localToWorld(out.set(.5,0,.15));return e.model.ship.localToWorld(out.copy(m.p))}
 /* Dec 14 (David): a laser fires one beam from every barrel of its turret. The muzzle of each barrel is found once from the model (the end of each barrel piece furthest along the turret's aim)
@@ -8676,7 +8687,14 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
     const a=s.drawAng==null?fAng(s.f):s.drawAng;e.g.visible=true;e.g.position.set(p.x,-p.y,B3Z);e.g.rotation.z=-a;e.g.scale.setScalar(mul);
     e.roll+=(((phase==='resolving'&&s.preRoll!=null?s.preRoll:(s.rollU??(s.roll||0)))*Math.PI/2)-e.roll)*.07;   /* rollU counts quarter-turns without wrapping, so a fast roll is shown going all the way round */   /* Dec 13: rolls play a little slower */
     /* Dec 12 (David, corrected): evasive action is a back-and-forth jink — the hull slides sideways and back with the flank thrusters firing, as in 2D. No roll. */
-    {const jp=typeof evading==='function'&&evading(s)?Math.min(1,jinkP(s)):1;e.tilt.rotation.x=e.roll;{const k=jp<1?Math.sin(2*Math.PI*jp)*Math.sin(Math.PI*jp)*1.4*HX*.28:0;e.tilt.position.y=-k;e.tilt.position.z=-k*.8}}   /* Dec 14 (David): "Straight down-right then left-up" — one diagonal line: the hull drops down and to starboard, swings back through its place up and to port, and settles */
+    {const jp=typeof evading==='function'&&evading(s)?Math.min(1,jinkP(s)):1;e.tilt.rotation.x=e.roll;{const k=jp<1?Math.sin(2*Math.PI*jp)*Math.sin(Math.PI*jp)*1.4*HX*.28:0;e.tilt.position.y=-k;e.tilt.position.z=-k*.8}}
+    /* Dec 27, 10:05 pm (David): "The Dogahr DN is so big its dorsal and ventral weapons sometimes shoot through the ship to hit their targets. Give it a nose dip or up animation when necessary to fix
+       this problem." — any ship: while a gun is firing (or about to) along a line that passes through her own hull, she dips or lifts her nose by the least that clears it, and comes back level after.
+       Worked out once for each set of shots, not every frame. Looks only. */
+    {const act=[];if(!top&&!s.dead)for(const f of fx)if(f.b3s===si&&f.x1!=null&&f.b3k&&e.mt[f.b3k]&&f.t>0)act.push(f);
+      const sig=act.length?act.map(f=>f.b3k+':'+Math.round(f.x2/8)+','+Math.round(f.y2/8)).join('|')+'|'+Math.round((s.drawAng==null?fAng(s.f):s.drawAng)*8)+'|'+Math.round(e.roll*8):'';
+      if(sig!==e.pitSig){e.pitSig=sig;let w=0;if(act.length)try{w=b3Pitch(s,e,act,e.pitchWant||0)}catch(er){w=0}e.pitchWant=w}
+      e.pitch=(e.pitch||0)+((e.pitchWant||0)-(e.pitch||0))*.12;if(!e.pitchWant&&Math.abs(e.pitch)<2e-4)e.pitch=0;e.tilt.rotation.y=e.pitch}   /* Dec 14 (David): "Straight down-right then left-up" — one diagonal line: the hull drops down and to starboard, swings back through its place up and to port, and settles */
     /* damage: the hull darkens in three steps as it is lost, a dead hulk goes grey, and a hit flashes it */
     const lvl=s.dead?4:dmgLvlV(s),fl=Math.min(1,(s.flash||0)*3);if(lvl!==e.lvl||fl||e.fl){e.lvl=lvl;e.fl=fl;const k=s.dead?.28:1-.07*lvl;for(const n in e.base){const m=e.model.MATS[n];m.color.setHex(e.base[n]).multiplyScalar(k);if(s.dead)m.color.lerp(new T.Color(0x3a3a3a),.6);if(m.emissive)m.emissive.setRGB(fl*.22,fl*.16,fl*.1)   /* Dec 12: a hit flash is a brief warm glow — it had been washing the whole hull white */}}
     if(e.model.MATS.glowM)e.model.MATS.glowM.color.setHex(s.dead?0x221a14:(s.burnFx||0)>.05?0xffe2b0:0xd9914e);
