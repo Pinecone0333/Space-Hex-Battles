@@ -1797,7 +1797,7 @@ function histSave(){if(!REC||MP.role==='guest')return;try{const L=histLoad().fil
    one fleet per team and commander. Dice are not replayed — it is the same matchup, not the same battle. */
 function recSetup(){try{return {slots:SLOTS.map(x=>x?{kind:x.kind,team:x.team,name:x.name,me:x.kind==='human'&&x.owner===ME?1:undefined}:null),
   fleets:SLOTS.map((x,i)=>x?(fleet[i]||[]).map(y=>({key:y.key,ai:y.ai?1:undefined,me:y.cmd===ME?1:undefined,sq:y.sq})):[]),fac:fleetFaction.slice(),tl:fleetTL.slice(),wings:fleetWings.map(o=>({F:o.F||0,B:o.B||0})),
-  era,noFighters,distManual,deployMode,deploySide,scen:SCEN?SCEN.id:undefined,coop:COOP||undefined}}catch(e){return undefined}}
+  fm:formManual.map(x=>x?1:0),era,noFighters,distManual,deployMode,deploySide,scen:SCEN?SCEN.id:undefined,coop:COOP||undefined}}catch(e){return undefined}}
 function rerunSetup(txt){let J;try{J=JSON.parse(txt)}catch(e){J=null}const H=J&&(J.header||J);
   if(!H||!Array.isArray(H.ships)||!H.ships.length||!H.start||!/battle record/.test(H.game||'')){alertBox('That file is not a Space Hex Tactics battle record.');return false}
   if(MP.on){alertBox('Leave the online game first — a battle can only be re-run offline.');return false}
@@ -1810,9 +1810,10 @@ function rerunSetup(txt){let J;try{J=JSON.parse(txt)}catch(e){J=null}const H=J&&
     for(let i=0;i<MAXSLOTS;i++){const g=G[i];slots[i]=g?(g.me?{kind:'human',owner:ME,team:g.team,name:'You'}:{kind:'ai',owner:null,team:g.team,name:'AI fleet'}):null;fl[i]=g?g.L:[]}}
   if(!fl.some(L=>L.length)){alertBox('None of the ships in that record exist in this version of the game.');return false}
   if(SCEN)leaveScenario();COOP='';SLOTS=slots;let n=0;
-  for(let i=0;i<MAXSLOTS;i++){fleet[i]=fl[i]||[];if(!slots[i])continue;n++;const d0=fleet[i][0]&&SHIPS[fleet[i][0].key];
+  for(let i=0;i<MAXSLOTS;i++){fleet[i]=fl[i]||[];if(!slots[i]){formManual[i]=false;continue}n++;const d0=fleet[i][0]&&SHIPS[fleet[i][0].key];
     fleetFaction[i]=fac[i]&&FACTIONS[fac[i]]?fac[i]:d0?d0.faction:fleetFaction[i];fleetTL[i]=+tl[i]||(d0?d0.tl:fleetTL[i]);tlManual[i]=true;
-    if(S.form&&S.form[i]){fleetForm[i]=S.form[i];formManual[i]=true}if(S.speed&&S.speed[i]!=null)startSpeed[i]=+S.speed[i]||0;
+    /* Dec 27, 9:34 pm (David: after a big battle, then a small one, "screens forward" remains the setting): loading a record marked every formation as picked by hand, so it never went back to automatic. Now only a formation that really was picked by hand comes back that way (older records: one that differs from the automatic choice for that fleet) */
+    if(S.form&&S.form[i]){const auto=fleet[i].length>=5?'screenT':'lineT',man=Z&&Array.isArray(Z.fm)?!!Z.fm[i]:S.form[i]!==auto;fleetForm[i]=S.form[i];formManual[i]=man}else formManual[i]=false;if(S.speed&&S.speed[i]!=null)startSpeed[i]=+S.speed[i]||0;
     fleetWings[i]=Z&&Z.wings&&Z.wings[i]?{F:+Z.wings[i].F||0,B:+Z.wings[i].B||0}:{F:0,B:0}}
   era=Z&&ERAS[Z.era]?Z.era:'open';globalTL=0;if(Z)noFighters=!!Z.noFighters;
   if(alphaMode&&fleet.some(L=>(L||[]).some(y=>!alphaOK(y.key))))alphaMode=false;   // Alpha ships only would throw these ships out again
