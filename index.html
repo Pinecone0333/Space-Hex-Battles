@@ -1178,10 +1178,10 @@ const flagship=()=>P&&!P.dead&&own(P)&&!P.ai?P:(mine()[0]||null);   // 'me' for 
    attack  — attack the enemy that was targeted when the order was given, and stay on it.
    Formation: every ship gets a slot from the starting formation (relative to its group's leader and the formation's heading = the leader's course, or its facing when slow).
    A ship is IN FORMATION when it is within 2 hexes of its slot (3 in wide formations) and moving within 2 hexes/turn of the anchor's velocity. Advance / Fall back need it in formation. */
-const ORD_LBL={free:'AI (own judgment)',follow:'Follow me',cover:'Cover me'};const FORM_STEP=4;
+const ORD_LBL={free:'AI (own judgment)',follow:'Follow me',cover:'Cover me',mirror:'Mirror me'};const FORM_STEP=4;
 const FORD={msl:['🚀','#ffb347','launch missiles'],guns:['✦','#f7e27a','fire weapons'],icpt:['🛡','#7fd8ff','launch interceptors']};
 const fOrds=x=>(x.fOrd||[]).filter(o=>o.T===T),fOrdN=k=>ships.filter(x=>own(x)&&!x.dead&&fOrds(x).some(o=>o.k===k)).length;   // a ship can hold one order of each kind at once
-const ORDM={follow:o=>!!o&&o.k==='follow',cover:(o,f)=>!!o&&o.k==='cover'&&o.a===f.name,covert:(o,f,t)=>!!o&&o.k==='cover'&&!!t&&o.a===t.name,attackt:(o,f,t)=>!!o&&o.k==='attack'&&!!t&&o.t===t.name,adv:o=>!!o&&o.k==='follow'&&(o.adv||0)>0,back:o=>!!o&&o.k==='follow'&&(o.adv||0)<0,free:o=>!o||o.k==='free'};
+const ORDM={mirror:o=>!!o&&o.k==='mirror',follow:o=>!!o&&o.k==='follow',cover:(o,f)=>!!o&&o.k==='cover'&&o.a===f.name,covert:(o,f,t)=>!!o&&o.k==='cover'&&!!t&&o.a===t.name,attackt:(o,f,t)=>!!o&&o.k==='attack'&&!!t&&o.t===t.name,adv:o=>!!o&&o.k==='follow'&&(o.adv||0)>0,back:o=>!!o&&o.k==='follow'&&(o.adv||0)<0,free:o=>!o||o.k==='free'};
 /* Dec 19 (David): "We need a 'take command' button for AI ships. If you're controlling only one, it shifts you to command of that ship." — flying exactly one ship, you move to the new one and the AI takes
    the ship you left; flying none or several, the ship simply joins the ones you fly. Either way she becomes your selected ship (so Chase and the tactical display follow her). */
 function takeCommand(x){if(!x||x.dead||!own(x)||!x.ai)return;const cur=ships.filter(q=>own(q)&&!q.ai&&!q.dead);x.ai=false;x.queue=[];x.focM=x.focG=null;
@@ -1202,7 +1202,7 @@ function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n
     return `<button class="btn ${n?'aion':''} ${oc}" data-act="ordall:${v}" title="${tt}${oc==='ordmix'?' — '+on+' of '+L.length+' wingmen hold this order':oc?' — current order':''}" ${n?`style="border-color:${FORD[fk][1]};color:${FORD[fk][1]}"`:''}>${l}${n?` ✓ ${n}`:''}</button>`};
   const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==f),nf=L.filter(x=>inForm(x,f)).length;
   return `<div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Orders to every AI ship you own (from ${f.name}) · ${nf}/${L.length} in formation:</span>
-    ${b('follow','⇢ Follow me','Keep your formation slot on my ship, steering for where I will be after this impulse; fight my target')}${b('cover','⛨ Cover me','Stay about 2 hexes off my ship between it and the nearest threat, launchers on Defend (interceptors cover me), fight whatever enemy is closest to me')}
+    ${b('follow','⇢ Follow me','Keep your formation slot on my ship, steering for where I will be after this impulse; fight my target')}${b('cover','⛨ Cover me','Stay about 2 hexes off my ship between it and the nearest threat, launchers on Defend (interceptors cover me), fight whatever enemy is closest to me')}${b('mirror','⇄ Mirror me','Mirror my movement: each impulse every AI ship puts in exactly the movement orders I give my own ship — the same burns, spin burns, side pushes, rolls and evasive maneuvers, in the same order — or the closest it is able. Its weapons, point defense, shields and repairs stay with its AI; it fights my target')}
     ${t&&t.team===f.team?b('covert','⛨ Cover '+t.name,'Same as Cover me, guarding '+t.name):''}${t&&t.team!==f.team?b('attackt','⚔ Attack '+t.name,'Attack '+t.name+' and stay on it even if I switch targets'):''}
     ${b('adv','▲ Advance','Ships in formation move their slot '+FORM_STEP+' hexes ahead of my ship (stacks)')}${b('back','▼ Fall back','Ships in formation move their slot '+FORM_STEP+' hexes behind my ship (stacks)')}${b('rejoin','⟲ Rejoin formation','Return to the starting formation slot on my ship')}${b('free','◇ Free','Cancel orders: the AI uses its own judgment')}<button class="btn" data-act="ordundo" ${fleetChanged()?'':'disabled'} title="Take back every fleet order you have given this impulse — orders, this impulse's fire orders and standing fire orders go back to what they were when the impulse's orders began. Possible until the orders are submitted (online: until every player is ready).">↩ Take back</button></div>
   <div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Fire orders for this impulse (every AI ship you own)${t&&t.team!==f.team?' at '+t.name:''}:</span>
@@ -1212,9 +1212,9 @@ function fleetOrdBar(){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n
     return `<div class="row" style="margin:3px 0 0;gap:3px;flex-wrap:wrap"><span class="dim sm" style="width:100%">Standing fire orders (hold until cleared) · missiles: <b style="color:#ffb347">${cm||'AI choice'}</b> · guns: <b style="color:#f7e27a">${cg||'AI choice'}</b></span>
     ${e?sb('smsl','🚀 Missiles → '+t.name,'From now on every AI ship you own sends every missile at '+t.name+', launching as soon as a launcher is ready and in range, whatever its guns are doing',cm===t.name)+sb('sgun','✦ Guns → '+t.name,'From now on every AI ship you own keeps its guns on '+t.name+' and manoeuvres to fight it',cg===t.name):'<span class="dim sm">(target an enemy ship to set a focus)</span>'}
     ${cm||cg?sb('sclr','✕ Clear focus','Cancel both standing fire orders: the AI picks its own targets again'):''}</div>`})()}`}
-function ordSelect(x){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,o=x.order;const cur=!o?'free':o.k==='follow'?'follow':o.k==='cover'?(o.a===f.name?'cover':t&&o.a===t.name?'covert':'keep'):o.k==='attack'?(t&&o.t===t.name?'attackt':'keep'):'free';
+function ordSelect(x){const f=flagship(),t=f.target&&!f.target.dead&&f.target.n==null?f.target:null,o=x.order;const cur=!o?'free':o.k==='mirror'?'mirror':o.k==='follow'?'follow':o.k==='cover'?(o.a===f.name?'cover':t&&o.a===t.name?'covert':'keep'):o.k==='attack'?(t&&o.t===t.name?'attackt':'keep'):'free';
   const fm=inForm(x,f),op=(v,l,dis)=>`<option value="${v}" ${cur===v?'selected':''} ${dis?'disabled':''}>${l}</option>`;
-  return `<select class="ordsel" data-ord="${ships.indexOf(x)}" title="Orders for this AI ship">${op('free',ORD_LBL.free)}${op('follow','Follow me')}${op('cover','Cover me')}${t&&t.team===x.team&&t!==x?op('covert','Cover '+t.name):''}${t&&t.team!==x.team?op('attackt','Attack '+t.name):''}${op('adv','▲ Advance '+FORM_STEP,!fm)}${op('back','▼ Fall back '+FORM_STEP,!fm)}${op('rejoin','⟲ Rejoin formation')}${cur==='keep'?`<option value="keep" selected>${ordText(x)}</option>`:''}</select>`}
+  return `<select class="ordsel" data-ord="${ships.indexOf(x)}" title="Orders for this AI ship">${op('free',ORD_LBL.free)}${op('follow','Follow me')}${op('cover','Cover me')}${op('mirror','Mirror me')}${t&&t.team===x.team&&t!==x?op('covert','Cover '+t.name):''}${t&&t.team!==x.team?op('attackt','Attack '+t.name):''}${op('adv','▲ Advance '+FORM_STEP,!fm)}${op('back','▼ Fall back '+FORM_STEP,!fm)}${op('rejoin','⟲ Rejoin formation')}${cur==='keep'?`<option value="keep" selected>${ordText(x)}</option>`:''}</select>`}
 /* Nov 29 (David): on the map, each AI ship that has a fire order pending shows the order's icon over it and a dashed line to the ship it fires at (or covers) */
 /* Nov 29 (David): what each ship can actually do with a fire order right now (shown even when it's zero) */
 function fOrdCan(x,o){const t=ships[o.t];if(!t||t.dead)return{n:0,txt:'target gone'};
@@ -1230,20 +1230,42 @@ function formTag(x){const f=flagship();if(!f||x===f||x.dead||!own(x))return fOrd
 function ordText(x){const o=x.order;if(!o||o.k==='free')return '';const a=shipByName(o.a);
   if(o.k==='follow')return '⇢ follows '+(a?a.name:'?')+(o.adv?(o.adv>0?` · ▲ ${o.adv} hexes ahead`:` · ▼ ${-o.adv} hexes back`):'');
   if(o.k==='attack'){const t=shipByName(o.t);return '⚔ attacks '+(t?t.name:'?')}
+  if(o.k==='mirror')return '⇄ mirrors '+(a?a.name:'?');
   return '⛨ covers '+(a?a.name:'?')}
 function setOrder(x,k){const f=flagship();if(!x||x.dead||!own(x)||!x.ai)return false;if(k==='free'){x.order=null;return true}
   if(!f||f===x)return false;const t=f.target&&!f.target.dead&&f.target.n==null?f.target:null;
   if(k==='follow'||k==='rejoin'){x.order={k:'follow',a:f.name,adv:0};return true}
   if(k==='cover'){x.order={k:'cover',a:f.name};return true}
+  if(k==='mirror'){x.order={k:'mirror',a:f.name};return true}
   if(k==='covert'){if(!t||t.team!==x.team||t===x)return false;x.order={k:'cover',a:t.name};return true}
   if(k==='attackt'){if(!t||t.team===x.team)return false;x.order={k:'attack',a:f.name,t:t.name};return true}
   if(k==='adv'||k==='back'){if(!inForm(x,f))return false;const o=x.order,adv=(o&&o.k==='follow'&&o.a===f.name?o.adv||0:0)+(k==='adv'?FORM_STEP:-FORM_STEP);x.order={k:'follow',a:f.name,adv};return true}
   return false}
+/* Dec 27, 9:38 pm (David): "Give me a fleet command to 'mirror my movement.' This will cause ships not just to follow you but put in exactly your movement orders, or the closest they are able."
+   A ship told to Mirror takes the movement orders of the ship it mirrors — burns, spin burns, side pushes, rolls, evasive maneuvers — in the same order, each built for its own hull by the same rules
+   your own buttons use (so its own thruster damage, engine damage and allowances apply). Movement comes first out of its energy; whatever its AI had planned besides (loading, point defense,
+   shields, repairs) keeps what still fits. What it could not copy is reported once, when your orders go in. */
+const MIR_T=new Set(['burn','pivot','push','roll','evade']);
+function mirrorMoves(x,a){if(!x||!a||x===a||x.dead||a.dead||!a.queue)return;
+  if(!x.queue||!x.queue._mir)x._mirRest=(x.queue||[]).filter(q=>!MIR_T.has(q.type));   // a fresh plan from its AI: note everything in it that is not movement
+  const want=a.queue.filter(q=>MIR_T.has(q.type)),miss=[];x.queue=[];x.queue._mir=true;
+  for(const q of want){let act=null;
+    if(q.type==='burn')act={type:'burn',a:q.a,cost:burnCost(x,q.a)};
+    else if(q.type==='evade')act={type:'evade',cost:evadeCost(x)};
+    else if(q.type==='push')act=pushAct(x,q.dir);
+    else if(q.type==='roll'){const u=Math.min(q.u||rollFull(a),+(rollCap(x,q.dir)-rollQd(x,q.dir)).toFixed(6));act=u>1e-9?rollAct(x,q.dir,u):null}
+    else if(q.type==='pivot'){if(!spinOn())act={type:'pivot',dir:q.dir,cost:pivotCost(x,q.dir)};else{const u=Math.min(q.o||q.u||spinFull(a),spinLeftU(x,q.dir));act=u>1e-9?spinAct(x,q.dir,u):null}}
+    if(!act||!isFinite(act.cost)||!queue(x,act)){miss.push(qLabel(a,q));continue}
+    const short=q.type==='pivot'&&spinOn()&&(act.u||0)<(q.u||0)-1e-6||q.type==='roll'&&(act.u||0)<(q.u||rollFull(a))-1e-6||q.type==='push'&&(act.p||0)<(q.p||0)-1e-6;if(short)miss.push(qLabel(a,q)+' — only in part')}
+  let E=x.E-qCost(x);for(const q of x._mirRest||[]){const c=q.cost||0;if(c<=E+1e-9){x.queue.push(q);E-=c}}
+  x.queue._mir=true;x._mirMiss=miss}
+function mirrorAll(say){for(const x of alive()){if(!isAI(x)||!x.order||x.order.k!=='mirror')continue;const a=orderAnchor(x);if(!a)continue;mirrorMoves(x,a);
+    if(say&&own(x)){const m=(x._mirMiss||[]).join(', ');if(m&&m!==x._mirSaid)log(`${x.name} cannot mirror ${a.name} in full — left out or cut short: ${m}`,'warn');x._mirSaid=m}}}
 const shipByName=n=>n&&ships.find(x=>x.name===n&&!x.dead)||null;
 function orderAnchor(s){const o=s.order;if(!o||o.k==='free')return null;if(o.k==='defend')o.k='cover';const a=shipByName(o.a);if(!a||a.team!==s.team||a===s){s.order=null;return null}return a}
 function orderTarget(s){const a=orderAnchor(s);if(!a)return null;const o=s.order;
   if(o.k==='attack'){const t=shipByName(o.t);if(t&&t.team!==s.team)return t;s.order=null;if(own(s))log(`${s.name}: target destroyed — acting on its own`,'dim');return null}
-  if(o.k==='follow'){const t=a.target;if(t&&!t.dead&&t.n==null&&t.team!==s.team)return t;return null}
+  if(o.k==='follow'||o.k==='mirror'){const t=a.target;if(t&&!t.dead&&t.n==null&&t.team!==s.team)return t;return null}
   if(o.k==='cover'){let b=null,bd=1e9;for(const e of enemiesOf(s)){const d=hexDist(e,a);if(d<bd){bd=d;b=e}}return bd<=16?b:null}
   return null}
 // where the anchor will be after this impulse: its queued pivots and burns applied to its velocity, then one impulse of movement
@@ -1259,7 +1281,7 @@ function slotPos(s,a,pred){const P0=pred||{px:a.px,V:hp(a.vq,a.vr)};const h=form
 function formGap(s,a){if(!a||s===a||a.dead||s.dead)return null;const p=slotPos(s,a),Vs=hp(s.vq,s.vr),Va=hp(a.vq,a.vr);return{d:Math.hypot(p.x-s.px.x,p.y-s.px.y)/HS,dv:Math.hypot(Vs.x-Va.x,Vs.y-Va.y)/HS}}
 function inForm(s,a){const g=formGap(s,a);return !!g&&g.d<=(s.ftol||2)+.01&&g.dv<=2.01}
 function orderVd(s){const a=orderAnchor(s);if(!a)return null;const o=s.order;if(o.k==='attack')return null;const pr=predOf(a);let st;
-  if(o.k==='follow')st=slotPos(s,a,pr);
+  if(o.k==='follow'||o.k==='mirror')st=slotPos(s,a,pr);
   else{const L=ships.filter(x=>!x.dead&&x.order&&x.order.k==='cover'&&x.order.a===o.a).sort((x,y)=>(y.d.weight||0)-(x.d.weight||0)||(x.name<y.name?-1:1));const j=Math.max(0,L.indexOf(s));
     const e=orderTarget(s),h=formHead(a,pr.V);let ang=e?Math.atan2(e.px.y-a.px.y,e.px.x-a.px.x):h+(j%2?1:-1)*Math.PI/2;if(e&&L.length>1)ang+=((j%2?1:-1)*Math.ceil(j/2))*0.5;   // between the anchor and the threat, spread a little if several cover it
     st={x:pr.px.x+Math.cos(ang)*2*HS,y:pr.px.y+Math.sin(ang)*2*HS}}
@@ -1442,7 +1464,7 @@ function spinSeqAI(s,q,ok){q=q||s.queue;const F=spinFull(s),val=x=>x.dir*(x.u||F
    Counterspin, burn, re-spin the original way in one impulse is allowed. Nothing added later changes a burn already in the list.
    (Worked as: the carried spin turns the ship as the first order is reached; each spin burn then turns her by its own amount as it is reached. Same arithmetic.)
    AI-flown ships keep the Dec 13 rule (spinSeqAI) — their planning is built on it. Returns turns[i] = the steps turned as order i is reached (turns[q.length] = at the end, when there are no orders). */
-function spinSeq(s,q,ok){q=q||s.queue;if(isAI(s))return spinSeqAI(s,q,ok);const F=spinFull(s),r0=s.spin||0,hf=a=>a>=0?Math.floor(a*8+1e-9)/8:-Math.floor(-a*8+1e-9)/8,turns=new Array(q.length+1).fill(0),ds=[];let sp=r0,acc=s.spinAcc||0,tot=0;
+function spinSeq(s,q,ok){q=q||s.queue;if(isAI(s)&&!(s.queue&&s.queue._mir))return spinSeqAI(s,q,ok);   /* Dec 27: a ship mirroring another carries its orders out in the order given, as a captain's own ship does (AI-flown ships otherwise turn first) */const F=spinFull(s),r0=s.spin||0,hf=a=>a>=0?Math.floor(a*8+1e-9)/8:-Math.floor(-a*8+1e-9)/8,turns=new Array(q.length+1).fill(0),ds=[];let sp=r0,acc=s.spinAcc||0,tot=0;
   const turn=(i,d)=>{acc+=d/4;const st=hf(acc);acc-=st;if(Math.abs(acc)<1e-6)acc=0;turns[i]+=st;tot+=st};
   turn(0,r0);q.forEach((x,i)=>{if(x.type==='pivot'&&(!ok||ok(x))){if(x.pv){for(const d of pvBurns(sp,x.dir,x.u))ds.push(d);if(sp&&Math.sign(sp)!==x.dir)turn(i,-sp);turn(i,x.dir*x.u);sp=0;return}   /* a pivot: against the spin, the spin is killed first (the nose comes back); then the 15° turn; then everything is stopped */   /* a pivot: the bow turns its 15°, the spin is killed */const d=x.dir*(x.u||F);ds.push(d);sp=Math.max(-SPINMAX,Math.min(SPINMAX,sp+d));turn(i,d)}else if(x.type==='push'&&x.sp&&(!ok||ok(x))){ds.push(x.sp);sp+=x.sp;turn(i,x.sp)}});
   return{at:-1,turns,steps:tot,spin:sp,acc,trip:spinTrip(F,ds),n1:0,n2:0,each:true}}
@@ -1884,7 +1906,7 @@ function applyFireOrders(){for(const s of ships){const OL=fOrds(s);s.fOrd=null;f
 function commit(){
   if(phase==='over')return;initAudio();if(typeof wingFireConvert==='function')for(const s of ships)if(!s.dead&&!isAI(s))wingFireConvert(s);if(typeof openCommit==='function')openCommit();
   /* Nov 26 (David): wingmen following or covering a ship you fly react to the orders you gave THIS impulse (they steer for where you will be) */
-  for(const s of alive())if(isAI(s)&&s.order&&(s.order.k==='follow'||s.order.k==='cover')){const a=orderAnchor(s);if(a&&!isAI(a)&&a.queue&&a.queue.some(q=>q.type==='burn'||q.type==='pivot')){const r=aiDecide(s);s.queue=r.queue;s.fireChoice=r.fire}}applyFireOrders();recImpulse();
+  for(const s of alive())if(isAI(s)&&s.order&&(s.order.k==='follow'||s.order.k==='cover')){const a=orderAnchor(s);if(a&&!isAI(a)&&a.queue&&a.queue.some(q=>q.type==='burn'||q.type==='pivot')){const r=aiDecide(s);s.queue=r.queue;s.fireChoice=r.fire}}mirrorAll(true);applyFireOrders();recImpulse();
   /* Nov 21 (David): fire happens with the facing the ship had when it gave its orders — pivoting away this impulse no longer cancels shots that were in arc */
   const preArc=new Map(),FG=new Map();for(const s of alive()){const G=fireGroups(s);FG.set(s,G);const ok=new Set();for(const [t,sel] of G)for(const k of sel)if(canFireMount(s,k,t))ok.add(k);preArc.set(s,ok)}
   for(const s of alive()){s.preF=s.f;s.preRoll=s.rollU??(s.roll||0)}   // Nov 22 (David): ships are drawn at the facing they fired from until the shots have landed; the pivot shows afterwards
@@ -3761,7 +3783,7 @@ function doAct0(a){const [k,v]=a.split(':');if(k==='earc'){const [key,si]=v.spli
     for(const x of L){const o={k:v.slice(1),t:ships.indexOf(prot),T};x.fOrd=[...fOrds(x).filter(q=>q.k!==o.k),o];log(`${x.name}: ${FORD[o.k][0]} ${fOrdCan(x,o).txt}`,'dim')}
     log(L.length?`${L.length} AI ship${L.length>1?'s':''}: ${v==='fmsl'?'launch missiles at '+prot.name:v==='fguns'?'fire every weapon at '+prot.name:'launch interceptors to cover '+prot.name} this impulse`:'No AI ships to order','dim');buildHUD();return}
   if(k==='ordall'){const L=ships.filter(x=>own(x)&&x.ai&&!x.dead&&x!==flagship());let n=0,skip=0;for(const x of L){if(setOrder(x,v))n++;else if(v==='adv'||v==='back')skip++}
-    const f=flagship(),t=f&&f.target;log(n?`${n} AI ship${n>1?'s':''}: ${{free:'free to act on their own',follow:'follow '+f.name,rejoin:'rejoin formation on '+f.name,cover:'cover '+f.name,covert:'cover '+(t?t.name:''),attackt:'attack '+(t?t.name:''),adv:'advance '+FORM_STEP+' hexes',back:'fall back '+FORM_STEP+' hexes'}[v]}${skip?` (${skip} out of formation — order them to rejoin first)`:''}`:(v==='adv'||v==='back')?'No AI ships in formation — order them to rejoin first':'No AI ships to order','dim');buildHUD();return}
+    const f=flagship(),t=f&&f.target;log(n?`${n} AI ship${n>1?'s':''}: ${{free:'free to act on their own',follow:'follow '+f.name,rejoin:'rejoin formation on '+f.name,cover:'cover '+f.name,mirror:'mirror '+f.name+"'s movement",covert:'cover '+(t?t.name:''),attackt:'attack '+(t?t.name:''),adv:'advance '+FORM_STEP+' hexes',back:'fall back '+FORM_STEP+' hexes'}[v]}${skip?` (${skip} out of formation — order them to rejoin first)`:''}`:(v==='adv'||v==='back')?'No AI ships in formation — order them to rejoin first':'No AI ships to order','dim');buildHUD();return}
   if(k==='rematchnow'){if(MP.role==='guest'||!ships.length)return;let el=$('rmpop');if(el)el.remove();el=document.createElement('div');el.id='rmpop';el.className='facpick';
     el.innerHTML=`<div class="fp-in" style="width:auto;max-width:360px"><div class="fp-h"><b style="font-size:16px">⟲ Rematch</b></div><div style="margin:6px 0 12px">Are you sure? This battle ends now and restarts with the same fleets, teams and settings.</div><div class="row" style="justify-content:flex-end;gap:6px"><button class="btn" data-rm="0">Cancel</button><button class="btn go" data-rm="1">Rematch now</button></div></div>`;
     el.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(e.target===el||b&&b.dataset.rm==='0'){el.remove();return}if(b&&b.dataset.rm==='1'){el.remove();phase='over';$('rematch').click()}});document.body.appendChild(el);return}   // Nov 27 night (David)
@@ -4687,7 +4709,8 @@ function updStick(){const sd=$('side'),e=$('enrow'),k=$('stickstat');if(!sd||!k)
 /* Nov 27 (David): wingmen following / covering the ship you fly re-plan as soon as you change your orders, so their planned moves on the map match what they will do */
 let _wmSig='';function refreshWingmen(){if(phase!=='decide'||!P||P.dead||isAI(P))return;const sig=T+'|'+P.name+'|'+(P.queue||[]).filter(q=>q.type==='burn'||q.type==='pivot').map(q=>q.type+(q.a||q.dir)).join(',');if(sig===_wmSig)return;_wmSig=sig;
   for(const x of alive())if(isAI(x)&&own(x)&&x.order&&(x.order.k==='follow'||x.order.k==='cover')&&orderAnchor(x)===P){const r=aiDecide(x);x.queue=r.queue;x.fireChoice=r.fire}}
-{const _bh=buildHUD;buildHUD=function(){try{refreshWingmen()}catch(e){}return _bh.apply(this,arguments)}}
+function refreshMirrors(){if(phase!=='decide'||MP.role==='guest')return;try{mirrorAll(false)}catch(e){}}   /* ships mirroring you show your orders as their own planned moves while you are still giving them */
+{const _bh=buildHUD;buildHUD=function(){try{refreshWingmen()}catch(e){}refreshMirrors();return _bh.apply(this,arguments)}}
 
 /* Nov 27 (David): cinematic mode — only the sprites and the shooting on the map */
 let CINE=false;function toggleCine(){CINE=!CINE;document.body.classList.toggle('cine',CINE);const b=$('cinebtn');if(b){b.textContent=CINE?'🎬 Cinematic: on':'🎬 Cinematic';b.classList.toggle('aion',CINE)}const m=$('mobcine');if(m)m.classList.toggle('aion',CINE)}
