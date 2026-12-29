@@ -1521,7 +1521,7 @@ function aiSpinQueue(s,q,r,off=0){const want=q.reduce((a,x)=>a+(x.type==='pivot'
    a ship fires a side push when she wants at least a full push's worth of velocity to that side of her bow as it will stand (so a push never overshoots), the thrusters have a press left
    each way, and the energy is truly spare: nothing is taken from the orders already made, from this impulse's upkeep (shields, guns loading), from the point-defense bank, or from a gun still waiting to be loaded. A clean push if the bank
    can make one; a dirty one only when it cannot. */
-function aiPush(s,r){const Vd=s._Vd;if(!r||!r.queue||!Vd||typeof TUT!=='undefined'&&TUT||s.d.drone)return r;const q=r.queue;if(q.some(x=>x.type==='evade'||x.type==='push'))return r;
+function aiPush(s,r){const Vd=s._Vd;if(s._bandT===T)return r;   /* Dec 29: the band plan has already weighed every burn; no side pushes on top of it */if(!r||!r.queue||!Vd||typeof TUT!=='undefined'&&TUT||s.d.drone)return r;const q=r.queue;if(q.some(x=>x.type==='evade'||x.type==='push'))return r;
   const cap=pivCapU(s),used=d=>q.reduce((a,x)=>a+(x.type==='pivot'&&x.dir===d?(x.o||x.u||0):0),0);if(used(1)+2>cap+1e-6||used(-1)+2>cap+1e-6)return r;
   if(s.weapons.some((w,i)=>w.alive&&w.state==='idle'&&w.T.kind!=='missile'&&!(w.T.battery&&w.ammo<=0)&&!q.some(x=>x.type==='start'&&x.i===i)))return r;
   let bank=0,up=0;try{bank=STY.pdBank(s)||0}catch(e){}try{up=upkeepList(s).reduce((a,x)=>a+x.c,0)}catch(e){}const spare=s.E-q.reduce((a,x)=>a+(x.cost||0),0)-bank-up;   /* this impulse's upkeep (shields, guns loading) is paid first */
@@ -2602,6 +2602,78 @@ const STYLES={
   _kad(s,r,t,thr){const tv=STY.toward(t,s);if(s._km==null)s._km='kite';if(s._km==='kite'&&tv>=thr)s._km='stand';else if(s._km==='stand'&&tv<thr-3)s._km='kite';return s._km==='stand'?r:STYLES.kite(s,r,t,26)},
   _dadapt(s,r,t,thr){const tv=STY.toward(t,s);if(s._md==null)s._md=tv>thr?'stand':'adv';else if(s._md==='adv'&&tv>thr+1)s._md='stand';else if(s._md==='stand'&&tv<thr-1)s._md='adv';return s._md==='stand'?r:STYLES.adv10(s,r,t)}
 };
+/* Dec 29, 8:46 am (David, after flying the Dogahr Light Cruiser against the Albatross and the Early Heavy Cruiser against three Earthlings: "These games show how you win with a ship that has
+   superior firing range." — "Build it into the Dec 17 and the homunculus"): HOLDING THE BAND. One routine, used by the Dec 17 AI (plans 'band' and 'cross') and by the Homunculus.
+   The exchange: at every range, what one full volley of my guns is expected to do to him (as a share of his hull and shields) against what his does to me. A ship has a RANGE ADVANTAGE when the
+   range where that ratio is best lies beyond point-blank and is clearly better than anything it gets close in; the BAND is the stretch of ranges around it.
+   The flying, as he flew it — nothing here names a ship or a speed:
+     - Every impulse the ship tries each heading it could thrust on (twelve), one burn or two, for a short time, a long time or the whole look-ahead, and not thrusting at all; it carries
+       itself and every enemy in reach forward on each (an enemy that is thrusting at it is assumed to keep coming), and adds up the damage it would deal and take along the way. It flies the
+       one with the best ratio of dealt to taken. Energy put into the engines is charged at what it would have done through the guns, so it burns only as much as holding the band is worth:
+       an enemy that loiters in the band is shot at from where the ship stands; an enemy that charges is given a pass as far off and as short as thrust can make it, and is then run ahead of.
+     - Thrust begins on the first impulse, while the ship is still turning. Guns count only when they bear, so the stern is never turned to the enemy just to run.
+     - When not thrusting, the ship turns the heading that brings the most guns onto him, so the bow guns reload in the lull and are used when he comes in.
+     - A ship with guns on both sides rolls and keeps rolling, so each side's guns come onto him in turn.
+     - One jink, on the impulse his loaded punch comes into the range where it would land.
+     - Every gun that bears with a fair chance fires the moment it is loaded; none waits for a volley.
+   The same sum flown by the OUT-RANGED ship ('cross') takes it through the enemy's band at full thrust instead of leaving it to loiter there. AIV.band=0 switches both plans off (tests). */
+const BAND={RM:30,
+  wd(x,w,r,tg){const W=w.T;if(!w.alive||W.kind==='missile'||!W.acc)return 0;const k=accK(x,W.acc);if(!ACC[k])return 0;const a=Math.max(0,accAt(k,r)-((tg&&tg.d.evade)||0));
+    return W.kind==='torp'?a*2*W.perTurn*3*(W.dmgMul||1):W.kind==='lance'?a*(W.dmgR?W.dmgR[Math.min(Math.round(r),W.dmgR.length-1)]:(W.dmg||0)):W.rf?a*(W.sd??(W.dmg||0)/2)*W.rf:a*(W.dmg||0)},
+  hp:x=>Math.max(1,(x.hull||0)+(x.shield||0)),
+  // what one full volley of x's guns is expected to do to tg at each range, as a share of what tg has left
+  vol(x,tg){const c=x._bvol;if(c&&c.T===T&&c.tg===tg)return c.v;const v=[],h=BAND.hp(tg);for(let r=0;r<=BAND.RM;r++){let a=0;for(const w of x.weapons)a+=BAND.wd(x,w,Math.max(1,r),tg);v.push(a/h)}x._bvol={T,tg,v};return v},
+  // the same, split in two: guns that cycle every turn, and the punch that is thrown once (torpedoes, weighted by how far they are charged or could charge in the look-ahead)
+  split(x,tg,H){const c=x._bsp;if(c&&c.T===T&&c.tg===tg&&c.H===H)return c;const g=[],p=[],h=BAND.hp(tg);for(let r=0;r<=BAND.RM;r++){let a=0,b=0;for(const w of x.weapons){const v=BAND.wd(x,w,Math.max(1,r),tg);if(!v)continue;
+      if(w.T.kind==='torp')b+=v*Math.min(1,torpStored(w)/(w.T.perTurn*3)+H/(6*IMP));else a+=v}g.push(a/h);p.push(b/h)}return x._bsp={T,tg,H,g,p}},
+  // the best range and the band around it; adv = a range advantage (the best range is beyond point-blank and half again better than anything inside 3 hexes)
+  find(s,t){const c=s._bf;if(c&&c.T===T&&c.t===t)return c;const my=BAND.vol(s,t),his=BAND.vol(t,s),reg=.1*Math.max(...his)+1e-6,q=r=>my[r]/(his[r]+reg);
+    let R=1,bq=-1;for(let r=1;r<=BAND.RM;r++){const v=q(r);if(v>bq+1e-9){bq=v;R=r}}let lo=R,hi=R;while(lo>1&&q(lo-1)>=bq*.6)lo--;while(hi<BAND.RM&&q(hi+1)>=bq*.6)hi++;
+    let cq=0;for(let r=1;r<=3;r++)cq=Math.max(cq,q(r));const o={T,t,R,lo,hi,q:bq,cq,my,his,reg,adv:R>3&&my[R]>0&&bq>=1.5*cq};s._bf=o;return o},
+  // an enemy's thrust over the last impulse (hexes a turn), from its change of velocity
+  track(e){const v=hp(e.vq,e.vr);if(!e._bv||e._bv.T<T){const p=e._bv;e._ba=p&&p.T===T-1?{x:(v.x-p.x)/HS,y:(v.y-p.y)/HS}:{x:0,y:0};e._bv={T,x:v.x,y:v.y}}return e._ba},
+  fly(s,r,t,o){o=o||{};const B=BAND.find(s,t),M=s._bh&&s._bh.t===t?s._bh:(s._bh={t,jT:-99,ph:''}),g=STY.geo(s,t),ht=BAND.hp(t);s._bandT=T;
+    const P0=s.px||hp(s.q,s.r),V0=hp(s.vq,s.vr);
+    const E0=enemiesOf(s).filter(e=>e.n==null&&(e===t||hexDist(e,s)<=BAND.RM)).map(e=>{const p=e.px||hp(e.q,e.r),v=hp(e.vq,e.vr),a=BAND.track(e),am=Math.hypot(a.x,a.y);
+      return{e,x:p.x/HS,y:p.y/HS,vx:v.x/HS,vy:v.y/HS,ax:a.x,ay:a.y,am,to:am>.2&&a.x*(P0.x-p.x)+a.y*(P0.y-p.y)>0}});
+    // my guns: what each does at each range, and where it bears
+    const G=s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&w.T.kind!=='torp'&&w.T.acc&&ARCS[w.arc]).map(w=>{const tb=[];for(let d=0;d<=BAND.RM;d++)tb.push(BAND.wd(s,w,Math.max(1,d),t)/ht);return{c:ARCS[w.arc][0]*D2R,hw:ARCS[w.arc][1]*D2R,tb,E:w.T.kind==='torp'?w.T.perTurn*3:(w.T.cost||0)}});
+    const sides=G.some(x=>x.hw<Math.PI&&x.c<-.01)&&G.some(x=>x.hw<Math.PI&&x.c>.01),rolling=rollOn()&&(o.roll||sides)&&!AIV.bandNoRoll&&Math.max(rollCap(s,1),rollCap(s,-1))>0;
+    const bears=(x,b)=>x.hw>=Math.PI||Math.abs(norm(b-x.c))<=x.hw+1e-6||rolling&&Math.abs(norm(-b-x.c))<=x.hw+1e-6,at=(d,b)=>{let a=0;for(const x of G)if(bears(x,b))a+=x.tb[d];return a};
+    let cb=0,cv=-1;for(const c of [0,60,-60,90,-90,120,-120]){const v=at(B.R,c*D2R)-Math.abs(c)*1e-6;if(v>cv){cv=v;cb=c*D2R}}const coast=[];for(let d=0;d<=BAND.RM;d++)coast.push(at(d,cb));
+    const volE=G.reduce((a,x)=>a+x.E,0)||1,perE=B.my[B.R]/volE,mp=maxPiv(s),acc=aiAcc(s),bc=burnCost(s,'F');
+    // energy is charged only when it is short: what the bank and the reactor hold beyond keeping every gun loading (and the generator running) is free to burn
+    let need=0;try{need=upkeepList(s).filter(u=>u.lab==='Gen'||u.lab==='Dark'||/hold/.test(u.lab)).reduce((a,u)=>a+u.c,0)}catch(e){}for(const w of s.weapons)if(w.alive&&w.T.kind!=='missile'&&!w.T.battery)need+=w.T.kind==='torp'?w.T.perTurn/IMP:(wDr(s,w)||0);const spare=income(s)-need;
+    const H=Math.max(2*IMP,Math.min(5*IMP,Math.round(Math.sqrt(2*Math.abs(g.d-B.R)*IMP/Math.max(1,acc)))+IMP));for(const e of E0)e.sp=BAND.split(e.e,s,H);const myP=BAND.split(s,t,H).p;
+    const sim=(wf,b,n)=>{let x=P0.x/HS,y=P0.y/HS,vx=V0.x/HS,vy=V0.y/HS,f=s.f,num=0,den=0;const en=E0.map(e=>({x:e.x,y:e.y,vx:e.vx,vy:e.vy,e,m:BAND.RM}));
+      for(let k=1;k<=H;k++){const burn=b>0&&k<=n;
+        if(burn){const df=((wf-f+18)%12)-6;f=(f+Math.sign(df)*Math.min(Math.abs(df),mp)+12)%12;const a=fAng(f);vx+=Math.cos(a)*b;vy+=Math.sin(a)*b}
+        x+=vx/IMP;y+=vy/IMP;
+        for(const q of en){const e=q.e;if(e.am>.2){if(e.to){const dx=x-q.x,dy=y-q.y,dd=Math.hypot(dx,dy)||1;q.vx+=dx/dd*e.am;q.vy+=dy/dd*e.am}else{q.vx+=e.ax;q.vy+=e.ay}}q.x+=q.vx/IMP;q.y+=q.vy/IMP;
+          const d=Math.min(BAND.RM,Math.round(Math.hypot(q.x-x,q.y-y)));den+=e.sp.g[d];if(d<q.m)q.m=d;if(e.e===t)num+=burn?at(d,norm(Math.atan2(q.y-y,q.x-x)-fAng(f))):coast[d]}}
+      let pn=0,pdn=0;for(const q of en){pdn+=q.e.sp.p[q.m];if(q.e.e===t)pn=myP[q.m]}   // the punch lands once, at the closest the two ships come
+      const nn=Math.min(n,H);return(num/IMP+pn-Math.max(0,nn*b*bc-Math.max(0,s.E+nn*spare))*perE)/((den+B.reg*H)/IMP+pdn)};
+    const C=[[s.f,0,0]];if(isFinite(bc))for(let w=0;w<12;w++)for(const b of acc>=2?[2,1]:acc>=1?[1]:[])for(const n of [2,4,IMP,H])C.push([w,b,n]);
+    let best=null;for(const c of C){const v=sim(c[0],c[1],c[2]);if(!best||v>best.v+1e-12)best={v,c}}
+    if(M.c&&M.cT===T-1&&M.c[1]>0&&M.c[2]>1){const pc=[M.c[0],M.c[1],M.c[2]-1],pv=sim(pc[0],pc[1],pc[2]);if(pv>=best.v-Math.abs(best.v)*.05)best={v:pv,c:pc}}   // a course once chosen is kept unless another is clearly better
+    M.c=best.c;M.cT=T;const wf=best.c[0],nb=best.c[2]>0?best.c[1]:0;M.ph=nb?'burn':'hold';M.R=B.R;
+    // one jink: at least half his punch is loaded, and at this range it would land at half its point-blank worth or better
+    let hl=0,hl1=0,ha1=0;for(const w of t.weapons){if(!w.alive||w.T.kind==='missile')continue;const p1=BAND.wd(t,w,1,s);ha1+=p1;if(w.T.kind==='torp'?torpStored(w)>=w.T.perTurn*2-1e-6:w.state==='ready'){hl+=BAND.wd(t,w,g.d,s);hl1+=p1}}
+    const rest=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade'&&q.type!=='roll'&&q.type!=='push'),pd=rest.filter(q=>q.type==='pd'),other=rest.filter(q=>q.type!=='pd');
+    let E=s.E-pd.reduce((a,q)=>a+(q.cost||0),0);const mv=[];
+    if(T-M.jT>=IMP)M.jN=0;   // he may hold his fire an impulse past the first jink, so a second is allowed on the next impulse; never more in a turn
+    const jink=!AIV.bandNoJink&&g.closing>0&&(M.jN||0)<2&&(T-M.jT>=IMP||T-M.jT===1)&&isFinite(evadeCost(s))&&E>=evadeCost(s)&&ha1>0&&hl1>=ha1*.5&&hl>=hl1*.5;
+    const legal=a=>{const q0=s.queue;s.queue=pd.concat(mv);try{return !!canQueue(s,a)}catch(e){return false}finally{s.queue=q0}};
+    s.rollWant=rolling?1:0;if(rolling&&!jink){const dir=Math.sign(s.rollSpin||0)||1;let cur=Math.abs(s.rollSpin||0);while(cur<2-1e-9){const u=Math.min(rollFull(s),2-cur),c=rollUCost(s,u,dir),a={type:'roll',dir,u,cost:c};if(!isFinite(c)||E<c||!legal(a))break;mv.push(a);E-=c;cur+=u}}
+    let f=s.f;
+    if(jink){mv.push({type:'evade',cost:evadeCost(s)});E-=evadeCost(s);M.jT=T;M.jN=(M.jN||0)+1}
+    else{const wfi=nb?wf:STY.facing(g.ang-bestBattery(s,t)*D2R),df=((wfi-f+18)%12)-6;for(let i=0;i<Math.min(Math.abs(df),mp);i++){const dir=Math.sign(df),c=pivotCost(s,dir);if(isFinite(c)&&E>=c){mv.push({type:'pivot',dir,cost:c});E-=c;f=(f+dir+12)%12}}
+      for(let i=0;i<Math.min(nb,acc);i++){if(isFinite(bc)&&E>=bc){mv.push({type:'burn',a:'F',cost:bc});E-=bc}}if(nb)s._thr=T}
+    r.queue=pd.concat(mv,other);
+    // guns: every loaded gun that will bear on the heading just ordered, with a fair chance, fires now
+    {const f0=s.f;s.f=f;try{const keep=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];return !w||w.T.kind==='missile'||w.T.kind==='torp'||inArc(s,w.arc,t)});
+      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(inArc(s,w.arc,t)&&hitP0(s,k,t)>=(AIV.bandP??.3))keep.push(k)});r.fire=keep}finally{s.f=f0}}
+    return r}};
 /* Dec 28, 8:24 pm (David: "Build the Homunculus. Put it in the game as Homunculus AI for me to face also"): THE HOMUNCULUS — an AI that flies the way David does, built from three of his
    battle records of Dec 28 (twice the Condor, killing Hamilton's and Jefferson's Dogahr Heavy Cruiser; once the Dogahr Heavy Cruiser, killing Jefferson's Condor). It is the game's own AI for gunnery,
    energy, shields, point defense and missiles, with his flying laid over it. His flying, as principles (nothing here names a ship or a speed):
@@ -2622,6 +2694,8 @@ const HOM={
   gunsUp:s=>s.weapons.every(w=>!w.alive||w.T.kind==='missile'||w.state==='ready'||(w.T.kind==='torp'&&torpStored(w)>=w.T.perTurn*3-1e-6)),
   whole:s=>HOM.gunsUp(s)&&(s.d.noShield||!(s.d.shield>0)||s.shield>=s.d.shield-.5),
   fly(s,r,t){const g=STY.geo(s,t),M=s._hom||(s._hom={ph:'in',was:false,side:0,shT:T,sh:s.shield,jT:-99});s.rollWant=1;
+    /* Dec 29 (David): with a range advantage the Homunculus holds its band the way he does (BAND.fly), still rolling; the moving circle below is left for when it has none */
+    if(AIV.band!==0){const Bd=BAND.find(s,t);if(Bd.adv){M.ph='band';M.R=Bd.R;return BAND.fly(s,r,t,{roll:1})}if(M.ph==='band')M.ph='in'}
     const A=s.px||hp(s.q,s.r),B=t.px||hp(t.q,t.r),V=hp(s.vq,s.vr),W=hp(t.vq,t.vr),ux=Math.cos(g.ang),uy=Math.sin(g.ang),rvx=(V.x-W.x)/HS,rvy=(V.y-W.y)/HS;   // my velocity relative to him, hexes a turn
     const R=HOM.range(s,t),o={face:g.ang,burns:0,tol:1},ttgI=g.closing>1?g.d/g.closing*IMP:99;M.R=R;   // ttgI: impulses to the merge
     if(R<=3){   // pass and extend
@@ -2651,6 +2725,7 @@ const HOM={
     r.queue=AIV.homLate?pd.concat(other,mv):pd.concat(mv,other);return r}};
 const isHom=s=>!!s&&(s.aiSel==='homunculus'||(!s.aiSel&&typeof agentAI!=='undefined'&&agentAI==='homunculus'));
 STYLES.homunculus=(s,r,t)=>HOM.fly(s,r,t);
+STYLES.band=(s,r,t)=>BAND.fly(s,r,t);STYLES.cross=(s,r,t)=>BAND.fly(s,r,t);   /* Dec 29: the Dec 17 AI's two range plans — holding its band, and crossing the enemy's */
 
 /* Dec 7 (David): two AI settings, one AI. Easy = the stock AI. Hard = the stock AI plus the piloting and energy principles below.
    No faction or hull tables: a ship works out its plan from its own numbers against its target's. */
@@ -2727,6 +2802,9 @@ STY.refuse=(s,t)=>{if(AIV.exOld)return STY.refuseOld(s,t);const near=STY.exch(s,
   for(let d=4;d<=R;d++){const n=net(d);if(n>bn){bn=n;bd=d}}const best=bd?STY.exch(s,t,bd):0;return{near,best,bd,ok:near<(AIV.obXw??1)&&best>=near*(AIV.obXk??1.25)&&bn>net(AIV.obXn??3)}};
 STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!w.T.noReload&&w.state!=='empty').length;if(!n)return 0;const rem=Math.max(0,n-.7*STY.launchers(b));return rem-R.pdHit*Math.min(rem,STY.pdGuns(b))};
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
+  /* Dec 29 (David): a ship with a range advantage over its target holds its band (BAND, above) — this comes before the strafe and the oblique attack, which it replaces wherever the test holds;
+     a gun ship whose target has the range advantage over IT crosses that band at full thrust instead of loitering in it. Torpedo ships keep the close pass. */
+  if(AIV.band!==0&&s.weapons.some(w=>w.alive&&w.T.kind!=='missile'&&w.T.acc)){if(BAND.find(s,t).adv)return 'band';if(aiRole(s)!=='close'&&BAND.find(t,s).adv)return 'cross'}
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
   if(AIV.kiteF&&!alone){/* Dec 17 (kiteF): a fleet whose combined waves leak holds the range open together */const tm=ships.filter(x=>!x.dead&&x.team===s.team&&!x.d.drone),lk=tm.reduce((a,x)=>a+Math.max(0,STY.kiteLeak(x,t)),0);if(lk>=K*(s._stPlan==='kite26'?.4:1))return 'kite26'}
@@ -2752,7 +2830,7 @@ STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&
    it waits for the closest approach if that shot, plus the one a cycle after it, is worth more than firing now plus the shot a cycle from now. A fixed forward gun counts nothing after the enemy has gone by.
    The enemy's track is its present velocity carried forward; the sum is done again every impulse, so a target that turns away is fired on at once. */
 function aiCPA(s,t){if(!t||!t.px||!s.px)return{ks:0,dm:t?hexDist(s,t):99,dk:()=>99};const V=hp(s.vq,s.vr),Wv=hp(t.vq,t.vr),rx=(t.px.x-s.px.x)/HS,ry=(t.px.y-s.px.y)/HS,vx=(Wv.x-V.x)/HS/IMP,vy=(Wv.y-V.y)/HS/IMP,dk=k=>Math.hypot(rx+vx*k,ry+vy*k);let ks=0,dm=dk(0);for(let k=1;k<=2*IMP+2;k++){const d=dk(k);if(d<dm-1e-9){dm=d;ks=k}}return{ks,dm,dk}}   // closest point of approach on present velocities: impulses from now, distance then
-function aiVolley(s,r){const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLvlOf(s);if(lvl<2||!avF('hf',s)||s.d.drone||!r||!r.fire||!r.fire.length)return r;
+function aiVolley(s,r){const F=s.d.faction[0],lvl=AIV['lvl'+F]??AIV.lvl??aiLvlOf(s);if(s._bandT===T)return r;   /* Dec 29: a ship holding its band fires each gun as it loads */if(lvl<2||!avF('hf',s)||s.d.drone||!r||!r.fire||!r.fire.length)return r;
   const t=s.target&&!s.target.dead?s.target:nearestEnemy(s);if(!t||t.n!=null||!t.px||!s.px)return r;
   const V=hp(s.vq,s.vr),Wv=hp(t.vq,t.vr),rx=(t.px.x-s.px.x)/HS,ry=(t.px.y-s.px.y)/HS,vx=(Wv.x-V.x)/HS/IMP,vy=(Wv.y-V.y)/HS/IMP,dk=k=>Math.hypot(rx+vx*k,ry+vy*k);
   let ks=0,dm=dk(0);for(let k=1;k<=2*IMP+2;k++){const d=dk(k);if(d<dm-1e-9){dm=d;ks=k}}if(ks<=0)return r;
@@ -2973,6 +3051,8 @@ function aiBudget7(s,r){const t=s.target;if(!t||t.dead||t.n!=null)return false;i
   for(const x of q){if(x.type==='pd'&&!s.d.pdKind){x.cost=pdU(s);if(avail>=pdU(s)&&E>=pdU(s)&&s.pd[x.i]&&s.pd[x.i].shots+s.pd[x.i].pending.length+out.filter(y=>y.type==='pd'&&y.i===x.i).length<PDCAP){take(x);avail-=pdU(s)}}
     else if((x.type==='reinf'||x.type==='repair')&&!waiting){const c=x.cost||0;if(avail>=c&&E>=c){take(x);avail-=c}}
     else if(!out.includes(x)&&!['gen','dc','dccancel','hold','pausew','pivot','start','burn','evade','pd','reinf','repair'].includes(x.type)){const c=x.cost||0;if(E>=c)take(x)}}
+  /* 7 (Dec 29, David: "fix ... leaving guns idle"): what is still left loads the guns that do NOT bear — until now only a gun that bore was started, so a ship turned away from its target banked the energy and met the enemy with its bow guns empty */
+  if(!holdLoads&&AIV.b7Idle!==0)s.weapons.forEach((w,i)=>{if(!gunW(w)||w.charging||!(w.state==='idle'||w.state==='paused')||out.some(x=>x.type==='start'&&x.i===i))return;const dr=wDr(s,w);if(avail>=dr){out.push({type:'start',i,cost:0});avail-=dr}});
   r.queue=out;return true}
 function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
   const threat=missiles.some(m=>!m.dead&&!m.dorm&&!m.intercept&&m.owner.team!==s.team&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=24)||enemiesOf(s).some(e=>hexDist(e,s)<=30&&e.weapons.some(w=>w.alive&&w.T.kind==='missile'&&w.ammo>0));
@@ -2980,7 +3060,14 @@ function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
   /* Nov 22 (David: 'the AI sucks at missile defense'): under missile threat, keep one full PD refill per turn out of the weapon-charging budget,
      and don't spend banked energy below a full PD refill plus a small reinforcement float (flag msDef2) */
   const pdLive=!s.d.pdKind?s.pd.filter(p=>p.alive).length:0,inb=missiles.some(m=>!m.dead&&!m.dorm&&!m.intercept&&m.target===s&&Math.hypot(m.px.x-s.px.x,m.px.y-s.px.y)/HS<=24),md2=AIV.msDef2&&inb&&pdLive;   // only while a wave is actually on its way (was: any enemy launcher in range — starved the guns all battle)
-  let rate=upkeepCost(s);const cap=income(s)-.75-(md2?pdLive*PDCAP*pdU(s)*AIV.msDef2/IMP:0);let E=s.E;const out=[];let dropBurn=false;
+  /* Dec 29 (David: "fix ... leaving guns idle"): THE POINT-DEFENSE RESERVE IS SIZED TO THE WAVE. It used to be a full reload of EVERY point-defense gun — held whenever the enemy had more
+     launchers, and held again on top of that while a wave was in flight — on a ship with twenty guns more than half the battery, and nothing else could start while it was not there (the
+     Albatross flew three turns with both torpedoes empty and 7-14 energy banked, its point defense fully loaded the whole time). Point defense still loads first and every missing shot is still
+     topped up first (pdNeed). What is kept back beyond that is the reload the enemy's NEXT wave can need — two shots a missile, no more than the guns that are left — less what the reactor
+     will make before that wave can arrive (the launchers' reload plus the flight): the loaded guns are what meets the wave in flight. AIV.pdFull=1 restores the old reserve. */
+  const wvL=e=>e.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&!((w.T.noReload||w.state==='empty')&&w.ammo<=0)).length,wvE=enemiesOf(s).filter(e=>wvL(e)>0),wvN=wvE.reduce((a,e)=>a+wvL(e),0);
+  const wvK=Math.min(99,...wvE.map(e=>STY.nextWave(e)+Math.floor(.5*Math.sqrt(2*hexDist(e,s)*IMP*IMP/R.msAcc)))),pdAll=pdLive*PDCAP*pdU(s),wvRe=AIV.pdFull?pdAll:Math.min(pdAll,2*wvN*pdU(s)),refill=AIV.pdFull?pdAll:Math.max(0,wvRe-Math.max(0,wvK-1)*income(s));
+  let rate=upkeepCost(s);const cap=income(s)-.75-(md2?wvRe*AIV.msDef2/IMP:0);let E=s.E;const out=[];let dropBurn=false;
   /* Nov 22 (David, fix 1): banked energy counts — a drain the reactor can't carry may still start if stored energy (above the PD reserve)
      covers the shortfall for that weapon's whole cycle. (The Dogahr Destroyer left its coilgun empty for 30 impulses sitting on 5 energy.) */
   /* Nov 22 (David): against a side with more missile launchers, point defense is the AI's first priority. It always keeps enough energy to
@@ -2990,15 +3077,15 @@ function aiBudget(s,r){const q=r.queue||[];if(!q.length&&!s.pd.length)return;
      so during the enemy's reload gap the PD reserve is released and the energy goes to the guns (flag pdGap) */
   const ml=x=>x.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&(AIV.pdGap?w.ammo>0&&w.state!=='reloading':(w.ammo>0||w.state==='reloading'))).length;
   const outL=AIV.pdPri&&pdLive>0&&(!AIV.mbr||inb||s.d.doctrine!=='alpha')&&(!AIV.pdGap||inb||enemiesOf(s).some(e=>ml(e)>0))&&enemiesOf(s).reduce((a,e)=>a+ml(e),0)>ships.filter(x=>!x.dead&&x.team===s.team).reduce((a,x)=>a+ml(x),0);
-  const resv=outL?pdNeed+pdLive*PDCAP*pdU(s):pdNeed;
+  const resv=outL?pdNeed+refill:pdNeed;
   if(outL&&s.E<resv)s.weapons.forEach((w,i)=>{if(w.alive&&w.charging&&w.T.kind!=='torp'&&(drains(w)||w.T.kind==='ap')&&!q.some(x=>x.type==='pausew'&&x.i===i))q.push({type:'pausew',i,cost:0})});
-  let bank=Math.max(0,s.E-resv-(md2?pdLive*PDCAP*pdU(s)+4*AIV.msDef2:0));
+  let bank=Math.max(0,s.E-resv-(md2?(AIV.pdFull?pdAll:outL?0:refill)+4*AIV.msDef2:0));
   if(s.torpQuit){for(let k=q.length-1;k>=0;k--){const x=q[k];if(x.type==='start'&&s.weapons[x.i]&&s.weapons[x.i].T.kind==='torp')q.splice(k,1)}
     s.weapons.forEach((w,i)=>{if(w.alive&&w.T.kind==='torp'&&w.charging&&!q.some(x=>x.type==='hold'&&x.i===i))q.push({type:'hold',i,cost:0})})}
   for(const x of q){
     if(x.type==='start'){const w=s.weapons[x.i];const n=w?(w.T.kind==='ap'?AP_IMP:w.T.kind==='torp'?IMP:cycleImp(s,w)):0;const dr=w&&w.T.rf?wDr(s,w):w&&(drains(w)||w.T.kind==='ap')?w.T.cost/n:w&&w.T.kind==='torp'?w.T.perTurn/IMP:0;
       if(dr&&outL&&w.T.kind!=='torp'&&s.E<resv+2*dr)continue;
-      if(dr){const over=Math.max(0,rate+dr-cap)-Math.max(0,rate-cap);if(over>1e-9){const need=over*n;if(!AIV.bank||bank<need-1e-9)continue;bank-=need}rate+=dr;out.push(x);continue}}
+      if(dr){const over=Math.max(0,rate+dr-cap)-Math.max(0,rate-cap);if(over>1e-9){const need=over*(w.T.kind==='torp'||AIV.bankCycle?n:1);   /* Dec 29: a gun that pauses keeps its charge, so it may start whenever the bank covers the coming impulse — it no longer waits until the bank could carry its whole cycle (a frigate sat on 5 energy for 13 impulses with its coilgun empty). Torpedoes cost energy to hold part-charged, so they still wait for the whole cycle. */if(!AIV.bank||bank<need-1e-9)continue;bank-=need}rate+=dr;out.push(x);continue}}
     if(x.type==='pd'||x.type==='gen'||x.type==='dc'||x.type==='dccancel'||x.type==='hold'||x.type==='pausew'){out.push(x);E-=x.cost||0;continue}
     const c=x.cost||0;
     if(x.type==='burn'&&dropBurn){dropBurn=false;continue}
@@ -3025,9 +3112,9 @@ function dogWave(s,t,n,d){if(!n)return 0;const seen=scanWeapons(t,s.team);
    For each of the four attitudes it adds up the guns that would bear on the target from the heading it has just ordered (a loaded gun counts in full, one loading 3/4, an idle one half;
    outside its own computer range guns count a quarter, as preparation) and the PD screens that would bear on the inbound wave (each screen is worth one missile, 10 damage, on the share of the wave it covers).
    It rolls one step toward the best attitude when that is worth at least 20% more than staying (and at least half of its smallest gun), it can pay, and it has not rolled in the last 3 impulses. Energy rules downstream still decide whether the roll is paid for. */
-function aiRoll(s,r){if(s.d.drone)return;{const q0=r.queue=r.queue||[];if(s.rollSpin){/* already rolling: once the quarter-turn it wanted has happened, burn the other way to stop */const su=Math.min(Math.abs(s.rollSpin),rollFull(s)),cs=rollUCost(s,su);if(!s.rollWant&&isFinite(cs)&&!q0.some(x=>x.type==='roll')&&s.E-q0.reduce((a,x)=>a+(x.cost||0),0)>=cs)q0.push({type:'roll',dir:-Math.sign(s.rollSpin),u:su,cost:cs});return}
+function aiRoll(s,r){if(s.d.drone)return;if(s._bandT===T&&(s.rollWant||!s.rollSpin))return;   /* Dec 29: a ship holding its band rolls (or not) by that plan; this only stops a roll the plan no longer wants */{const q0=r.queue=r.queue||[];if(s.rollSpin){/* already rolling: once the quarter-turn it wanted has happened, burn the other way to stop */const rd=-Math.sign(s.rollSpin),su=Math.min(Math.abs(s.rollSpin),rollCap(s,rd)),cs=su>1e-9?rollUCost(s,su,rd):Infinity;   /* Dec 29: only as much stop burn as that pair of thrusters can still make (it asked for a full burn from thrusters that were gone, and the order was refused every impulse) */if(!s.rollWant&&isFinite(cs)&&!q0.some(x=>x.type==='roll')&&s.E-q0.reduce((a,x)=>a+(x.cost||0),0)>=cs)q0.push({type:'roll',dir:-Math.sign(s.rollSpin),u:su,cost:cs});return}
     /* Dec 14: the AI still thinks in quarter turns. A ship left between quarters (handed over by a player) first rolls to the nearest one. */
-    if(!Number.isInteger(s.roll||0)){const dir=Math.round(s.roll)>s.roll?1:-1,c1=rollUCost(s,1);if(isFinite(c1)&&!q0.some(x=>x.type==='roll'||x.type==='evade')&&s.E-q0.reduce((a,x)=>a+(x.cost||0),0)>=c1){q0.push({type:'roll',dir,u:1,cost:c1});s.rollWant=1}return}}
+    if(!Number.isInteger(s.roll||0)){const dir=Math.round(s.roll)>s.roll?1:-1,u1=Math.min(1,rollCap(s,dir)),c1=u1>1e-9?rollUCost(s,u1,dir):Infinity;   /* Dec 29: no more than those thrusters can still burn */if(isFinite(c1)&&!q0.some(x=>x.type==='roll'||x.type==='evade')&&s.E-q0.reduce((a,x)=>a+(x.cost||0),0)>=c1){q0.push({type:'roll',dir,u:u1,cost:c1});s.rollWant=1}return}}
   if(!rollReady(s)||T-(s.lastRollT??-99)<(AIV.rollGap??3))return;const c=rollCost(s);if(!isFinite(c)||axSum(s)>0)return;   /* Dec 26: the AI does not start a roll on damaged axial thrusters — it might not be able to stop it */const q=r.queue=r.queue||[];if(q.some(x=>x.type==='roll'))return;
   const t=s.target;if(!t||t.dead||s.E-q.reduce((a,x)=>a+(x.cost||0),0)<c)return;
   /* Dec 12 (the Rotation script): a roll is two burns, one to start and one to stop. It is paid for out of energy the weapons do not need: after both burns the ship must still hold what it takes to finish loading every gun, torpedo and PD mount that is not ready. */
