@@ -2695,6 +2695,7 @@ const HOM={
   whole:s=>HOM.gunsUp(s)&&(s.d.noShield||!(s.d.shield>0)||s.shield>=s.d.shield-.5),
   fly(s,r,t){const g=STY.geo(s,t),M=s._hom||(s._hom={ph:'in',was:false,side:0,shT:T,sh:s.shield,jT:-99});s.rollWant=1;
     /* Dec 29 (David): with a range advantage the Homunculus holds its band the way he does (BAND.fly), still rolling; the moving circle below is left for when it has none */
+    if(AIV.side!==0&&SSTEP.test(s,t)){M.ph='side';return SSTEP.fly(s,r,t,{roll:1})}if(M.ph==='side')M.ph='in';   /* Dec 29, 6:05 pm: his Dogahr play (SSTEP, below) replaces the moving circle wherever its test holds */
     if(AIV.band!==0){const Bd=BAND.find(s,t);if(Bd.adv){M.ph='band';M.R=Bd.R;return BAND.fly(s,r,t,{roll:1})}if(M.ph==='band')M.ph='in'}
     const A=s.px||hp(s.q,s.r),B=t.px||hp(t.q,t.r),V=hp(s.vq,s.vr),W=hp(t.vq,t.vr),ux=Math.cos(g.ang),uy=Math.sin(g.ang),rvx=(V.x-W.x)/HS,rvy=(V.y-W.y)/HS;   // my velocity relative to him, hexes a turn
     const R=HOM.range(s,t),o={face:g.ang,burns:0,tol:1},ttgI=g.closing>1?g.d/g.closing*IMP:99;M.R=R;   // ttgI: impulses to the merge
@@ -2723,9 +2724,59 @@ const HOM={
     else{let f=s.f;const wf=STY.facing(o.face),df=((wf-f+18)%12)-6;for(let i=0;i<Math.min(Math.abs(df),maxPiv(s));i++){const dir=Math.sign(df),c=pivotCost(s,dir);if(isFinite(c)&&E>=c){mv.push({type:'pivot',dir,cost:c});E-=c;f=(f+dir+12)%12}}
       if(Math.abs(((wf-f+18)%12)-6)<=o.tol)for(let i=0;i<Math.min(o.burns,aiAcc(s));i++){const c=burnCost(s,'F');if(isFinite(c)&&E>=c){mv.push({type:'burn',a:'F',cost:c});E-=c}}}
     r.queue=AIV.homLate?pd.concat(other,mv):pd.concat(mv,other);return r}};
+/* Dec 29, 6:05 pm (David: "Why are none of you able to mimic my Dogahr strategy?" — "My Dogahr CL win against the Albatross employs the same strategy" — "Prioritize implementing my Dogahr strategy into Dec 17"):
+   THE SIDESTEP — how he flies a gun ship against an enemy whose damage is a punch thrown once along the bow (torpedoes). From his two wins of Dec 28 (Dogahr Heavy Cruiser v Jefferson's Condor,
+   Dogahr Light Cruiser v the Albatross), whose first four impulses are the same orders. As principles — nothing names a ship, a speed or a faction:
+     1. SIDESTEP. When he comes at me with that punch charging, turn across his line of approach and burn the main engines flat out on ONE heading (away from where he would pass), so the ranges
+        bottom out wide instead of at point-blank. No side thrusters, no circling: the whole ship is turned and the speed is built in a straight line.
+     2. MAKE HIM MISS. Evasive maneuvers on the impulse before the closest approach (and the next, if he holds his fire).
+     3. PUNISH THE OVERSHOOT. The moment the range opens, the bow goes back on him for the bow guns while he is carried past, and every gun that bears fires.
+     4. HOLD AND COAST. Then hold the range where my guns beat his by most (the band, if there is a range advantage), burning only when a turn's coasting would leave it — the energy goes to the guns.
+        The bow is on him only while a bow gun is loaded; otherwise the best battery faces him.
+     5. When he comes round and charges again, sidestep again.
+   The test (SSTEP.test): his one-shot punch is bigger than mine and worth at least half a turn of his guns, and I am a gun ship (my guns out-do my own punch). */
+const SSTEP={
+  // the punch at full charge (what the ship can throw, not what it holds this impulse — the plan must not lapse the moment he has fired) and one turn of the guns that cycle, both at point-blank, as shares of the target
+  pg(x,tg){let p=0,g=0;for(const w of x.weapons){const v=BAND.wd(x,w,1,tg);if(w.T.kind==='torp')p+=v;else g+=v}const h=BAND.hp(tg);return{p:p/h,g:g/h}},
+  test(s,t){const c=s._sdT;if(c&&c.T===T&&c.t===t)return c.v;const m=SSTEP.pg(s,t),h=SSTEP.pg(t,s);
+    const v=h.p>m.p+1e-9&&2*h.p>=h.g&&m.g>0&&m.g>m.p&&s.weapons.some(w=>w.alive&&(w.T.kind==='beam'||w.T.kind==='slug'));s._sdT={T,t,v};return v},
+  fly(s,r,t,o){o=o||{};const g=STY.geo(s,t),B=BAND.find(s,t),M=s._sd&&s._sd.t===t?s._sd:(s._sd={t,ph:'hold',jT:-99,jN:0});s._bandT=T;
+    const A=s.px||hp(s.q,s.r),Bp=t.px||hp(t.q,t.r),V=hp(s.vq,s.vr),W=hp(t.vq,t.vr),rx=(Bp.x-A.x)/HS,ry=(Bp.y-A.y)/HS,rvx=(W.x-V.x)/HS,rvy=(W.y-V.y)/HS,d=Math.hypot(rx,ry)||1e-6,rv2=rvx*rvx+rvy*rvy;   // him from me, hexes; his velocity relative to mine, hexes a turn
+    const closing=-(rx*rvx+ry*rvy)/d,hisApp=-(W.x*rx+W.y*ry)/HS/d,tc=rv2>1e-9?Math.max(0,-(rx*rvx+ry*rvy)/rv2):0,mx=rx+rvx*tc,my=ry+rvy*tc,cpa=Math.hypot(mx,my);   // tc: turns to the closest approach as both ships fly now; (mx,my): where he is from me then
+    const R=B.adv?B.R:HOM.range(s,t),lo=B.adv?B.lo:Math.max(1,R-2),hi=B.adv?B.hi:R+2;M.R=R;
+    const ah=Math.max(1,aiAcc(t))*IMP,c0=Math.max(0,closing),tArr=(-c0+Math.sqrt(c0*c0+2*ah*d))/ah;   // how soon he could be on me under full thrust, turns
+    const torps=t.weapons.filter(w=>w.alive&&w.T.kind==='torp'),charged=torps.some(w=>torpStored(w)+w.T.perTurn*tArr>=w.T.perTurn-1e-6),coming=closing>0&&hisApp>=closing/2;
+    if(M.ph!=='cross'){if(!AIV.sideNoCross&&torps.length&&coming&&charged&&cpa<lo&&tArr<=3){M.ph='cross';
+        if(cpa>.5)M.ca=Math.atan2(-my,-mx);else{const a=Math.atan2(rvy,rvx),f0=fAng(s.f);M.ca=Math.abs(norm(a+Math.PI/2-f0))<=Math.abs(norm(a-Math.PI/2-f0))?a+Math.PI/2:a-Math.PI/2}}}
+    else if(!coming)M.ph='hold';
+    if(M.ph==='hold'&&B.adv&&!AIV.sideOwnHold)return BAND.fly(s,r,t,o);
+    const G=s.weapons.filter(w=>w.alive&&w.T.kind!=='missile'&&w.T.kind!=='torp'&&w.T.acc&&ARCS[w.arc]).map(w=>({c:ARCS[w.arc][0]*D2R,hw:ARCS[w.arc][1]*D2R}));
+    const sides=G.some(x=>x.hw<Math.PI&&x.c<-.01)&&G.some(x=>x.hw<Math.PI&&x.c>.01),rolling=rollOn()&&(o.roll||sides)&&!AIV.bandNoRoll&&Math.max(rollCap(s,1),rollCap(s,-1))>0;
+    const mp=maxPiv(s),acc=aiAcc(s),bc=burnCost(s,'F'),bar=AIV.bandP??.3;let wfi,nb=0,tol=1;
+    if(M.ph==='cross'){wfi=STY.facing(M.ca);nb=acc;tol=2}
+    else{   // hold: where a turn's coasting leaves him, and the burn that would put that on the range I want
+      const px=rx+rvx,py=ry+rvy,d1=Math.hypot(px,py)||1e-6,k=d1<lo||d1>hi?1-R/d1:0,ex=px*k,ey=py*k,em=Math.hypot(ex,ey);
+      const bow=s.weapons.some(w=>{if(!w.alive||w.T.kind==='missile'||String(w.arc||'')[0]!=='S'||w.state!=='ready')return false;const K=accK(s,w.T.acc);return !!ACC[K]&&accAt(K,g.d)-(t.d.evade||0)>=bar});
+      if(bow){wfi=STY.facing(g.ang);if(em>=1){nb=Math.min(acc,Math.ceil(em));if(Math.abs(((STY.facing(Math.atan2(ey,ex))-wfi+18)%12)-6)>1)nb=0}}
+      else if(em>=1){wfi=STY.facing(Math.atan2(ey,ex));nb=Math.min(acc,Math.ceil(em))}
+      else wfi=STY.facing(g.ang-bestBattery(s,t)*D2R)}
+    const rest=r.queue.filter(q=>q.type!=='burn'&&q.type!=='pivot'&&q.type!=='evade'&&q.type!=='roll'&&q.type!=='push'),pd=rest.filter(q=>q.type==='pd'),other=rest.filter(q=>q.type!=='pd');
+    let E=s.E-pd.reduce((a,q)=>a+(q.cost||0),0);const mv=[];
+    if(T-M.jT>=IMP)M.jN=0;
+    const jink=!AIV.bandNoJink&&M.ph==='cross'&&tc*IMP<=(AIV.sideJk??1.5)&&(M.jN||0)<2&&(T-M.jT>=IMP||T-M.jT===1)&&isFinite(evadeCost(s))&&E>=evadeCost(s)&&torps.some(w=>torpStored(w)>=w.T.perTurn-1e-6);
+    const legal=a=>{const q0=s.queue;s.queue=pd.concat(mv);try{return !!canQueue(s,a)}catch(e){return false}finally{s.queue=q0}};
+    s.rollWant=rolling?1:0;if(rolling&&!jink){const dir=Math.sign(s.rollSpin||0)||1;let cur=Math.abs(s.rollSpin||0);while(cur<2-1e-9){const u=Math.min(rollFull(s),2-cur),c=rollUCost(s,u,dir),a={type:'roll',dir,u,cost:c};if(!isFinite(c)||E<c||!legal(a))break;mv.push(a);E-=c;cur+=u}}
+    let f=s.f;
+    if(jink){mv.push({type:'evade',cost:evadeCost(s)});E-=evadeCost(s);M.jT=T;M.jN=(M.jN||0)+1}
+    else{const df=((wfi-f+18)%12)-6;for(let i=0;i<Math.min(Math.abs(df),mp);i++){const dir=Math.sign(df),c=pivotCost(s,dir);if(isFinite(c)&&E>=c){mv.push({type:'pivot',dir,cost:c});E-=c;f=(f+dir+12)%12}}
+      if(nb&&Math.abs(((wfi-f+18)%12)-6)<=tol){for(let i=0;i<nb;i++){if(isFinite(bc)&&E>=bc){mv.push({type:'burn',a:'F',cost:bc});E-=bc}}s._thr=T}}
+    r.queue=pd.concat(mv,other);
+    {const f0=s.f;s.f=f;try{const keep=(r.fire||[]).filter(k=>{if(k[0]!=='w')return true;const w=s.weapons[+k.slice(1)];return !w||w.T.kind==='missile'||w.T.kind==='torp'||inArc(s,w.arc,t)});
+      s.weapons.forEach((w,i)=>{const k='w'+i;if(!w.alive||w.state!=='ready'||w.T.battery||(w.T.kind!=='beam'&&w.T.kind!=='slug')||keep.includes(k))return;if(inArc(s,w.arc,t)&&hitP0(s,k,t)>=bar)keep.push(k)});r.fire=keep}finally{s.f=f0}}
+    return r}};
 const isHom=s=>!!s&&(s.aiSel==='homunculus'||(!s.aiSel&&typeof agentAI!=='undefined'&&agentAI==='homunculus'));
 STYLES.homunculus=(s,r,t)=>HOM.fly(s,r,t);
-STYLES.band=(s,r,t)=>BAND.fly(s,r,t);STYLES.cross=(s,r,t)=>BAND.fly(s,r,t);   /* Dec 29: the Dec 17 AI's two range plans — holding its band, and crossing the enemy's */
+STYLES.side=(s,r,t)=>SSTEP.fly(s,r,t);STYLES.band=(s,r,t)=>BAND.fly(s,r,t);STYLES.cross=(s,r,t)=>BAND.fly(s,r,t);   /* Dec 29: the Dec 17 AI's two range plans — holding its band, and crossing the enemy's */
 
 /* Dec 7 (David): two AI settings, one AI. Easy = the stock AI. Hard = the stock AI plus the piloting and energy principles below.
    No faction or hull tables: a ship works out its plan from its own numbers against its target's. */
@@ -2804,6 +2855,7 @@ STY.kiteLeak=(a,b)=>{const n=a.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&
 STY.plan=(s,t)=>{const my=STY.kiteLeak(s,t),alone=!ships.some(x=>x!==s&&!x.dead&&x.team===s.team),K=AIV.kiteLeak??1.2;
   /* Dec 29 (David): a ship with a range advantage over its target holds its band (BAND, above) — this comes before the strafe and the oblique attack, which it replaces wherever the test holds;
      a gun ship whose target has the range advantage over IT crosses that band at full thrust instead of loitering in it. Torpedo ships keep the close pass. */
+  if(AIV.side!==0&&SSTEP.test(s,t))return 'side';   /* Dec 29, 6:05 pm (David's Dogahr play): a gun ship facing an enemy whose damage is a one-shot bow punch sidesteps the charge, punishes the overshoot, then holds its range (SSTEP, below) — before everything else */
   if(AIV.band!==0&&s.weapons.some(w=>w.alive&&w.T.kind!=='missile'&&w.T.acc)){if(BAND.find(s,t).adv)return 'band';if(aiRole(s)!=='close'&&BAND.find(t,s).adv)return 'cross'}
   /* Dec 7 evening: the kite is OFF (AIV.kite=1 brings it back). With the new gunnery and energy rules the Dogahr Heavy Cruiser does better standing and fighting than running, in every pairing
      tested at 100-200 games: against the Dec 6 Condor 84% standing v 66% kiting; against the Dec 7 Condor, which now runs a kiter down, 62% v 39%. */
