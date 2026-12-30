@@ -1150,10 +1150,13 @@ function sysHit(t,x){let msg;(t.damaged=t.damaged||[]).push(x);
   log(`${t.name}: ${msg}`,t.isPlayer?'bad':'good',{s:ships.indexOf(t),g:`${t.name}: system damaged (out of scan range)`});if(own(t)&&!t.ai&&dcTeams(t)-(t.dc||[]).length>0){dcEvt.push(t.name);dcHide=''}}
 /* Nov 21 (David): a 3rd burn in one impulse is a critical burn — the burn happens, and the main engine takes one hit (as a system hit: one hull point) */
 function critBurn(s){const box=(s.boxes||[]).find(x=>x.k==='eng');log(`${s.name}: CRITICAL BURN — main engine overloaded`,own(s)?'bad':'good');if(!box)return;s.boxes.splice(s.boxes.indexOf(box),1);if(s.hull>1)s.hull-=1;sysHit(s,box)}
-// ---- damage control: teams repair one damaged system each; a repair takes two turns (Nov 21). Cruisers have 2 teams, small ships 1 ----
+// ---- damage control: teams repair one damaged system each; a repair takes two turns (Nov 21; thrusters and coded PD guns one turn). Cruisers have 2 teams, small ships 1 ----
 const dcTeams=s=>s.d.dcTeams||(s.d.big?2:1);
 /* Nov 21 (David): repairs take two turns; a reactor job brings 10% of full output (rounded up) back online */
 const DC_TIME=2*IMP;
+/* Dec 30, 12:40 pm (David): "Make thruster repairs a one-turn, rather than two-turn, affair." — a thruster (fore, any of the four side thrusters, any of the four roll thrusters) is back in one turn,
+   like a PD gun on a ship with a 3D model; everything else (main engine, weapons, sensors, reactor) still takes two. For every ship, players and AI alike. */
+const dcTime=(s,x)=>x.k==='pd'&&s.pd[x.i]&&s.pd[x.i].G||/^thr/.test(x.k)?IMP:DC_TIME;
 const reaPct=s=>Math.round(100*s.reactor/(s.reactor0||1));
 const reaPer=s=>Math.ceil(REA_N(s)*.1-1e-9);   /* a reactor job restores 10% of the boxes, rounded up */
 const reaJobs=s=>(s.dc||[]).filter(j=>j.box.k==='rea').length+s.queue.filter(q=>q.type==='dc'&&(s.damaged||[]).some(b=>b.id===q.id&&b.k==='rea')).length;
@@ -1696,7 +1699,7 @@ function applyQueue(s){const bst={n:0,f:0};const SP=spinOn();s.thrQ=[];
     else if(a.type==='sdx'){if(s.sdT!=null){s.sdT=null;if(fr(s))log(`${s.name}: self-destruct cancelled`,'dim')}}
     else if(a.type==='gen'){const on=genLvl(s)>0;s.gen={lvl:a.lvl,from:on&&a.lvl>0?s.gen.from:T+1};s.genLvl=a.lvl;if(a.lvl<1){s.shield=Math.min(s.shield,s.d.shield*a.lvl);s.reinf=[]}}   // renewing while running extends seamlessly
     else if(a.type==='reinf'){s.reinf.push({amt:a.n,exp:T+IMP});if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
-    else if(a.type==='dc'){const x=s.damaged.find(b=>b.id===a.id);if(x&&!s.dc.some(j=>j.box===x)&&s.dc.length<dcTeams(s))s.dc.push({box:x,done:T+(x.k==='pd'&&s.pd[x.i]&&s.pd[x.i].G?IMP:DC_TIME)})}
+    else if(a.type==='dc'){const x=s.damaged.find(b=>b.id===a.id);if(x&&!s.dc.some(j=>j.box===x)&&s.dc.length<dcTeams(s))s.dc.push({box:x,done:T+dcTime(s,x)})}
     else if(a.type==='dccancel'){s.dc=s.dc.filter(j=>j.box.id!==a.id)}
     else if(a.type==='repair'){s.shield=Math.min(s.d.shield,s.shield+a.n);if(s.shTurn!==turnOf(T)){s.shTurn=turnOf(T);s.shUsed=0}s.shUsed+=a.n}
     else if(a.type==='start'){const w=s.weapons[a.i];
@@ -2253,7 +2256,7 @@ function applyDamage0(t,dmg,src,fromPt,sub){if(t.dead)return;let left=dmg;
     if(t.hull<=0){t.hull=0;t.dead=true;t.deadT=T;t.deadBy=src&&src.name?src.name:(src&&src.owner&&src.owner.name?src.owner.name+' (missile)':null);{const C=typeof camShip==='function'&&camShip();if(C&&(C===t||C.target===t||C._lt===t))t._camK=1}deathQ.push(t);if(SCEN&&SCEN.cmd===t.name&&!SCEN.cmdLost)cmdLost(t);log(`${t.name} destroyed!`,t.isPlayer?'bad':'good')}}}
 function dcPanel(s,sd,compact){const dmg=s.damaged||[];if(!dmg.length&&!(s.dc||[]).length)return '';
   const teams=dcTeams(s),busy=s.dc.length+s.queue.filter(q=>q.type==='dc').length;
-  let h=`<div class="row sm ${dcAvail(s)?'pulse':''}" style="flex-wrap:wrap;gap:3px 5px"><span class="dim" title="Damage control: each team repairs one damaged system; a repair takes two turns. A reactor job brings 10% of full output (rounded up) back online. Cruisers have 2 teams, small ships 1.">DC <b class="txt">${teams-busy}/${teams}</b> free</span>`;
+  let h=`<div class="row sm ${dcAvail(s)?'pulse':''}" style="flex-wrap:wrap;gap:3px 5px"><span class="dim" title="Damage control: each team repairs one damaged system; a repair takes two turns (one turn for a thruster or a PD gun). A reactor job brings 10% of full output (rounded up) back online. Cruisers have 2 teams, small ships 1.">DC <b class="txt">${teams-busy}/${teams}</b> free</span>`;
   for(const j of s.dc)h+=`<span class="chip">🔧${boxShort(s,j.box)} ${when(j.done)}${sd?`<button class="btn x" data-act="dccancel:${j.box.id}" title="recall the team (progress lost)">✕</button>`:''}</span>`;
   if(compact)return h+`<span class="dim">· click a damaged system on the diagram</span></div>`;
   const seen={};for(const x of dmg){if(s.dc.some(j=>j.box===x))continue;const nm=boxShort(s,x);(seen[nm]=seen[nm]||[]).push(x)}
@@ -9903,7 +9906,7 @@ Object.assign(TUTS,{
  ]},
  {id:'09',title:'Through the shields',obj:'Open the 🔧 Damage tab and send a damage-control team to a damaged system (click it on the diagram).',setup(){const s=tP();if(!s)return;tutShot(Math.ceil(s.shield+reinfAmt(s))+1);let k=0;while(s&&!(s.damaged||[]).length&&s.hull>30&&k++<20)tutHit(3);TUT.dc0=(s.dc||[]).length},pops:[
   ['Shields down','A heavy volley took your shields down, and hits are reaching the hull. Every point of hull damage can also knock out a system: a weapon, a PD gun, thrusters, the reactor, sensors.','topstat'],
-  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and needs two turns to finish; it keeps working while you fight. The number on the tab shows how many systems are down.','tabDC'],
+  ['Damage control','The Damage tab shows your ship: green systems work, red ones are damaged. Click a damaged system to send a repair team. Each team works on one system at a time and needs two turns to finish (one turn for a thruster or a point-defense gun); it keeps working while you fight. The number on the tab shows how many systems are down.','tabDC'],
   ['Weapons and point defense','This is your ship, system by system. The labelled boxes are your weapons (the small squares are missile launchers) and the circles marked PD are your point-defense guns. One hit destroys one of them: that gun is gone until a team repairs it.','dcDiag'],
   ['Engine and thrusters','ENGINE is your main engine: each hit cuts how often you can ACCEL, and the fourth destroys it — no forward thrust at all.\n\nFWD THR does your reverse burns: one hit halves them, two ends them.\n\nThe four side thrusters sit at the corners: P-BOW, P-STERN, S-BOW and S-STERN, two hits each. A spin fires a diagonal pair (right: port bow and starboard stern); a side push fires both thrusters of one side. Each hit takes half of that thruster\'s share. If a spin or a push cannot be made clean, you are told when you order it.','dcDiag'],
   ['Reactor','REACTOR is where all your energy comes from. Every hit cuts its output a little, so you have less to spend each impulse on everything: guns, shields, thrust. However many hits it takes, a reactor never falls below half its output — but half is not much to fight on. When it is hit, it is usually the first thing to repair.','dcDiag'],
