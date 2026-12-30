@@ -741,7 +741,7 @@ for(const [k,h,pd,w] of [['mcarrier1',150,['FX','FX','ALL','ALL'],[['MRG','FX'],
    PD (mounts, each two guns under the PD rules): 2 FX + 1 360° = 6 guns. One 360° Small (light) Railgun Turret. */
 SHIPS.mskiff1={faction:'Martian',cls:'Starfighter Skiff',ptsCls:'Frigate',weight:37,name:'Martian Starfighter Skiff',short:'Skiff',color:'#ff5a46',laser:'#46ff6e',torp:'#5dff7a',hull:35,shield:0,noShield:true,big:false,tl:1,accPen:0,reactor:8,genCost:0,doctrine:'alpha',frigate:true,pdKind:'chain',hangar:4,
   shape:[[26,-4],[26,4],[-26,33],[-26,-33]],lines:[[-24,0,24,0],[-24,-20,-8,-12],[-24,20,-8,12]],dots:[[16,-3.5],[16,3.5],[-4,0]],   // Nov 28 (David): stern three times as wide
-  weapons:[['RG','ALL'],['MR','ALL'],['MR','ALL']],pd:['FX','FX','ALL']};
+  weapons:[['RG','ALL'],['MR','ALL']],pd:['FX','FX','ALL']};   /* Dec 30 (David): "they only have one rack and one gun each. Rack dorsal, gun ventral." — the Starfighter Skiff had two racks at every tech level; the Cargo Skiff had no weapons */
 /* Nov 28 (David): Earthling Early Battleship (TL1) — long and big: an Earthling Light Cruiser with an Earthling Heavy Cruiser attached behind it, the CA's nose
    (its first two sides) sunk into the CL's stern. One starfighter squadron. 2 Titan Coilguns (spinal), 4 Heavy Railgun Turrets each side, 10 missile launchers.
    PD mounts 2 FX + 3 LS + 3 RS (= 16 guns). Hull 200 (a TL1 dreadnought: two thirds of 300), reactor on the TL1 ladder (70% of the TL3 Dreadnought). */
@@ -1008,14 +1008,14 @@ SHIPS.mdrone={faction:'Nonaligned',cls:'Missile Drone',ptsCls:'Light Corvette',w
   {const sc=(d,k)=>{const q=p=>p&&[+(p[0]*k).toFixed(1),+(p[1]*k).toFixed(1)];d.shape=d.shape.map(q);if(d.lines)d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));if(d.dots)d.dots=d.dots.map(q)},B=SHIPS.mfreighter1;
    SHIPS.mfreights1={...B,shape:B.shape.slice(),lines:B.lines&&B.lines.map(l=>l.slice()),dots:B.dots&&B.dots.slice(),name:'Martian Small Freighter',short:'Sm. Freighter',cls:'Small Freighter',hull:30,weight:12,big:false,freighter:true,weapons:[]};sc(SHIPS.mfreights1,.72);
    SHIPS.mfreightl1={...B,shape:B.shape.slice(),lines:B.lines&&B.lines.map(l=>l.slice()),dots:B.dots&&B.dots.slice(),name:'Martian Large Freighter',short:'Lg. Freighter',cls:'Large Freighter',hull:90,weight:36,big:true,freighter:true};sc(SHIPS.mfreightl1,1.35);
-   const K=SHIPS.mskiff1;SHIPS.mcargoskiff1={...K,name:'Martian Cargo Skiff',short:'Cargo Skiff',cls:'Cargo Skiff',hangar:0,weapons:[],freighter:true,weight:30};SHIPS.mfreighter1.freighter=true}
+   const K=SHIPS.mskiff1;SHIPS.mcargoskiff1={...K,name:'Martian Cargo Skiff',short:'Cargo Skiff',cls:'Cargo Skiff',hangar:0,weapons:K.weapons.map(w=>[...w]),freighter:true,weight:30};SHIPS.mfreighter1.freighter=true}
   /* Dec 1 (David): the Starfighter Skiff at TL4 and TL3. Same hull and four-fighter hangar; a Small Laser turret replaces the railgun turret, laser PD replaces the chain guns, and the TL4 ship has shields.
      Stats are Claude's picks: the TL1 skiff sits at 7/8 of the Early Frigate's hull and 2/3 of its reactor, so these sit the same way against the Peregrine (65 hull, 13 shield, reactor 19). */
-  {const K=SHIPS.mskiff1;SHIPS.mskiff={...K,tl:4,name:'Martian Starfighter Skiff (TL3.5)',short:'Skiff IV',hull:57,shield:11,noShield:false,reactor:13,genCost:4,pdKind:undefined,weapons:[['SL','ALL'],['MR','ALL'],['MR','ALL']],weight:47};
+  {const K=SHIPS.mskiff1;SHIPS.mskiff={...K,tl:4,name:'Martian Starfighter Skiff (TL3.5)',short:'Skiff IV',hull:57,shield:11,noShield:false,reactor:13,genCost:4,pdKind:undefined,weapons:[['SL','ALL'],['MR','ALL']],weight:47};
    SHIPS.mskiff3={...SHIPS.mskiff,tl:3,name:'Martian Starfighter Skiff (TL3)',short:'Skiff III',shield:0,noShield:true,reactor:9,weight:46.9}
    /* Dec 4 (David): and TL2. Built the way every TL2 ship is: the TL3 ship with the TL2 targeting computer on its laser. Reactor by the usual rule, 85% of the TL3 ship's:
       7.5 (ladder 6 / 7.5 / 9 / 13). */
-   SHIPS.mskiff2={...SHIPS.mskiff3,tl:2,name:'Martian Starfighter Skiff (TL2)',short:'Skiff II',reactor:7.5,weight:46.8,accPen:0,weapons:[['SL2','ALL'],['MR','ALL'],['MR','ALL']]}}
+   SHIPS.mskiff2={...SHIPS.mskiff3,tl:2,name:'Martian Starfighter Skiff (TL2)',short:'Skiff II',reactor:7.5,weight:46.8,accPen:0,weapons:[['SL2','ALL'],['MR','ALL']]}}
   /* Dec 4 (David): every Martian TL1 ship becomes TL 1.5 — same ship, TL2 targeting computer. Earthling TL1 ships stay TL1. */
   for(const k in SHIPS){const d=SHIPS[k];if(d.faction==='Martian'&&d.tl===1){d.tl=1.5;d.name=d.name.replace('(TL1)','(TL1.5)')}}
   {const d=SHIPS.ebattle1,k=1.55*1.5,sc=q=>q&&[+(q[0]*k).toFixed(1),+(q[1]*k).toFixed(1)];d.shape=d.shape.map(sc);d.lines=d.lines.map(l=>l.map(v=>+(v*k).toFixed(1)));d.dots=d.dots.map(sc)}   // Nov 28 (David): the Early Battleship looks three times the size of the Early Heavy Cruiser (then +50%, David: about 233 long, 119 wide)
@@ -2254,6 +2254,16 @@ const inPt=(m,k)=>{const tp=m.target.px,o=m.ppx||m.px;let dx=o.x-tp.x,dy=o.y-tp.
 const ghost=(m,x,y,life)=>{const a=m.ppx||m.px||{x,y},dx=x-a.x,dy=y-a.y;fx.push({type:'ghost',x,y,x0:a.x,y0:a.y,h:Math.hypot(dx,dy)>1?Math.atan2(dy,dx):m.h||0,col:m.owner.d.laser,ic:!!m.intercept,t:life,max:life})};
 /* …and a missile in flight is drawn pointing the way it is travelling. It used to point along its thrust, and close to the target the guidance swings the thrust sideways or even backwards to cancel the last of the miss, so the missile appeared to twist and flip as it came in. */
 const mslHead=m=>{const v=Math.hypot(m.vx||0,m.vy||0);return v>HS?Math.atan2(m.vy,m.vx):m.h||0};
+/* Dec 30 (David): "I should be able to see a missile's velocity by clicking it in 3D or the tac display" — a click or tap on a missile (the 2D map, the tactical display, any 3D view) marks it:
+   a ring, its velocity arrow (one turn's drift, to scale, as ships have) and its speed and heading beside it; the log says the same once. Clicking a ship or empty space clears it.
+   MSEL is the marked missile; TACMS is where the tactical display last drew each missile on its own canvas (so a click there can find one). */
+let MSEL=null;const TACMS=[];
+const mslSpd=m=>Math.hypot(m.vx||0,m.vy||0)/HS,mslHdg=m=>{const v=Math.hypot(m.vx||0,m.vy||0);return v>1e-6?Math.atan2(m.vy,m.vx):m.h||0},mslHdgTxt=m=>String(Math.round(((mslHdg(m)/D2R+90)%360+360)%360)%360).padStart(3,'0')+'°';
+const mslTxt=m=>'v '+(Math.round(mslSpd(m)*10)/10)+' · '+mslHdgTxt(m);
+const mslSeen=m=>m&&!m.dead&&missiles.includes(m)&&!(m.dorm&&!mslSpotted(m,MYTEAM));
+function mslSelect(m){MSEL=m||null;if(m){const k=m.intercept?'Interceptor':m.dorm?'Deployed missile':'Missile';log(`${k} from ${m.owner.name}: v ${Math.round(mslSpd(m)*10)/10} hexes/turn, heading ${mslHdgTxt(m)}`,'dim')}}
+/* the missile nearest a point, from a list of {m,x,y} in the same pixels, within r */
+function mslNear(L,x,y,r){let b=null,bd=r;for(const o of L){if(!mslSeen(o.m))continue;const d=Math.hypot(o.x-x,o.y-y);if(d<bd){bd=d;b=o.m}}return b?{m:b,d:bd}:null}
 const ghostPos=f=>{if(f.x0==null)return f;const k=animK();return{x:f.x0+(f.x-f.x0)*k,y:f.y0+(f.y-f.y0)*k}};
 function stopMusic(){if(!musicSrc||!AC)return;const src=musicSrc;musicSrc=null;musicGain.gain.setTargetAtTime(0,AC.currentTime,.5);setTimeout(()=>{try{src.stop()}catch(e){}if(!musicSrc)musicGain.gain.value=musicOn?musicVol:0},2500)}
 function mpResetReady(){MP.ready={};MP.ready[ME]=!P;if(MP.on&&MP.role==='host')for(const x of MP.conns){MP.ready[x.pid]=!ships.some(s=>s.owner===x.pid&&!s.dead&&!s.ai)}}
@@ -4236,7 +4246,7 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
     if(!B3ON&&evading(s)&&jinkP(s)<1)drawJink(s,posOf(s),s.drawAng);else drawShip(s,posOf(s),s.drawAng,1)}
   if(typeof drawWings==='function')drawWings();
   drawFireOrders();
-  for(const m of missiles){if(m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m);if(m.dorm){ctx.save();ctx.globalAlpha=fr(m.owner)?.45:.7}if(!B3ON)drawMissile(p.x,p.y,mslHead(m),m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'');if(m.dorm){ctx.strokeStyle=fr(m.owner)?'rgba(199,166,255,.5)':'rgba(255,120,120,.8)';ctx.setLineDash([2,3]);ctx.lineWidth=devicePixelRatio;ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),7*devicePixelRatio,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore()}}
+  for(const m of missiles){if(m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m);if(m.dorm){ctx.save();ctx.globalAlpha=fr(m.owner)?.45:.7}if(!B3ON)drawMissile(p.x,p.y,mslHead(m),m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'');if(TACV){const X=sx(p.x),Y=sy(p.y),t=ctx.getTransform();TACMS.push({m,x:t.a*X+t.c*Y+t.e,y:t.b*X+t.d*Y+t.f})}if(m===MSEL&&!G3)mslMark(m,p);if(m.dorm){ctx.strokeStyle=fr(m.owner)?'rgba(199,166,255,.5)':'rgba(255,120,120,.8)';ctx.setLineDash([2,3]);ctx.lineWidth=devicePixelRatio;ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),7*devicePixelRatio,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore()}}
   /* Nov 26 (David): missile stacks show how many missiles they hold — missiles within ~14 px of each other on screen, same side and kind, get a "×N" badge */
   if(!CINE&&!TACV){const dpr=devicePixelRatio,R2=(14*dpr)**2,G=[];for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),X=sx(p.x),Y=sy(p.y),k=(m.owner.team)+(m.intercept?'i':m.dorm?'d':'m');
       let g=G.find(g=>g.k===k&&(g.x-X)**2+(g.y-Y)**2<R2);if(!g)G.push(g={k,x:X,y:Y,n:0,o:m.owner});g.n++}
@@ -4297,6 +4307,11 @@ function render(){const dpr=devicePixelRatio;if(G3)ctx.clearRect(0,0,W,Hh);else{
     else if(f.type==='ring'){ctx.globalAlpha=a;ctx.strokeStyle=f.color;ctx.lineWidth=2.5*dpr;ctx.beginPath();ctx.arc(sx(f.x),sy(f.y),Math.max(2*dpr,f.r*(1-a)*cam.s+4*dpr),0,7);ctx.stroke()}
     else if(f.type==='text'){if(CINE)continue;ctx.globalAlpha=a;ctx.fillStyle=f.color;ctx.font=`bold ${12*dpr}px monospace`;ctx.textAlign='center';ctx.fillText(f.text,sx(f.x),sy(f.y))}}
   ctx.globalAlpha=1}
+/* the marked missile on the 2D map and the tactical display: a ring, the velocity arrow, speed and heading */
+function mslMark(m,p){const dpr=devicePixelRatio,X=sx(p.x),Y=sy(p.y),X2=sx(p.x+m.vx),Y2=sy(p.y+m.vy),a=Math.atan2(Y2-Y,X2-X),L=Math.hypot(X2-X,Y2-Y);ctx.save();ctx.globalAlpha=1;ctx.setLineDash([]);ctx.strokeStyle='#ffd24d';ctx.fillStyle='#ffd24d';ctx.lineWidth=1.5*dpr;
+  ctx.beginPath();ctx.arc(X,Y,9*dpr,0,Math.PI*2);ctx.stroke();
+  if(L>12*dpr){const h=7*dpr;ctx.beginPath();ctx.moveTo(X+Math.cos(a)*9*dpr,Y+Math.sin(a)*9*dpr);ctx.lineTo(X2,Y2);ctx.stroke();ctx.beginPath();ctx.moveTo(X2,Y2);ctx.lineTo(X2-Math.cos(a-.45)*h,Y2-Math.sin(a-.45)*h);ctx.lineTo(X2-Math.cos(a+.45)*h,Y2-Math.sin(a+.45)*h);ctx.closePath();ctx.fill()}
+  ctx.font=`bold ${11*dpr}px monospace`;ctx.textAlign='center';ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(4,7,12,.9)';const tx=mslTxt(m);ctx.strokeText(tx,X,Y-14*dpr);ctx.fillText(tx,X,Y-14*dpr);ctx.restore()}
 function drawMissile(x,y,h,col,ic,kind){const dpr=devicePixelRatio;const ms=Math.max(1.2,cam.s/dpr*1.6)*dpr*(kind==='sub'?.6:kind==='split'?1.25:1)*(TACV?1/3:1);   /* Dec 19 (David): "Missile icons on tactical display should be about one third as big" */ctx.save();ctx.translate(sx(x),sy(y));ctx.rotate(h);ctx.scale(ms,ms);{/* Dec 14 (David): orange glow behind the missile */const g=ctx.createRadialGradient(-4,0,0,-4,0,9);g.addColorStop(0,'rgba(255,190,110,.85)');g.addColorStop(.4,'rgba(255,130,30,.4)');g.addColorStop(1,'rgba(255,100,10,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(-4,0,9,0,7);ctx.fill()}
     if(kind==='split'){ctx.fillStyle=col;for(const [a,b] of [[1,-3.2],[1,3.2],[-2,-3.2],[-2,3.2]]){ctx.beginPath();ctx.arc(a,b,1.3,0,Math.PI*2);ctx.fill()}}   // Nov 23 (David): splitter — its four warheads ride outside the body
     const fl=4+Math.random()*3;ctx.fillStyle='rgba(255,170,60,.9)';ctx.beginPath();ctx.moveTo(-6,-1.6);ctx.lineTo(-6-fl,0);ctx.lineTo(-6,1.6);ctx.closePath();ctx.fill();
@@ -4953,6 +4968,7 @@ function clickMap(e){if(!ships.length)return;const mx=e.clientX*devicePixelRatio
     if(s===P&&!s.dead&&phase==='decide'&&pcrHexOK(s,i,h)&&pcrReady(s,i)){(s.pcrHex||(s.pcrHex={}))[i]={q:h.q,r:h.r};s.fireSel.add('pcrh'+i);pcrExcl(s,'pcrh'+i);pcrPick=null;arcSel=null;log(`${s.name}: plasma-charged round aimed at hex ${h.q},${h.r} (${hexDist(s,h)} hexes)`,'dim');buildHUD()}
     else toast('Not a valid hex: it must be inside the mount\'s arc and within '+(pcrTCR(s)+10)+' hexes');return}let best=null,bd=40*devicePixelRatio;
   for(const x of alive()){const p=posOf(x);const d=Math.hypot(sx(p.x)-mx,sy(p.y)-my);if(d<bd){bd=d;best=x}}
+  {const hit=e.noMsl?null:mslNear(missiles.map(m=>{const p=posOf(m);return{m,x:sx(p.x),y:sy(p.y)}}),mx,my,16*devicePixelRatio);if(hit&&(!best||hit.d<bd)){mslSelect(hit.m);return}if(!e.noMsl||best)MSEL=null}   // Dec 30: a missile under the click is marked (unless a ship is nearer)
   {const wa=typeof wingAtScreen==='function'?wingAtScreen(mx,my,30*devicePixelRatio):null;if(wa&&wa.w.team!==(P&&P.team)&&P&&!P.dead&&(!best||wa.d<bd||wa.d<=16*devicePixelRatio)){P.target=wa.w;log(`${P.name} targeting ${wgLabel(wa.w)} (${wDist(P,wa.w).toFixed(0)} hexes) — only PD can fire at craft`,'dim');buildHUD();return}}   // Nov 27 (David): craft groups are targeted like any other target
   if(!best)return;if(own(best)&&!best.ai&&!e.shiftKey||best===P)selectShip(best);else if(P&&!P.dead){P.target=best;log(`${P.name} ${best.team===P.team?'inspecting':'targeting'} ${best.name}`,'dim');buildHUD()}}
 function cycleTarget(){if(!P||P.dead)return;const by=L=>L.sort((a,b)=>hexDist(P,a)-hexDist(P,b));const f=[...by(enemiesOf(P)),...by(ships.filter(x=>!x.dead&&x!==P&&x.team===P.team))];if(!f.length)return;const i=f.indexOf(P.target);P.target=f[(i+1)%f.length];log(`${P.name} ${P.target.team===P.team?'inspecting':'targeting'} ${P.target.name}`,'dim');buildHUD()}
@@ -8840,10 +8856,13 @@ function b3Init(){const T=SY3.THREE,cv=document.getElementById('c'),el=document.
   /* a tap (not a drag) in Chase or Free: find the ship or the spot on the hex plane under it and hand it to the normal click handler */
   let down=null;const dom=R.domElement;
   dom.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now(),b:e.button}});
-  dom.addEventListener('pointerup',e=>{if(!down)return;const far=Math.hypot(e.clientX-down.x,e.clientY-down.y)>8||performance.now()-down.t>600||down.b!==0;down=null;if(far)return;const w=b3Pick(e.clientX,e.clientY);if(!w)return;
-    const dpr=devicePixelRatio;clickMap({clientX:sx(w.x)/dpr,clientY:sy(w.y)/dpr,button:0,shiftKey:e.shiftKey})});
+  dom.addEventListener('pointerup',e=>{if(!down)return;const far=Math.hypot(e.clientX-down.x,e.clientY-down.y)>8||performance.now()-down.t>600||down.b!==0;down=null;if(far)return;{const mm=b3MslPick(e.clientX,e.clientY);if(mm){mslSelect(mm);return}}const w=b3Pick(e.clientX,e.clientY);if(!w)return;
+    const dpr=devicePixelRatio;clickMap({clientX:sx(w.x)/dpr,clientY:sy(w.y)/dpr,button:0,shiftKey:e.shiftKey,noMsl:true})});
   dom.addEventListener('contextmenu',e=>e.preventDefault());
   setB3(B3MODE,true)}
+/* Dec 30: the missile under a tap in Chase or Free — the one drawn nearest the tap on the screen, within 24 px (missiles fly above the hex plane, so the plane trace cannot find them) */
+function b3MslPick(cx,cy){const b=B3;if(!b||!b.ready||typeof missiles==='undefined')return null;const r=b.R.domElement.getBoundingClientRect(),v=new b.T.Vector3();let best=null,bd=24;
+  for(const m of missiles){if(!mslSeen(m))continue;const p=posOf(m);v.set(p.x,-p.y,B3Z).project(b.persp);if(v.z>1||v.z<-1)continue;const d=Math.hypot((v.x+1)/2*r.width+r.left-cx,(1-v.y)/2*r.height+r.top-cy);if(d<bd){bd=d;best=m}}return best}
 /* what map point is under a screen point: a ship's own position if the ray hits its model, otherwise where the ray meets the hex plane */
 function b3Pick(cx,cy){const b=B3,r=b.R.domElement.getBoundingClientRect(),v=new b.T.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height*2-1));b.ray.setFromCamera(v,b.persp);
   let best=null,bd=1e9;for(const [s,e] of b.ents){if(!e.g.visible)continue;const h=b.ray.intersectObject(e.g,true)[0];if(h&&h.distance<bd){bd=h.distance;best=s}}
@@ -9009,10 +9028,23 @@ function b3Render(){const bar=document.getElementById('b3bar'),inBattle=typeof s
   b.stalks.end();
   /* missiles: a small dart at the ships' height. A missile on its first move leaves from one of its ship's launchers */
   const aK=animK();
+  const mslCam=(()=>{const c=typeof camShip==='function'?camShip():null;return c?hp(c.vq||0,c.vr||0):null})();
   for(const m of missiles){if(m.dead||m.dorm&&!mslSpotted(m,MYTEAM))continue;const p=posOf(m),o=b.msl.get();
     b.v1.set(p.x,-p.y,B3Z);if(m._b3===undefined){const e=b.ents.get(m.owner);m._b3=null;if(e&&e.M.ln.length&&m.ppx&&phase==='moving'&&Math.hypot(m.ppx.x-m.owner.px.x,m.ppx.y-m.owner.px.y)<HS*1.5){const q=posOf(m.owner);m._b3=e.model.ship.localToWorld(b.v2.copy(e.M.ln[e.ln++%e.M.ln.length])).clone().sub(new T.Vector3(q.x,-q.y,B3Z))}}
     if(m._b3&&phase==='moving'&&aK<1)b.v1.addScaledVector(m._b3,1-aK);else if(m._b3&&phase!=='moving')m._b3=null;
-    b3MslSet(o,b.v1.x,b.v1.y,b.v1.z,typeof mslHead==='function'?mslHead(m):m.h||0,m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'',Math.max(1,mul*.8))}
+    /* Dec 30 (David): "Missiles often face wrong direction in 3D" — a missile is drawn pointing along its velocity over the map. The Chase camera rides with a ship, so what the eye sees is the
+       missile's motion relative to that ship, and a missile just launched from a ship moving another way (after a pass, in a sidestep, in a stern chase) flew sideways or tail first: in
+       measured battles its drawn heading was more than 60° off its seen motion one impulse in five. In Chase it now points along its velocity relative to the ship the camera follows
+       (along its thrust if that is next to nothing). Overhead and Free look at the map from a fixed point, so there it points along its velocity over the map, as in 2D. */
+    let hd=typeof mslHead==='function'?mslHead(m):m.h||0;if(B3MODE==='chase'&&mslCam){const rx=(m.vx||0)-mslCam.x,ry=(m.vy||0)-mslCam.y;hd=Math.hypot(rx,ry)>HS*.25?Math.atan2(ry,rx):m.h||0}
+    b3MslSet(o,b.v1.x,b.v1.y,b.v1.z,hd,m.owner.d.laser,m.intercept,m.split?'split':m.sub?'sub':'',Math.max(1,mul*.8))}
+  /* the marked missile (Chase and Free; Overhead shows the 2D map's own mark): its speed and heading over it, and its velocity arrow — one turn's drift, to scale */
+  {if(!b.mslT){const c2=document.createElement('canvas');c2.width=384;c2.height=48;b.mslT=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c2),depthTest:false,transparent:true,sizeAttenuation:false}));b.mslT.renderOrder=21;b.mslT.userData={c:c2,key:''};b.scene.add(b.mslT);
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0],3));b.mslV=new T.Line(g,new T.LineBasicMaterial({color:0xffd24d,depthTest:false,transparent:true}));b.mslV.renderOrder=20;b.mslV.frustumCulled=false;b.scene.add(b.mslV)}
+    const m=typeof MSEL!=='undefined'&&mslSeen(MSEL)?MSEL:null,on=!!m&&!top&&!CINE;if(typeof MSEL!=='undefined'&&MSEL&&!m)MSEL=null;b.mslT.visible=b.mslV.visible=on;
+    if(on){const p=posOf(m),o=b.mslT,txt=mslTxt(m);if(o.userData.key!==txt){o.userData.key=txt;const c=o.userData.c,g2=c.getContext('2d');g2.clearRect(0,0,c.width,c.height);g2.font='bold 28px monospace';g2.textAlign='center';g2.textBaseline='middle';g2.lineWidth=6;g2.strokeStyle='rgba(4,7,12,.9)';g2.strokeText(txt,c.width/2,c.height/2);g2.fillStyle='#ffd24d';g2.fillText(txt,c.width/2,c.height/2);o.material.map.needsUpdate=true}
+      const vh=Math.max(1,b.R.domElement.clientHeight),sh=18/vh*2*Math.tan(b.persp.fov*Math.PI/360);o.scale.set(sh*8,sh,1);o.position.set(p.x,-p.y,B3Z);o.center.set(.5,-.9);
+      const a=b.mslV.geometry.attributes.position;a.setXYZ(0,p.x,-p.y,B3Z);a.setXYZ(1,p.x+(m.vx||0),-(p.y+(m.vy||0)),B3Z);a.needsUpdate=true}}
   /* Dec 13 (David): in Chase and Free the range and the target's speed are not painted on the hex plane. The ship you are locked onto wears a targeting reticle, with its range and speed under it. */
   {if(!b.ret){const c=document.createElement('canvas');c.width=c.height=128;const g2=c.getContext('2d');g2.strokeStyle='#ffd24d';g2.lineWidth=5;g2.lineCap='square';const m=8,L=30;for(const [x,y,dx,dy] of [[m,m,1,1],[128-m,m,-1,1],[m,128-m,1,-1],[128-m,128-m,-1,-1]]){g2.beginPath();g2.moveTo(x+dx*L,y);g2.lineTo(x,y);g2.lineTo(x,y+dy*L);g2.stroke()}
       b.ret=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true,opacity:.9}));b.ret.renderOrder=19;b.scene.add(b.ret);
@@ -9152,7 +9184,12 @@ function tacInit(){if(TAC.el)return;
   cv.addEventListener('pointerdown',e=>{e.stopPropagation();if(!TAC.big)return;TAC.drag={x:e.clientX,y:e.clientY,px:TAC.pan.x,py:TAC.pan.y};cv.classList.add('drag');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener('pointermove',e=>{if(!TAC.drag)return;TAC.pan={x:TAC.drag.px+(e.clientX-TAC.drag.x),y:TAC.drag.py+(e.clientY-TAC.drag.y)}});
   const up=()=>{if(TAC.drag){TAC.drag=null;cv.classList.remove('drag')}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  cv.addEventListener('click',e=>{e.stopPropagation();if(!TAC.big)tacBig(true)});
+  /* Dec 30 (David): "I should be able to see a missile's velocity by clicking it in 3D or the tac display" — a click on a missile here marks it (a ring, its velocity arrow, speed and heading);
+     any other click on the small display still enlarges it, and a drag on the large one still pans */
+  let tdn=null;cv.addEventListener('pointerdown',e=>{tdn={x:e.clientX,y:e.clientY}},true);
+  cv.addEventListener('click',e=>{e.stopPropagation();const moved=tdn&&Math.hypot(e.clientX-tdn.x,e.clientY-tdn.y)>6;tdn=null;if(moved)return;
+    const r=cv.getBoundingClientRect(),kx=cv.width/r.width,ky=cv.height/r.height,hit=typeof mslNear==='function'?mslNear(TACMS,(e.clientX-r.left)*kx,(e.clientY-r.top)*ky,(matchMedia('(pointer:coarse)').matches?20:12)*kx):null;
+    if(hit){mslSelect(hit.m);return}if(TAC.big){if(typeof MSEL!=='undefined')MSEL=null}else tacBig(true)});
   cv.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();TAC.zoom=Math.max(.2,Math.min(12,TAC.zoom*(e.deltaY<0?1.15:1/1.15)))},{passive:false});   /* zooms at either size */
   for(const ev of['mousedown','mouseup','touchstart','touchend','dblclick','contextmenu'])el.addEventListener(ev,e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(TAC.big&&e.key==='Escape')tacBig(false)});
@@ -9204,7 +9241,7 @@ function tacDraw(cv,dpr){const c=cv.getContext('2d'),Wc=cv.width,Hc=cv.height,bi
       const D=Math.ceil(Math.hypot(Wc,Hc)+2*Math.max(Math.abs(px),Math.abs(py)));W=Hh=D;TACV={cx:D/2,cy:D/2};c.translate(Wc/2+px,Hc/2+py);c.rotate(rot);c.translate(-D/2,-D/2);
       for(const fn of['fillText','strokeText']){const f0=CanvasRenderingContext2D.prototype[fn];c[fn]=function(tx,x,y,...r){this.save();this.translate(x,y);this.rotate(-rot);f0.call(this,tx,0,0,...r);this.restore()}}}
     else{W=Wc;Hh=Hc;TACV={cx:Wc/2+px,cy:Hc/2+py}}
-    c.save();render();c.restore()}
+    TACMS.length=0;c.save();render();c.restore()}
   catch(e){if(!TAC.err){TAC.err=1;console.error('tactical display',e)}}
   finally{delete c.fillText;delete c.strokeText;ctx=o.ctx;W=o.W;Hh=o.Hh;stars=o.stars;G3=o.G3;CINE=o.cine;cam.x=o.cx;cam.y=o.cy;cam.s=o.cs;TACV=null}
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.shadowBlur=0;c.setLineDash([]);c.textBaseline='alphabetic';
