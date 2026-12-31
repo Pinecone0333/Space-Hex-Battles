@@ -3059,7 +3059,7 @@ const AIFN={on:0,wait:{},add:{},keep:{}};   // test counters: guns left waiting 
 /* Dec 31, 8:18 am (David, after the Dec 30 Heavy Cruiser round robin: "Implement all three in Dec 17."). Three things the round robin showed the Dec 17 script did not do, each as a principle
    (no ranges or speeds are named; every quantity is read from the ships in the fight). They apply to a ship the Dec 17 script flies outright — not the Homunculus, Hamilton, Jefferson,
    Dec 6, tutorials, drones, or a captain's ship that only lends the AI its energy or damage control. AIV.x17=0 switches them off for a test.
-   1. MASSED WAVES. A wave his defence can stop whole is not sent alone: the missiles are deployed dark beside the ship and the next salvo joins them. Everything is lit together, and the
+   1. MASSED WAVES (a ship fighting alone only — see ai17Dark). A wave his defence can stop whole is not sent alone: the missiles are deployed dark beside the ship and the next salvo joins them. Everything is lit together, and the
       launchers fire lit, as soon as any of these is true — the wave is more than his defence can stop; he has spotted the dark missiles and has an interceptor ready to send (an interceptor never misses a dark missile);
       the cloud is as near him as it is going to get; no more missiles can join; or she has lost in the last turn as much hull as she has left.
    2. NO WASTED INCOME. Reactor income that would overflow a full tank at the end of the impulse goes into the shields — repair first, then reinforcement — as far as the rules allow.
@@ -3071,6 +3071,9 @@ function ai17Dark(s,r){const t=s.target&&!s.target.dead&&s.target.team!==s.team?
   const mine=missiles.filter(m=>!m.dead&&m.dorm&&m.owner===s),nf=r.fire.filter(isM).length;
   const H=s._h17||(s._h17=[]);H.push([T,s.hull]);while(H.length&&H[0][0]<T-IMP)H.shift();
   if(!t){s.msDeploy=false;return}if(!nf&&!mine.length){s._c17=null;return}
+  /* Dec 31, 12:25 pm (David: "But dark dropping does not help in fleet battles?" … "Do it"): only a ship fighting alone masses her waves in time. A fleet's waves are massed in number
+     already — several ships launch together — so in company she launches lit at once and lights anything she has lying dark. (Check: three-ship fleets, massing 38 – old 51 of 90.) */
+  if(ships.some(x=>x!==s&&!x.dead&&x.team===s.team&&!x.d.drone)){s.msDeploy=false;if(mine.length)s.mslLight=true;s._c17=null;s._g17='fleet';return}
   const stop=1000-msLeak(t,1000);   // what his loaded point defense and ready interceptors stop of one wave
   const rdy=x=>x.weapons.filter(w=>w.alive&&w.T.kind==='missile'&&w.state==='ready'&&w.ammo>0).length;
   const fresh=nf+ships.reduce((a,x)=>a+(x!==s&&!x.dead&&x.team===s.team&&x.target===t&&isAI(x)?rdy(x):0),0),cloud=missiles.filter(m=>!m.dead&&m.dorm&&m.owner&&m.owner.team===s.team).length;
