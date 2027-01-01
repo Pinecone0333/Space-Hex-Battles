@@ -324,7 +324,9 @@ const WT={
   MC:{name:'Medium Coilgun',ab:'CG(m)',grp:'coils',kind:'slug',acc:'coil',dmg:16,cost:8},
   HC:{name:'Heavy Coilgun',ab:'CG(h)',grp:'coils',kind:'slug',acc:'coil',dmg:20,cost:10},
   XC:{name:'Superheavy Coilgun',ab:'CG(sh)',grp:'coils',kind:'slug',acc:'coil',dmg:24,cost:12},
-  TC:{name:'Titan Coilgun',ab:'CG(t)',grp:'coils',kind:'slug',acc:'coil',dmg:28,cost:14},   // one more step: 22 dmg / 11 energy   // Nov 18: next step up the coilgun scale (+4 dmg, +2 energy)
+  TC:{name:'Titan Coilgun',ab:'CG(t)',grp:'coils',kind:'slug',acc:'coil',dmg:28,cost:14},
+  /* Jan 1, 8:58 am (David): "Add a supertitan coilgun at 32 damage, and change the Dogahr DN to carry those" — one more step of four up the coilgun scale, energy half the damage as ever */
+  STC:{name:'Supertitan Coilgun',ab:'CG(st)',grp:'coils',kind:'slug',acc:'coil',dmg:32,cost:16},   // one more step: 22 dmg / 11 energy   // Nov 18: next step up the coilgun scale (+4 dmg, +2 energy)
   /* Dec 31 (David): "L/M/H/SH Mass Driver - 50/100/150/200 damage. The battle stations have heavy mass drivers." Then: "Ladder holds. Coilgun curve. Reload equal. For all intents
      and purposes, they just big coilguns" — mass drivers are coilguns in everything but size: the coilgun accuracy curve, the coilgun reload, energy half the damage. Nothing in the
      game carries one yet (the battlestations are Shipyard models only). */
@@ -365,7 +367,7 @@ for(const k in WT)if(WT[k].dmgR){const o=WT[k].dmgR;WT[k].dmgR=Array.from({lengt
 const lanceDmg=(W,d)=>Math.round(W.dmgR[Math.min(Math.round(d),W.dmgR.length-1)]*(W.dmgMul||1));
 // tech level 2 weapons: the shorter-ranged targeting computer (damage reduction removed Nov 22)
 /* Nov 22 (David): NO damage reduction at lower tech levels — TL4 is the baseline; TL1/TL2 weapons differ only in their shorter targeting computers */
-for(const k of ['SL','ML','HL','TIL','UC','SC','MC','HC','XC','TC','NT','UT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
+for(const k of ['SL','ML','HL','TIL','UC','SC','MC','HC','XC','TC','STC','NT','UT','ST','MT','HT','XT','TT','SPL','MPL','HPL','SAP','MAP','HAP']){const b=WT[k];WT[k+'2']={...b,name:b.name,acc:b.acc+'2',tl2:true}}
 // TL1 weapons (Nov 19, David): the TL1 targeting computer (2/3 damage removed Nov 22); the railgun turret is a TL1 design (3 dmg / 2 energy)
 WT.SC1={...WT.SC,name:'Small Coilgun',acc:'coil1',tl1:true};
 WT.RG={name:'Small Railgun Turret',ab:'RG(s)',grp:'rails',kind:'slug',acc:'rail1',dmg:3,cost:2,fx:'rail',tl1:true};
@@ -589,7 +591,7 @@ SHIPS.dread={spr:2,faction:'Dogahr',cls:'Dreadnought',weight:120,name:'Dogahr Dr
        directions aft (the blocks' outer faces and the aft block's flanks) — FX ×4 (deck / underside), LS ×2, RS ×2 as before; the four heavies stand at the bends where the aft block meets
        the diagonals, on the deck and underside, where they see both sides: all-round turrets.
        Points and reactor are NOT re-costed yet. */
-    weapons:[['TC','S'],['TC','S'],['XL','FX'],['XL','FX'],['HL','ALL'],['HL','ALL'],['HL','ALL'],['HL','ALL'],['XL','FX'],['XL','FX'],['XL','RS'],['XL','RS'],['XL','LS'],['XL','LS'],...rep(20,['MS','ALL'])],
+    weapons:[['STC','S'],['STC','S'],   /* Jan 1 (David): her two spinal Titan Coilguns (28) become Supertitan Coilguns (32) */['XL','FX'],['XL','FX'],['HL','ALL'],['HL','ALL'],['HL','ALL'],['HL','ALL'],['XL','FX'],['XL','FX'],['XL','RS'],['XL','RS'],['XL','LS'],['XL','LS'],...rep(20,['MS','ALL'])],
     mnt:[null,null,0,180,350,10,190,170,0,180,90,90,270,270],   /* the four heavies stand on the deck and underside off to each side: 350 / 10 / 190 / 170 tell them from the centreline turrets */pd:['FX','FX','FX','ALL','ALL']};   // Nov 18 (David). Durability 1.5× a heavy cruiser; reactor at the Dogahr CA demand ratio (75/1.095)
 // ---- Golthan (Nov 18, David): brown, fire red. Heavy front armor makes them sluggish. Placeholder outline: large oval bow, smaller rectangular stern ----
 FACTIONS.Golthan={color:'#a0703c',full:'Golthan Empire',lore:'Second Power of the Alpha Quadrant and sworn enemy of the Chemantar Empire. Known for trickery and subterfuge, with intelligence assets throughout the quadrant that stoke internal division among their rivals.',blurb:'Stealth broadside cruisers: Run Dark from the bow, laser batteries, deployed missiles'};
