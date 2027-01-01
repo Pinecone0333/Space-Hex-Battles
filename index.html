@@ -325,6 +325,13 @@ const WT={
   HC:{name:'Heavy Coilgun',ab:'CG(h)',grp:'coils',kind:'slug',acc:'coil',dmg:20,cost:10},
   XC:{name:'Superheavy Coilgun',ab:'CG(sh)',grp:'coils',kind:'slug',acc:'coil',dmg:24,cost:12},
   TC:{name:'Titan Coilgun',ab:'CG(t)',grp:'coils',kind:'slug',acc:'coil',dmg:28,cost:14},   // one more step: 22 dmg / 11 energy   // Nov 18: next step up the coilgun scale (+4 dmg, +2 energy)
+  /* Dec 31 (David): "L/M/H/SH Mass Driver - 50/100/150/200 damage. The battle stations have heavy mass drivers." Then: "Ladder holds. Coilgun curve. Reload equal. For all intents
+     and purposes, they just big coilguns" — mass drivers are coilguns in everything but size: the coilgun accuracy curve, the coilgun reload, energy half the damage. Nothing in the
+     game carries one yet (the battlestations are Shipyard models only). */
+  LMD:{name:'Light Mass Driver',ab:'MD(l)',grp:'coils',kind:'slug',acc:'coil',dmg:50,cost:25},
+  MMD:{name:'Medium Mass Driver',ab:'MD(m)',grp:'coils',kind:'slug',acc:'coil',dmg:100,cost:50},
+  HMD:{name:'Heavy Mass Driver',ab:'MD(h)',grp:'coils',kind:'slug',acc:'coil',dmg:150,cost:75},
+  XMD:{name:'Superheavy Mass Driver',ab:'MD(sh)',grp:'coils',kind:'slug',acc:'coil',dmg:200,cost:100},
   LB:{name:'Medium Laser Battery Cannon',ab:'LB(m)',grp:'lasers',kind:'beam',acc:'laser',dmg:18,cost:0,mag:4,noReload:true,battery:true,bar:1,bw:4.5},   /* Nov 25 (David): fires as one chonky beam */   // Nov 25 (David): Baangzon disposable laser battery — fires like a powerful laser (hits like a fully loaded small energy torpedo) but draws nothing from the reactor; loaded like a missile: a new battery each turn, 4 per mount, never re-racked
   MS:{name:'Missile Launcher',ab:'MS',grp:'missiles',kind:'missile',dmg:10,cost:0,mag:4},
   MSm:{name:'Mini Missile Launcher',ab:'MS(mini)',grp:'missiles',kind:'missile',dmg:5,cost:0,mag:4}   /* Dec 22 (David): "the Hunibler ships are going to carry mini missiles that do only five damage on a hit" — the Missile Launcher with half the warhead; everything else the same */,
@@ -6546,7 +6553,10 @@ for(const [x0,x1,y0,y1,hp] of C.fpods||[]){const B=C.blocks[0],hb=B[4],zb=(B[6]|
   add(new THREE.Mesh(g,hull2));const ya=Math.min(Math.abs(y0),Math.abs(y1))*S*sg,yb2=yo*sg;blocks.push({x0:x0*S,x1:x1*S,y0:Math.min(ya,yb2),y1:Math.max(ya,yb2),h:hp,zc:zb+hp/2})}
 const topAt=(x,y)=>{let t=0;for(const b of blocks)if(x>=b.x0-1e-6&&x<=b.x1+1e-6&&y>=b.y0-1e-6&&y<=b.y1+1e-6)t=Math.max(t,b.zc+b.h/2);return t};
 /* guns: barrels [x0,x1,y] running forward, at z */
-for(const [x0,x1,y,z=0] of C.guns||[]){const g=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,(x1-x0)*S,8),barM));g.rotation.z=-Math.PI/2;g.position.set((x0+x1)/2*S,y*S,z);
+/* Dec 31, 6:20 pm (David): "The fighter guns should be the same for every model" — STANDING RULE: one fighter gun, the Martian Fighter's (the first drawn): a barrel 0.28 long narrowing
+   from 0.034 to 0.026 in radius, a muzzle collar 0.0375 in radius and 0.03 long. Every fighter carries that gun at that size (SY_fighterGun for the hand-built craft); a fighter's gun here
+   starts where its sprite's does and runs the standard length. Bombers' short bow guns keep their own lengths (the Dogahr Bomber's were cut to pass the hangar door). */
+for(const [x0,x1r,y,z=0] of C.guns||[]){const x1=C.turret?x1r:x0+.28/.75/S;const g=add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,(x1-x0)*S,8),barM));g.rotation.z=-Math.PI/2;g.position.set((x0+x1)/2*S,y*S,z);
   const m=add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,8),muzM));m.rotation.z=-Math.PI/2;m.position.set(x1*S,y*S,z)}
 /* turret: a dome on the top of the hull with one barrel forward */
 if(C.turret){const [x,y,r,bl]=C.turret,g=new THREE.Group();g.position.set(x*S,y*S,topAt(x*S,y*S));ship.add(g);const d=new THREE.Mesh(new THREE.SphereGeometry(r*S,16,10,0,Math.PI*2,0,Math.PI/2),lasM);d.rotation.x=Math.PI/2;g.add(d);
@@ -6614,7 +6624,7 @@ SY_MODELS.craftDS=THREE=>SY_craftKit(THREE,{col:DG,col2:DG2,topK:1,L:1.8,
    the standard hangar door allows (Dec 31 rule). Not drawn, so not built: engines. Guesswork: every height. */
 const EA=0x2f6fd0,EA2=0x234f9c;
 function earthCraft(THREE,C){const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.3,flatShading:true,side:THREE.DoubleSide,...o});
-  const hullM=M(EA,{roughness:.55,metalness:.25}),hull2=M(EA2),wingM=M(EA2,{roughness:.55,metalness:.25}),lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),
+  const EA=C.col||0x2f6fd0,EA2=C.col2||0x234f9c;const hullM=M(EA,{roughness:.55,metalness:.25}),hull2=M(EA2),wingM=M(EA2,{roughness:.55,metalness:.25}),lasM=M(0x4a5059,{metalness:.55,roughness:.45}),barM=M(0xb9c2cc,{metalness:.7,roughness:.35}),muzM=M(0x8a929b,{metalness:.6,roughness:.4}),
         mslM=M(0xdfe4ea,{metalness:.3,roughness:.5}),lnM=M(EA),engM=M(0x2a2d33),glowM=new THREE.MeshBasicMaterial({color:0xffc27a}),glassM=M(0x7fb6d9,{metalness:.2,roughness:.15,emissive:0x0d2433}),pdM=M(0x4fd0e0);
   const ship=new THREE.Group(),add=m=>(ship.add(m),m),geo=v=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return g};
   /* a flat plate of the given outline [[x,y],…], from z0 up to z1 */
@@ -6626,29 +6636,171 @@ function earthCraft(THREE,C){const M=(c,o={})=>new THREE.MeshStandardMaterial({c
   /* the body: a wedge — flat underneath, two upper faces meeting in a ridge that runs from the stern (height h) down to the nose */
   const wedge=(xr,xn,hw,h,hn=.02)=>{const A=[xr,hw,0],B=[xr,-hw,0],N=[xn,0,0],R=[xr,0,h],Nt=[xn,0,hn];add(new THREE.Mesh(geo([...A,...N,...B, ...A,...R,...Nt,...A,...Nt,...N, ...B,...Nt,...R,...B,...N,...Nt, ...A,...B,...R]),hullM))};
   const ridgeZ=(x,xr,xn,h,hn=.02)=>h+(hn-h)*(x-xr)/(xn-xr);
-  C.build({THREE,add,plate,taper,wedge,ridgeZ,mats:{hullM,hull2,wingM,lasM,barM,muzM,mslM,glassM}});
+  C.build({THREE,add,plate,taper,wedge,ridgeZ,mesh:(v,mat)=>add(new THREE.Mesh(geo(v),mat)),mats:{hullM,hull2,wingM,lasM,barM,muzM,mslM,glassM}});
   return {ship,pds:[],HI:[[lasM,0x4a5059,0]],base:EA,MATS:{hullM,hull2,wingM,lasM,barM,muzM,mslM,lnM,engM,glowM,glassM,pdM},L:C.L,note:C.note,key:C.key||[]}}
+/* the standard fighter gun in true size, its breech at x0: barrel 0.28 long (L to shorten it for a bomber's bow gun), muzzle collar beyond */
+const SY_fighterGun=(k,x0,y,z,L=.28)=>{const T=k.THREE,g=k.add(new T.Mesh(new T.CylinderGeometry(.026,.034,L,8),k.mats.barM));g.rotation.z=-Math.PI/2;g.position.set(x0+L/2,y,z);const m=k.add(new T.Mesh(new T.CylinderGeometry(.0375,.0375,.03,8),k.mats.muzM));m.rotation.z=-Math.PI/2;m.position.set(x0+L,y,z)};
+/* a solid between outline P at height z0 and the same outline drawn in toward the centreline (y × f) at z1, capped at z1 */
+const SY_hump=(k,P,z0,z1,f,mat)=>{const v=[],n=P.length,A=i=>[P[i][0],P[i][1],z0],B=i=>[P[i][0],P[i][1]*f,z1];for(let i=0;i<n;i++){const j=(i+1)%n;v.push(...A(i),...A(j),...B(j),...A(i),...B(j),...B(i))}
+  for(let i=1;i+1<n;i++)v.push(...B(0),...B(i),...B(i+1));return k.mesh(v,mat)};
 const tubeX=(k,x0,x1,y,z,r,mat)=>{const g=k.add(new k.THREE.Mesh(new k.THREE.CylinderGeometry(r,r,x1-x0,10),mat));g.rotation.z=-Math.PI/2;g.position.set((x0+x1)/2,y,z);return g};
 const canopyAt=(k,x,z,r)=>{const d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(r,14,8,0,Math.PI*2,0,Math.PI/2),k.mats.glassM));d.rotation.x=Math.PI/2;d.scale.set(1.7,1,.6);d.position.set(x,0,z)};
 SY_MODELS.craftEF=THREE=>earthCraft(THREE,{L:1.0,note:"From David's sketch (Dec 31): a dart — a wedge of a body from a sharp nose to a square stern, swept wings whose tips trail behind it, a gun inside each wing root with its barrel showing ahead, two small missiles underneath, a canopy amidships. No engines are drawn.",key:[["#b9c2cc","Guns ×2"],["#dfe4ea","Missiles ×2 (underslung)"]],
-  build:k=>{const XR=-.29,XN=.5,HW=.15,H=.17;k.wedge(XR,XN,HW,H);
-    /* Dec 31, 1:50 pm (David, drawing a line from the ridge down over each gun to the wingtip): "Wings encompass the guns. And add two underslung small missiles" — each wing is thick
-       at the root, its top running down from the body's shoulder to a thin tip, and the gun lies inside it with only its barrel showing ahead of the leading edge */
-    for(const s of[1,-1])k.taper([[-.005,s*.075,.13],[-.21,s*.43,.03],[-.48,s*.43,.03],[XR,s*HW,.13]],k.mats.wingM);
-    for(const s of[1,-1]){tubeX(k,-.2,.10,s*.2,.045,.03,k.mats.barM);tubeX(k,.10,.125,s*.2,.045,.035,k.mats.muzM)}
-    for(const s of[1,-1]){tubeX(k,-.2,-.02,s*.1,-.024,.022,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.022,.07,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(.015,s*.1,-.024)}
-    canopyAt(k,-.02,k.ridgeZ(-.02,XR,XN,H)-.03,.06)}});
-SY_MODELS.craftEB=THREE=>earthCraft(THREE,{L:1.0,note:"From David's sketch (Dec 31): a slim wedge of a body from the nose and a wing across the stern — straight trailing edge the full span, square tips, the leading edge swept a little out from the body; a canopy near the nose, a turret amidships firing aft, two missiles under each wing. 1.5 across, to pass the standard hangar door. No engines are drawn.",key:[["#b9c2cc","Turret (aft-firing)"],["#dfe4ea","Missiles ×4"]],
+  /* Dec 31, 3:40 pm (David, of wings that stood proud of the body like boxes): "Wings flush, cockpit forward on the fighter" — body and wing are now ONE upper surface on each side:
+     it falls from the ridge straight out over the gun to a thin wingtip, with no step where wing meets body (his line of 1:50 pm). Flat underneath. The canopy sits well forward. */
+  /* Dec 31, 6:15 pm (David, of the front view, where each wing ran right up to the ridge): "Pull the guns in a bit. Don't have the wings reach all the way to the top of the central
+     body" — the body is its own wedge again, and each wing meets its flank a little over half-way up (0.10 at the stern against the ridge's 0.17), thinning to the tip; the guns are
+     0.15 off the centreline (were 0.20), still inside the wing roots. */
+  /* Dec 31, 7:21 pm (David): "Tallify" — the body stands 0.30 at the stern (was 0.17) and the wings thicken with it (0.17 at the root, 0.05 at the tip) */
+  build:k=>{const XR=-.29,XN=.5,H=.30,HN=.03,E=.05;
+    k.wedge(XR,XN,.11,H,HN);
+    for(const s of[1,-1])k.taper([[.06,s*.04,.105],[-.21,s*.43,E],[-.48,s*.43,E],[XR,s*.04,.17]],k.mats.hullM);
+    for(const s of[1,-1])SY_fighterGun(k,-.18,s*.15,.05);
+    for(const s of[1,-1]){tubeX(k,-.26,-.08,s*.1,-.024,.022,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.022,.07,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(-.045,s*.1,-.024)}
+    canopyAt(k,.17,k.ridgeZ(.17,XR,XN,H)-.02,.05)}});
+SY_MODELS.craftEB=THREE=>earthCraft(THREE,{L:1.0,note:"From David's sketch (Dec 31): a slim wedge of a body from the nose and a wing across the stern — straight trailing edge the full span, square tips, the leading edge swept a little out from the body; a canopy near the nose, twin bow guns, a turret at the stern firing aft, two missiles under each wing. 1.5 across, to pass the standard hangar door. No engines are drawn.",key:[["#b9c2cc","Turret (aft-firing)"],["#dfe4ea","Missiles ×4"]],
   /* Dec 31, 1:51 pm (David, drawing the plan over the first build, which was one great triangle with six missiles): "No giving extra missiles. 4 per bomber" — the plan is a slim
      body from the nose, and a wing across the stern only: its leading edge runs out from the body about two-thirds of the way back, swept a little, to square tips; the trailing
      edge straight. Four missiles, two under each wing. STANDING RULE: a bomber carries four missiles. */
-  build:k=>{const XR=-.475,XN=.475,SP=.75,XJ=-.10,YJ=.19,XT=-.205,H=.16,HW=YJ*(XN-XR)/(XN-XJ);
-    k.plate([[XJ,-YJ],[XT,-SP],[XR,-SP],[XR,SP],[XT,SP],[XJ,YJ]],0,.04,k.mats.wingM);k.wedge(XR,XN,HW,H);
-    canopyAt(k,.2,k.ridgeZ(.2,XR,XN,H)-.02,.05);
+  /* Dec 31, 3:40 pm (David): "Tallen the bomber. Make it a heftier boi." — the body twice as tall (.34 at the stern, a blunt .07 at the nose), the wing more than twice as thick (.10) */
+  build:k=>{const XR=-.475,XN=.475,SP=.75,XJ=-.10,YJ=.19,XT=-.205,H=.34,HN=.07,WT=.10,HW=YJ*(XN-XR)/(XN-XJ);
+    k.plate([[XJ,-YJ],[XT,-SP],[XR,-SP],[XR,SP],[XT,SP],[XJ,YJ]],0,WT,k.mats.wingM);k.wedge(XR,XN,HW,H,HN);
+    canopyAt(k,.2,k.ridgeZ(.2,XR,XN,H,HN)-.03,.07);
+    /* Dec 31, 7:28 pm (David): "All bombers should have fore guns" — twin bow guns either side of the nose, breeches inside the body */
+    for(const s of[1,-1])SY_fighterGun(k,.22,s*.05,.03,.14);
     /* the turret: a dome on the ridge, its barrel pointing aft out past the trailing edge */
-    {const x=-.13,z=k.ridgeZ(x,XR,XN,H)-.02,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.06,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,-.53,x,0,z+.03,.014,k.mats.muzM)}
+    /* Dec 31, 6:15 pm (David): "Unhinged aft turret design" — the dome sat amidships with its barrel run aft at dome height, but the body rises toward the stern, so the barrel was buried in
+       the body and only its far end showed, loose at the trailing edge. The turret now sits at the stern, the body's highest point, and its short barrel points aft over the trailing edge, joined to the dome. */
+    {const x=-.40,z=k.ridgeZ(x,XR,XN,H,HN)-.025,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.17,x,0,z+.035,.014,k.mats.muzM)}
     /* two missiles under each wing, noses showing ahead of the leading edge */
     for(const s of[1,-1])for(const yy of[.4,.62]){const y=s*yy,x=XJ+(XT-XJ)*(yy-YJ)/(SP-YJ)+.05,l=.2;tubeX(k,x-l*.75,x,y,-.03,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+l*.15,y,-.03)}}});
+/* ===== Hunibler and Hunifer Fighters and Bombers — Dec 31, 6:17 pm (David, a pencil sketch of two craft in plan, noses to the right): "Hunibler/Hunifer fighters and bombers".
+   One design for both factions, in each one's colour.
+   FIGHTER, read from the sketch: a small squarish body with a canopy in the middle and a V-notch in its after end; two long gun barrels side by side straight out of its front face; a
+   wing from each after corner, a parallelogram swept sharply aft and outward. Built with the factions' hexagonal section (widest at mid-height, a narrower flat top and bottom).
+   BOMBER: a chevron — one broad wing swept aft from the centre to square tips, its after edge swept the same way; in the centre a canopy forward and a turret abaft it with its barrel
+   pointing aft; four missile noses on the leading edge, two a wing (the standing four). 1.5 across, to pass the standard hangar door.
+   Guesswork: every height (plan view only); no engines are drawn, so none are built. */
+function hunCraft(THREE,bomber,col,col2){return earthCraft(THREE,{L:1.0,col,col2,
+  note:bomber?"From David's sketch (Dec 31): a chevron — one broad wing swept aft from the centre to square tips, a canopy forward, twin bow guns and an aft-firing turret in the centre, four missiles on the leading edge. 1.5 across, to pass the standard hangar door. No engines are drawn.":"From David's sketch (Dec 31): a small hexagonal body, a canopy on top, two long guns out of its front face, a broad wing each side running aft from amidships to a tip abaft the stern. No engines are drawn.",
+  key:bomber?[["#b9c2cc","Turret (aft-firing) and twin bow guns"],["#dfe4ea","Missiles ×4"]]:[["#b9c2cc","Guns ×2"]],
+  build:k=>{
+    /* a solid between outline P at height z0 and the same outline drawn in toward the centreline (y × f) at z1, capped at z1 */
+    const hump=(P,z0,z1,f,mat)=>{const v=[],n=P.length,A=i=>[P[i][0],P[i][1],z0],B=i=>[P[i][0]*1,P[i][1]*f,z1];for(let i=0;i<n;i++){const j=(i+1)%n;v.push(...A(i),...A(j),...B(j),...A(i),...B(j),...B(i))}
+      for(let i=1;i+1<n;i++)v.push(...B(0),...B(i),...B(i+1));return k.mesh(v,mat)};
+    /* Dec 31, 7:23 pm (David, drawing a wing over the top view — the left one the one to follow): "Go by left drawing, not right" — each wing is a broad panel: it leaves the flank about
+       amidships, runs a short way out, then straight aft along an outer edge parallel to the body to a tip abaft the stern, and back in on a diagonal to the after corner. The stern is
+       straight across (his line), so the V-notch is gone. (They were narrow strips swept out from the after corners.) */
+    if(!bomber){const BODY=[[.22,-.15],[.22,.15],[-.12,.15],[-.12,-.15]],T=.035;
+      k.plate(BODY,-T,T,k.mats.hullM);hump(BODY,T,.10,.6,k.mats.hullM);hump(BODY,-T,-.10,.6,k.mats.hullM);
+      for(const s of[1,-1]){k.plate([[.085,s*.13],[-.02,s*.345],[-.345,s*.33],[-.12,s*.13]],-.02,.02,k.mats.wingM);SY_fighterGun(k,.21,s*.075,0)}
+      canopyAt(k,.08,.095,.05)}
+    else{const SP=.75,WING=[[.30,.12],[-.14,SP],[-.68,SP],[-.28,.14],[-.28,-.14],[-.68,-SP],[-.14,-SP],[.30,-.12]],T=.04,CEN=[[.30,-.14],[.30,.14],[-.28,.16],[-.28,-.16]];
+      for(const s of[1,-1])k.plate(s>0?WING.slice(0,4).concat([[-.28,0],[.30,0]]):[[.30,0],[-.28,0]].concat(WING.slice(4)),-T,T,k.mats.wingM);
+      hump(CEN,T,.15,.62,k.mats.hullM);hump(CEN,-T,-.11,.62,k.mats.hullM);
+      canopyAt(k,.13,.145,.06);
+      /* Dec 31, 7:24 pm (David, of the Bomber): "Fore guns, and flush forw" — twin bow guns (the standard barrel, a bomber's short length) in the nose, set back so they sit nearly flush:
+         only the muzzles and 0.05 of barrel stand ahead of the front face */
+      for(const s of[1,-1])SY_fighterGun(k,.21,s*.06,0,.14);
+      {const x=-.13,z=.145,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.22,x,0,z+.035,.014,k.mats.muzM)}
+      for(const s of[1,-1])for(const yy of[.32,.56]){const y=s*yy,x=.30-.44*(yy-.12)/(SP-.12),l=.2;tubeX(k,x-l*.8,x+.01,y,-T-.02,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+.01+l*.15,y,-T-.02)}}}})}
+SY_MODELS.craftHBF=THREE=>hunCraft(THREE,false,0x8fdc8a,0x6fc06c);SY_MODELS.craftHBB=THREE=>hunCraft(THREE,true,0x8fdc8a,0x6fc06c);
+SY_MODELS.craftHFF=THREE=>hunCraft(THREE,false,0x7a808c,0x646a75);SY_MODELS.craftHFB=THREE=>hunCraft(THREE,true,0x7a808c,0x646a75);
+/* ===== Govorian Fighter and Bomber — Dec 31, 6:20 pm (David, a pencil sketch of two craft in plan, noses to the right): "Govorian fighter and bomber".
+   FIGHTER, read from the sketch: a broad hull across the stern with its two after corners cut (the Govorian plan), a cockpit block standing forward out of its middle with cut front
+   corners and a canopy, and a heavy line running forward along each outer edge — a gun on each flank, pointing ahead.
+   BOMBER: a broad rectangular slab of a wing, straight across the stern, with a turret at the middle of the after edge firing aft; a short nose in the middle of the leading edge with a
+   canopy and twin bow guns; the leading edge either side toothed with missile noses (four, two a wing — the standing four); each wingtip's front corner runs a little ahead.
+   1.5 across, to pass the standard hangar door. Slab-sided, as Govorian hulls are. Guesswork: every height (plan view only); no engines are drawn, so none are built. */
+const GV=0x3550c8,GV2=0x2a40a8;
+function govCraft(THREE,bomber){return earthCraft(THREE,{L:1.0,col:GV,col2:GV2,
+  note:bomber?"From David's sketch (Dec 31): a broad slab of a wing, straight across the stern, a short nose in the middle with a canopy and twin bow guns, an aft-firing turret, four missiles on the leading edge. 1.5 across, to pass the standard hangar door. No engines are drawn.":"From David's sketch (Dec 31): a broad cut-cornered hull across the stern, a cockpit block standing forward from its middle, a gun on each flank pointing ahead. No engines are drawn.",
+  key:bomber?[["#b9c2cc","Turret (aft-firing) and twin bow guns"],["#dfe4ea","Missiles ×4"]]:[["#b9c2cc","Guns ×2"]],
+  build:k=>{
+    /* Dec 31, 6:23 pm (David): "Gimme more slope down on the Govorian craft wings" — each wing is its own panel hinged on the body's flank and sloping down 24° toward the tip, as Govorian
+       wings do; the fighter's guns and the bomber's missiles go down with it. (They were one flat plate.) */
+    /* Dec 31, 7:22 pm (David, of the Fighter): "Increase downslope of wings 15 degrees and move up to make flush with the aft." — the wings slope 39° (24 + 15); the Fighter's wings moved
+       0.12 forward so their after edges are flush with the body's stern (they stood out behind it). The Bomber's wings were already flush aft; they are lengthened so she is still 1.5 across. */
+    const AN=39*Math.PI/180,ca=Math.cos(AN),sa=Math.sin(AN),wing=(P,yr,s,T)=>{const m=k.plate(P.map(([x,y])=>[x,y-s*yr]),-T,T,k.mats.wingM);m.position.set(0,s*yr,0);m.rotation.x=-s*AN;return m},
+          on=(yr,s,y,dz=0)=>[s*(yr+(y-yr)*ca+dz*sa),-(y-yr)*sa+dz*ca];   // where a point y out along the wing (dz off its mid-plane) ends up: [y, z]
+    if(!bomber){const T=.06,YR=.17,BODY=[[-.30,-.19],[.33,-.19],[.41,-.11],[.41,.11],[.33,.19],[-.30,.19]];
+      k.plate(BODY,-.09,.09,k.mats.hullM);SY_hump(k,BODY,.09,.13,.7,k.mats.hullM);
+      for(const s of[1,-1]){wing([[.08,s*YR],[.08,s*.45],[-.14,s*.45],[-.30,s*.29],[-.30,s*YR]],YR,s,T);const [y,z]=on(YR,s,.40);SY_fighterGun(k,.07,y,z)}
+      canopyAt(k,.2,.125,.055)}
+    else{const SP=.875,T=.05,XA=-.45,XL=.22,YR=.15,CEN=[[XA,-.17],[.34,-.17],[.42,-.10],[.42,.10],[.34,.17],[XA,.17]];
+      k.plate(CEN,-.09,.09,k.mats.hullM);SY_hump(k,CEN,.09,.14,.7,k.mats.hullM);
+      canopyAt(k,.22,.135,.06);for(const s of[1,-1])SY_fighterGun(k,.41,s*.055,0,.14);
+      {const x=-.30,z=.135,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.22,x,0,z+.035,.014,k.mats.muzM)}
+      for(const s of[1,-1]){wing([[XL,s*YR],[XL,s*(SP-.09)],[XL+.11,s*SP],[XA+.1,s*SP],[XA,s*(SP-.1)],[XA,s*YR]],YR,s,T);
+        for(const yy of[.40,.65]){const [y,z]=on(YR,s,yy,-T-.02),x=XL,l=.2;tubeX(k,x-l*.8,x+.01,y,z,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+.01+l*.15,y,z)}}}}})}
+SY_MODELS.craftGF=THREE=>govCraft(THREE,false);SY_MODELS.craftGB=THREE=>govCraft(THREE,true);
+/* ===== Jacksa'an Fighter and Bomber — Dec 31, 6:22 pm (David, a pencil sketch of two craft in plan, noses to the right): "Jacksa'an fighter and bomber".
+   FIGHTER, read from the sketch: a box of a body with its two front corners cut and a canopy in the middle; twin guns side by side out of the nose (the standard fighter gun); a square
+   stub wing on each side at the stern, a missile on the front of each.
+   BOMBER: a slab widest at a straight stern, its sides running forward and then cut in to a narrower front; the stern drawn as a heavy double line — built as a taller plate across the
+   stern, like the warships' flat armour; a canopy and a turret in the middle, the turret's barrel pointing aft over the stern plate; four missile noses along the front (the standing
+   four). 1.5 across, to pass the standard hangar door. Guesswork: every height (plan view only); no engines are drawn, so none are built. */
+const JK=0x8f8a80,JK2=0x77736a;
+function jacCraft(THREE,bomber){return earthCraft(THREE,{L:1.0,col:JK,col2:JK2,
+  note:bomber?"From David's sketch (Dec 31): a slab widest at a straight stern and cut in to a narrower front, a canopy, twin bow guns and an aft-firing turret in the middle, four missiles along the front. 1.5 across, to pass the standard hangar door. No engines are drawn.":"From David's sketch (Dec 31): a box of a body with cut front corners and a canopy, twin guns out of the nose, a square stub wing each side at the stern with a missile on its front. No engines are drawn.",
+  key:bomber?[["#b9c2cc","Turret (aft-firing)"],["#dfe4ea","Missiles ×4"]]:[["#b9c2cc","Guns ×2"],["#dfe4ea","Missiles ×2"]],
+  build:k=>{const msl=(x,y,z)=>{const l=.2;tubeX(k,x-l*.8,x+.01,y,z,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+.01+l*.15,y,z)};
+    if(!bomber){const XA=-.30,BODY=[[XA,-.175],[.12,-.175],[.22,-.10],[.22,.10],[.12,.175],[XA,.175]],T=.05;
+      k.plate(BODY,-.08,.08,k.mats.hullM);SY_hump(k,BODY,.08,.12,.7,k.mats.hullM);
+      for(const s of[1,-1]){k.plate([[XA,s*.15],[-.09,s*.15],[-.09,s*.42],[XA,s*.42]],-T,T,k.mats.wingM);msl(-.09,s*.30,-T-.02);SY_fighterGun(k,.07,s*.045,0)}
+      canopyAt(k,.02,.115,.055)}
+    else{const SP=.75,T=.05,XA=-.42,SLAB=[[XA,-SP],[.10,-SP],[.41,-.36],[.41,.36],[.10,SP],[XA,SP]],CEN=[[XA,-.17],[.41,-.17],[.41,.17],[XA,.17]];
+      k.plate(SLAB,-T,T,k.mats.wingM);k.plate(CEN,-.09,.09,k.mats.hullM);SY_hump(k,CEN,.09,.14,.7,k.mats.hullM);
+      /* Dec 31, 7:28 pm (David, crossing out the raised plate across her stern): "No aft ridge. Fore guns. All bombers should have fore guns" — the stern plate is gone (the heavy line in
+         the sketch was just the after edge); twin bow guns in the nose. STANDING RULE: every bomber carries twin bow guns (the standard barrel at the bomber's short length). */
+      canopyAt(k,.2,.135,.06);for(const s of[1,-1])SY_fighterGun(k,.34,s*.06,0,.14);
+      {const x=-.20,z=.135,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.26,x,0,z+.035,.014,k.mats.muzM)}
+      for(const s of[1,-1]){msl(.41,s*.26,-T-.02);msl(.41-.31*(.58-.36)/.39,s*.58,-T-.02)}}}})}
+SY_MODELS.craftJF=THREE=>jacCraft(THREE,false);SY_MODELS.craftJB=THREE=>jacCraft(THREE,true);
+/* ===== Chemantar Fighter and Bomber — Dec 31, 6:24 pm (David, a pencil sketch of two craft in plan, noses to the right): "Chemantar".
+   FIGHTER, read from the sketch: a slab of a body with a round bow (the Chemantar plan) and a canopy; twin guns out of the nose (the standard fighter gun); a long pod each side
+   at the stern, the body's after corners resting on their front ends, and a cross-bar joining the two pods behind the body.
+   BOMBER: a broad rectangular slab of a wing with a round-bowed cockpit standing forward from the middle of its leading edge — a canopy, twin bow guns; a turret in the middle of the
+   wing with its barrel pointing aft over the after edge; four missile noses on the leading edge, two a side (the standing four). 1.5 across, to pass the standard hangar door.
+   Guesswork: every height (plan view only); no engines are drawn, so none are built. */
+const CK1=0x7434cc,CK2=0x5a249e;
+function cheCraft(THREE,bomber){return earthCraft(THREE,{L:1.0,col:CK1,col2:CK2,
+  note:bomber?"From David's sketch (Dec 31): a broad rectangular slab of a wing, a round-bowed cockpit standing forward from its middle with a canopy and twin bow guns, an aft-firing turret, four missiles on the leading edge. 1.5 across, to pass the standard hangar door. No engines are drawn.":"From David's sketch (Dec 31): a round-bowed slab of a body with a canopy and twin guns out of the nose, a long pod along each after flank. No engines are drawn.",
+  key:bomber?[["#b9c2cc","Turret (aft-firing) and twin bow guns"],["#dfe4ea","Missiles ×4"]]:[["#b9c2cc","Guns ×2"]],
+  build:k=>{const bow=(x0,xc,hw)=>{const P=[[x0,-hw],[xc,-hw]];for(let i=1;i<10;i++){const t=-Math.PI/2+i*Math.PI/10;P.push([xc+hw*Math.cos(t),hw*Math.sin(t)])}P.push([xc,hw],[x0,hw]);return P},
+      msl=(x,y,z)=>{const l=.2;tubeX(k,x-l*.8,x+.01,y,z,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+.01+l*.15,y,z)};
+    /* Dec 31, 7:08 pm (David, of the open square between the body, the pods and the cross-bar): "Why big old square of nothing?" — I had read the line joining the pods as a separate
+       cross-bar behind a short body. It is the body's own stern: the body runs aft between the pods to that line, and the pods lie along its after flanks and stand a little abaft it. No gap. */
+    if(!bomber){const HW=.17,BODY=bow(-.38,.11,HW);
+      k.plate(BODY,-.07,.07,k.mats.hullM);SY_hump(k,BODY,.07,.11,.7,k.mats.hullM);
+      for(const s of[1,-1]){k.plate([[-.50,s*.13],[-.08,s*.13],[-.08,s*.27],[-.50,s*.27]],-.06,.06,k.mats.wingM);SY_fighterGun(k,.13,s*.05,0)/* Dec 31, 7:19 pm (David): "Those guns on the Chemantar fighter are LOONG bois" — the gun is the standard one (same for every fighter), so it is set back into the nose: half its barrel is inside the body and 0.16 shows, about as drawn. The Jacksa'an Fighter's, drawn just as short, are set back the same way. */}
+      canopyAt(k,.08,.105,.055)}
+    else{const SP=.75,T=.05,XA=-.45,XL=.04,CEN=[[XA,-.17],[XL,-.17],[XL,.17],[XA,.17]],PIT=bow(XL-.03,.26,.22);
+      k.plate([[XA,-SP],[XL,-SP],[XL,SP],[XA,SP]],-T,T,k.mats.wingM);k.plate(CEN,-.09,.09,k.mats.hullM);SY_hump(k,CEN,.09,.13,.7,k.mats.hullM);
+      k.plate(PIT,-.09,.09,k.mats.hullM);SY_hump(k,PIT,.09,.13,.7,k.mats.hullM);
+      canopyAt(k,.27,.125,.06);for(const s of[1,-1])SY_fighterGun(k,.47,s*.06,0,.14);
+      {const x=-.20,z=.125,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.30,x,0,z+.035,.014,k.mats.muzM)}
+      for(const s of[1,-1])for(const yy of[.37,.58])msl(XL,s*yy,-T-.02)}}})}
+SY_MODELS.craftCF=THREE=>cheCraft(THREE,false);SY_MODELS.craftCB=THREE=>cheCraft(THREE,true);
+/* ===== Golthan Fighter and Bomber — Dec 31, 7:30 pm (David, a pencil sketch of two craft in plan, noses to the right): "Golthan fighter and bomber".
+   FIGHTER, read from the sketch: an egg of a body (the Golthan build — a true egg, as tall as it is wide) with a canopy forward; twin guns out of the nose (the standard fighter gun,
+   breeches inside the egg); a wing from each flank, a parallelogram swept aft and outward.
+   BOMBER: an egg in the middle with a canopy forward and a turret abaft it, its barrel pointing aft; twin bow guns; a long straight wing of even chord each side; two missile noses on
+   each leading edge (the standing four). 1.5 across, to pass the standard hangar door. Guesswork: every height (plan view only); no engines are drawn, so none are built. */
+const GK1=0x8a6034,GK2=0x6b4a28;
+function golCraft(THREE,bomber){return earthCraft(THREE,{L:1.0,col:GK1,col2:GK2,
+  note:bomber?"From David's sketch (Dec 31): an egg of a body with a canopy, twin bow guns and an aft-firing turret, a long straight wing each side, four missiles on the leading edges. 1.5 across, to pass the standard hangar door. No engines are drawn.":"From David's sketch (Dec 31): an egg of a body with a canopy forward, twin guns out of the nose, a wing swept aft from each flank. No engines are drawn.",
+  key:bomber?[["#b9c2cc","Turret (aft-firing) and twin bow guns"],["#dfe4ea","Missiles ×4"]]:[["#b9c2cc","Guns ×2"]],
+  build:k=>{const egg=(a,b)=>{const m=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(1,22,14),k.mats.hullM));m.scale.set(a,b,b);return m},top=(x,a,b)=>b*Math.sqrt(Math.max(0,1-(x/a)**2)),
+      msl=(x,y,z)=>{const l=.2;tubeX(k,x-l*.8,x+.01,y,z,.026,k.mats.mslM);const c=k.add(new k.THREE.Mesh(new k.THREE.ConeGeometry(.026,l*.3,8),k.mats.mslM));c.rotation.z=-Math.PI/2;c.position.set(x+.01+l*.15,y,z)};
+    if(!bomber){const A=.295,B=.17;egg(A,B);
+      for(const s of[1,-1]){k.plate([[.04,s*.11],[-.09,s*.43],[-.33,s*.43],[-.14,s*.11]],-.02,.02,k.mats.wingM);SY_fighterGun(k,.16,s*.045,0)}
+      canopyAt(k,.12,top(.12,A,B)-.015,.05)}
+    else{const A=.27,B=.20,T=.05,XL=.11,XT=-.16,SP=.75;egg(A,B);
+      for(const s of[1,-1]){k.plate([[XL,s*.14],[XL,s*SP],[XT,s*SP],[XT,s*.14]],-T,T,k.mats.wingM);for(const yy of[.38,.60])msl(XL,s*yy,-T-.02);SY_fighterGun(k,.17,s*.05,0,.14)}
+      canopyAt(k,.11,top(.11,A,B)-.015,.055);
+      {const x=-.10,z=top(-.10,A,B)-.02,d=k.add(new k.THREE.Mesh(new k.THREE.SphereGeometry(.07,16,10,0,Math.PI*2,0,Math.PI/2),k.mats.lasM));d.rotation.x=Math.PI/2;d.position.set(x,0,z);tubeX(k,x-.26,x,0,z+.035,.014,k.mats.muzM)}}}})}
+SY_MODELS.craftGoF=THREE=>golCraft(THREE,false);SY_MODELS.craftGoB=THREE=>golCraft(THREE,true);
 /* how the viewers list them: faction, name, sprite outline (rectangles, for the cards) */
 window.SY_CRAFT={craftMF:{f:'Martian',n:'Martian Fighter',cls:'Fighter',r:[[-.98,.97,-.4,.4],[-.98,-.2,-.95,-.4],[-.98,-.2,.4,.95]]},
  craftMB:{f:'Martian',n:'Martian Bomber',cls:'Bomber',r:[[-1.05,.7,-.525,.525],[-1.05,.05,-1.665,-.525],[-1.05,.05,.525,1.665]]},
@@ -6657,7 +6809,17 @@ window.SY_CRAFT={craftMF:{f:'Martian',n:'Martian Fighter',cls:'Fighter',r:[[-.98
  craftDB:{f:'Dogahr',n:'Dogahr Bomber',cls:'Bomber',r:[[-.68,1.47,-1.66,1.66],[-1.9,-.68,-1.66,-.86],[-1.9,-.68,.86,1.66]]},
  craftDS:{f:'Dogahr',n:'Dogahr Shuttle',cls:'Shuttle',r:[[-.6,.85,-.5,.5],[-.95,-.6,-.5,-.2],[-.95,-.6,.2,.5]]},
  craftEF:{f:'Earthling',n:'Earthling Fighter',cls:'Fighter',s:[[.5,0],[-.005,.075],[-.21,.43],[-.48,.43],[-.29,.15],[-.29,-.15],[-.48,-.43],[-.21,-.43],[-.005,-.075]]},
- craftEB:{f:'Earthling',n:'Earthling Bomber',cls:'Bomber',s:[[.475,0],[-.10,.19],[-.205,.75],[-.475,.75],[-.475,-.75],[-.205,-.75],[-.10,-.19]]}};
+ craftEB:{f:'Earthling',n:'Earthling Bomber',cls:'Bomber',s:[[.475,0],[-.10,.19],[-.205,.75],[-.475,.75],[-.475,-.75],[-.205,-.75],[-.10,-.19]]},
+ craftHBF:{f:'Hunibler',n:'Hunibler Fighter',cls:'Fighter',s:[[.52,.075],[.22,.15],[.085,.15],[-.02,.345],[-.345,.33],[-.12,.15],[-.12,-.15],[-.345,-.33],[-.02,-.345],[.085,-.15],[.22,-.15],[.52,-.075]]},craftHBB:{f:'Hunibler',n:'Hunibler Bomber',cls:'Bomber',s:[[.30,.12],[-.14,.75],[-.68,.75],[-.28,.14],[-.28,-.14],[-.68,-.75],[-.14,-.75],[.30,-.12]]},
+ craftHFF:{f:'Hunifer',n:'Hunifer Fighter',cls:'Fighter',s:[[.52,.075],[.22,.15],[.085,.15],[-.02,.345],[-.345,.33],[-.12,.15],[-.12,-.15],[-.345,-.33],[-.02,-.345],[.085,-.15],[.22,-.15],[.52,-.075]]},craftCF:{f:'Chemantar',n:'Chemantar Fighter',cls:'Fighter',s:[[.44,.05],[.28,.05],[.23,.12],[.11,.17],[-.08,.17],[-.08,.27],[-.50,.27],[-.50,.17],[-.38,.17],[-.38,-.17],[-.50,-.17],[-.50,-.27],[-.08,-.27],[-.08,-.17],[.11,-.17],[.23,-.12],[.28,-.05],[.44,-.05]]},
+ craftCB:{f:'Chemantar',n:'Chemantar Bomber',cls:'Bomber',s:[[.48,0],[.42,.15],[.26,.22],[.04,.22],[.04,.75],[-.45,.75],[-.45,-.75],[.04,-.75],[.04,-.22],[.26,-.22],[.42,-.15]]},
+ craftGoF:{f:'Golthan',n:'Golthan Fighter',cls:'Fighter',s:[[.47,.045],[.29,.03],[.2,.125],[.04,.17],[-.09,.43],[-.33,.43],[-.16,.14],[-.25,.09],[-.295,0],[-.25,-.09],[-.16,-.14],[-.33,-.43],[-.09,-.43],[.04,-.17],[.2,-.125],[.29,-.03],[.47,-.045]]},
+ craftGoB:{f:'Golthan',n:'Golthan Bomber',cls:'Bomber',s:[[.27,0],[.2,.13],[.11,.18],[.11,.75],[-.16,.75],[-.16,.16],[-.23,.1],[-.27,0],[-.23,-.1],[-.16,-.16],[-.16,-.75],[.11,-.75],[.11,-.18],[.2,-.13]]},
+ craftGF:{f:'Govorian',n:'Govorian Fighter',cls:'Fighter',s:[[.41,.11],[.33,.19],[-.04,.19],[-.04,.35],[.26,.35],[.26,.42],[-.04,.43],[-.26,.43],[-.42,.27],[-.42,-.27],[-.26,-.43],[-.04,-.43],[.26,-.42],[.26,-.35],[-.04,-.35],[-.04,-.19],[.33,-.19],[.41,-.11]]},
+ craftGB:{f:'Govorian',n:'Govorian Bomber',cls:'Bomber',s:[[.42,.10],[.34,.17],[.22,.17],[.22,.66],[.33,.75],[-.35,.75],[-.45,.65],[-.45,-.65],[-.35,-.75],[.33,-.75],[.22,-.66],[.22,-.17],[.34,-.17],[.42,-.10]]},
+ craftJF:{f:"Jacksa'an",n:"Jacksa'an Fighter",cls:'Fighter',s:[[.38,.045],[.22,.10],[.12,.175],[-.09,.175],[-.09,.42],[-.30,.42],[-.30,-.42],[-.09,-.42],[-.09,-.175],[.12,-.175],[.22,-.10],[.38,-.045]]},
+ craftJB:{f:"Jacksa'an",n:"Jacksa'an Bomber",cls:'Bomber',s:[[.41,.36],[.10,.75],[-.42,.75],[-.42,-.75],[.10,-.75],[.41,-.36]]},
+ craftHFB:{f:'Hunifer',n:'Hunifer Bomber',cls:'Bomber',s:[[.30,.12],[-.14,.75],[-.68,.75],[-.28,.14],[-.28,-.14],[-.68,-.75],[-.14,-.75],[.30,-.12]]}};
 /* the outline as a sprite shape (contours separated by null), scaled up to ship-sprite size */
 window.SY_craftShape=k=>{if(SY_CRAFT[k].s)return SY_CRAFT[k].s.map(([x,y])=>[x*26,y*26]);const out=[];for(const [x0,x1,y0,y1] of SY_CRAFT[k].r){if(out.length)out.push(null);out.push([x1*12,y0*12],[x1*12,y1*12],[x0*12,y1*12],[x0*12,y0*12])}return out};
 
