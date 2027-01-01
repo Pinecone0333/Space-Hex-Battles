@@ -968,7 +968,7 @@ SHIPS.mdrone={faction:'Nonaligned',cls:'Missile Drone',ptsCls:'Light Corvette',w
    cruiser's (moveMul 10). Her main engine fires ONCE an impulse, not twice, and has no critical burn (engMax 1). "They start top-up": pitched 90°, the gun pointing out of the map,
    the engine under her — so at first the Heavy Mass Driver bears on nothing and the main engine pushes her nowhere, until she pitches level.
    Her nose, as the game counts it, is the gun's bore. The eight lasers stand on the gun-side faces of the four arms: each covers the half of space on the gun's side (FH, and no mount,
-   so a roll changes nothing) — lying top-up that is the whole horizon, level it is everything ahead of the beam. The shadow of her own gun tower across the hub is NOT counted.
+   so a roll changes nothing) — lying top-up that is the whole horizon, level it is everything ahead of the beam. Each laser is also tried against her own gun tower and raised deck from where it stands (stnShadow).
    Claude's picks, for David to change: shield generator 30 a turn (a quarter of the reactor, as every ship) and 12 regeneration (in step); three damage-control teams and the
    Dreadnought's turning rate (pivotMax 1); TL 3.5 only. Points are not costed. */
 SHIPS.mstation={faction:'Martian',cls:'Battlestation',ptsCls:'Dreadnought',weight:200,name:'Martian Battlestation',short:'Battlestation',color:'#ff3b3b',laser:'#46ff6e',torp:'#5dff7a',tl:4,
@@ -977,7 +977,9 @@ SHIPS.mstation={faction:'Martian',cls:'Battlestation',ptsCls:'Dreadnought',weigh
      it: its middle (138 = half the model's nominal 46 × 6) puts the hub on her position. shapeTop is what the map draws while she stands nearer on end than level: the cross. */
   shape:[[128,-10],[148,-10],[148,10],[128,10]],lines:[],dots:[],
   shapeTop:[[35.5,-8],[35.5,8],[14.4,8],[8,14.4],[8,35.5],[-8,35.5],[-8,14.4],[-14.4,8],[-35.5,8],[-35.5,-8],[-14.4,-8],[-8,-14.4],[-8,-35.5],[8,-35.5],[8,-14.4],[14.4,-8]].map(([x,y])=>[x*6,y*6]),
-  weapons:[['HMD','S'],...rep(8,['XL','FH']),...rep(48,['MS','ALL'])],pd:[...rep(8,'FX'),...rep(8,'ALL')]};
+  weapons:[['HMD','S'],...rep(8,['XL','FH']),...rep(48,['MS','ALL'])],
+  /* where each laser stands (weapon number → [x, y, z] in model squares; arms to port, deck, starboard, keel — the outer gun first) and what can stand in its way: [radius, from x, to x] */
+  lasPos:{1:[5,24.5,0],2:[5,17.5,0],3:[5,0,24.5],4:[5,0,17.5],5:[5,-24.5,0],6:[5,-17.5,0],7:[5,0,-24.5],8:[5,0,-17.5]},lasBlock:[[7.2,9.8,29.2],[12.2,4.3,9.8]],pd:[...rep(8,'FX'),...rep(8,'ALL')]};
 /* Nov 22 (David): tech-level reactor ladder measured from the final TL3 reactor (after the −2): TL2 = TL3 −15%, TL1 = TL3 −30%, rounded to the nearest half point.
    TL1 ships are their own designs, so each is measured from the TL3 ship of its class (corvettes left as David set them: deliberately underpowered). */
 {const h=x=>Math.round(x*2)/2;
@@ -2346,11 +2348,21 @@ function pcrExcl(s,k){pcrPairs(s).forEach((p,i)=>{const mine=['pcr'+i,'pcrh'+i],
 const pcrTCR=s=>TCR_TL[s.d.tl||4]||18;
 function pcrBurstP(s,d){const e=d-pcrTCR(s);return e<=0?1:Math.max(0,.5-.1*Math.floor((e-1)/3))}   // Nov 22: falloff bands ×1.5 with the computers (3 hexes per step)
 function pcrHexOK(s,i,h){const p=pcrPairs(s)[i];if(!p||!h)return false;const d=hexDist(s,h);return d>=1&&pcrBurstP(s,d)>0&&inArc(s,s.weapons[p.l].arc,h)}
+/* Dec 31, 9:24 pm (David, told the station's lasers ignored their own gun tower): "Lasers ignore the shadow of the gun tower?" — they do not, now. TRUE LINE OF SIGHT for a station's
+   lasers: each is tried from where it stands on its arm (two to an arm, 24.5 and 17.5 out from the middle, on the gun-side face) along the line to the target, in the station's own
+   frame at whatever pitch and roll she lies; it does not bear if that line passes through the gun tower (7.2 in radius, from the deck to the muzzle) or the raised deck under it
+   (12.2 in radius). Frame: x along the gun, y to port, z to her deck — the same as the pitch tables use. */
+function stnShadow(s,i,t){const L=s.d.lasPos&&s.d.lasPos[i];if(!L)return false;const ph=relBearing(s,t),th=s.pit?pitDeg(s)*D2R*s.pit.dir:0,ro=(s.roll||0)*Math.PI/2;
+  let d=[Math.cos(ph)*Math.cos(th),-Math.sin(ph),-Math.cos(ph)*Math.sin(th)];{const c=Math.cos(ro),n=Math.sin(ro);d=[d[0],d[1]*c+d[2]*n,-d[1]*n+d[2]*c]}
+  for(const [R,x0,x1] of s.d.lasBlock){const a=d[1]*d[1]+d[2]*d[2],b=2*(L[1]*d[1]+L[2]*d[2]),c=L[1]*L[1]+L[2]*L[2]-R*R;let t0=0,t1=1e9;
+    if(a<1e-12){if(c>0)continue}else{const q=b*b-4*a*c;if(q<=0)continue;const r=Math.sqrt(q);t0=Math.max(t0,(-b-r)/(2*a));t1=Math.min(t1,(-b+r)/(2*a))}
+    if(Math.abs(d[0])<1e-12){if(L[0]<x0||L[0]>x1)continue}else{const u=(x0-L[0])/d[0],v=(x1-L[0])/d[0];t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}
+    if(t1>t0+1e-9&&t1>1e-9)return true}return false}
 function canFireMount(s,key,t){if(!t||t.dead||t.team===s.team&&isAI(s))return false;if(dockAt(s))return false;   /* Dec 31: a docked ship cannot fire */if(t.n==null&&dockAt(t)&&dockShadow(t,s))return false;   /* …and is hidden from a shooter on the far side of her station */if(t.n!=null&&!key.startsWith('pd'))return false;if(t.n==null&&key.startsWith('pd')&&s.d.pdKind==='chain')return false;   // Nov 28 (David): chain-gun PD can't hurt ships   // Nov 27 (David): only PD can shoot craft
   if(key.startsWith('pcrh')){const i=+key.slice(4);return pcrReady(s,i)&&!!(s.pcrHex&&pcrHexOK(s,i,s.pcrHex[i]))}
   if(key.startsWith('pcr')){const i=+key.slice(3),p=pcrPairs(s)[i];return pcrReady(s,i)&&inArc(s,s.weapons[p.l].arc,t)&&hitP0(s,'w'+p.c,t)>0}
   if(key.startsWith('pd')){const p=s.pd[+key.slice(2)];return p.alive&&p.shots>0&&pdIn(s,p,t)}
-  const w=s.weapons[+key.slice(1)];if(!w.alive)return false;const K=w.T.kind;
+  const w=s.weapons[+key.slice(1)];if(!w.alive)return false;const K=w.T.kind;if(s.d.lasPos&&K==='beam'&&stnShadow(s,+key.slice(1),t))return false;
   if(K!=='missile'&&hexDist(s,t)>MAXR)return false;   // Dec 20 (David): max range 100 hexes
   if(K==='missile')return s.msMode==='off'&&!defLaunchers(s).includes(w)&&w.state==='ready'&&w.ammo>0;
   if(K==='torp')return torpStored(w)>0&&!(w.cdT>T)&&inArc(s,w.arc,t);   /* Dec 15 (David): a torpedo can't fire again until two full turns after it last fired (was one), however much it holds */
